@@ -4,7 +4,7 @@ import { drawSticker, loadStickers } from "./stickers";
 import { boardCards } from "./boardLayout.mjs";
 
 // Preserve the compact wall view, including objects outside the current viewport.
-export async function downloadBoard({ posts, layout, theme }, bg, handle) {
+export async function downloadBoard({ posts, layout, theme }, bg, handle, cards) {
   const canvas = document.createElement("canvas");
   const g = canvas.getContext("2d");
   const [atlas, wallpaper] = await Promise.all([
@@ -16,7 +16,7 @@ export async function downloadBoard({ posts, layout, theme }, bg, handle) {
   g.font = labelFont;
   const items = [
     ...(await Promise.all(
-      boardCards(posts, layout.positions).map(async (item) => {
+      (cards ?? boardCards(posts, layout.positions)).map(async (item) => {
         const image = document.createElement("canvas");
         await paint(image, item.p, true);
         return {

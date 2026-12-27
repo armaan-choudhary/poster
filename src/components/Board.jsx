@@ -2,7 +2,7 @@ import React, { useState, useRef, useLayoutEffect } from "react";
 import "../styles/board.css";
 import { animateView } from "../lib/motion.mjs";
 import { Sticker, StickerPicker } from "./Sticker";
-import { defaults, boardCards } from "../lib/boardLayout.mjs";
+import { gridPositions, boardCards } from "../lib/boardLayout.mjs";
 import Minimap from "./Minimap";
 import { initialCamera, fitCamera, edgeHints } from "../lib/reading.mjs";
 
@@ -30,6 +30,7 @@ export default function Board({
   favorites,
   onMediaError,
   onNotify,
+  cardRef,
 }) {
   const [layout, setLayout] = useState(() => ({ ...blank, ...wall.layout }));
   const [view, setView] = useState({ x: 0, y: 0, z: 1 }),
@@ -46,7 +47,10 @@ export default function Board({
     revision = useRef(0);
   const auto = useRef("actual"),
     latest = useRef();
-  const cards = boardCards(wall.posts, layout.positions);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const cards = React.useMemo(() => boardCards(wall.posts, layout.positions, size, heights),
+    [wall.posts, layout.positions, size, heights]);
+  useLayoutEffect(() => { if (cardRef) cardRef.current = cards; }, [cards, cardRef]);
   const labels = layout.labels || [];
   const items = [...cards, ...layout.stickers, ...labels];
   const byId = new Map(items.map((o) => [o.id, o])),
@@ -62,7 +66,6 @@ export default function Board({
     const el = stage.current;
     return { x: el.clientWidth / 2, y: el.clientHeight / 2 };
   }
-  const [size, setSize] = useState({ width: 0, height: 0 });
   function bounds(o) {
     const { x, y } = center(o),
       a = (o.angle * Math.PI) / 180,
@@ -133,7 +136,7 @@ export default function Board({
   }, [wall.posts]);
   useLayoutEffect(() => {
     if (auto.current) fit();
-  }, [heights]);
+  }, [heights, size]);
   useLayoutEffect(() => {
     const el = stage.current;
     function wheel(e) {
@@ -232,17 +235,7 @@ export default function Board({
   }, [layout, active, view, selected]);
   function tidyGrid() {
     if (!cards.length) return;
-    const cols = Math.max(1, Math.ceil(Math.sqrt(cards.length * 1.15)));
-    const positions = { ...layout.positions };
-    cards.forEach((c, i) => {
-      positions[c.id] = {
-        x: (i % cols) * 285,
-        y: Math.floor(i / cols) * 320,
-        angle: i % 2 ? 2 : -2,
-        scale: 1,
-        z: i + 1,
-      };
-    });
+    const positions = gridPositions(wall.posts, size, heights);
     save({ ...layout, positions });
     setAnnounce("Wall tidied into a grid.");
     auto.current = "overview";
@@ -299,7 +292,7 @@ export default function Board({
       if (history.past.length > 60) history.past.shift();
     }
     const positions = Object.fromEntries(
-      cards.map(({ id, p }, i) => [id, next.positions[id] ?? defaults(p, i)]),
+      cards.map(({ id, x, y, angle, scale, z }) => [id, next.positions[id] ?? { x, y, angle, scale, z }]),
     );
     const ids = new Set([
       ...cards,
@@ -308,7 +301,7 @@ export default function Board({
     ].map((o) => o.id));
     next = {
       ...next,
-      positions,
+      positions: previous ? positions : next.positions,
       threads: next.threads.filter((t) => ids.has(t.a) && ids.has(t.b)),
       ...(wall.layout?.favorites ? { favorites: wall.layout.favorites } : {}),
     };

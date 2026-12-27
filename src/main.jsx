@@ -443,6 +443,7 @@ function FullscreenButton() {
   );
 }
 function App() {
+  const cardRef = useRef(null);
   const [pending, showPending] = useState(false);
   const [wall, set] = useState(null),
     [viewMode, setViewMode] = useState("wall"),
@@ -748,6 +749,7 @@ function App() {
         />
       ) : (
         <Board
+          cardRef={cardRef}
           {...{ wall, open, api, favorites, Card, onMediaError }}
           onLayout={(layout) => set((old) => ({ ...old, layout }))}
           onNotify={(msg) => notify(msg, true)}
@@ -855,7 +857,7 @@ function App() {
                   {!!wall.layout?.stickers?.length && (
                     <button
                       onClick={safeRun(async () => {
-                        await downloadBoard(wall, bg, handle);
+                        await downloadBoard(wall, bg, handle, cardRef.current);
                         notify("Wall poster PNG saved.");
                       })}
                     >
