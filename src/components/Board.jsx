@@ -668,10 +668,13 @@ export default function Board({
         <button
           className="pb-fit"
           onClick={() => {
-            auto.current = "overview";
-            fit(true);
+            if (cards.length) tidyGrid();
+            else {
+              auto.current = "overview";
+              fit(true);
+            }
           }}
-          title="Fit all"
+          title="Tidy grid and fit all"
         >
           Fit all
         </button>
