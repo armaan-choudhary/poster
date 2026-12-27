@@ -6,6 +6,10 @@ import {
   throttle,
   backupCode,
 } from "../server/protection.mjs";
+import { stickers } from "../src/lib/stickerNames.mjs";
+const MEMORY_TYPES = ["Note", "Photo", "Voice", "Doodle"];
+const STICKER_SET = new Set(stickers);
+const HEX_COLOR = /^#[a-f0-9]{6}$/i;
 const ACTIONS = new Set([
   "create",
   "recover",
@@ -109,15 +113,19 @@ function validate({ type, text, author, src, seconds, style }) {
     );
     for (const field of ["ink", "paper", "tape"])
       check(
-        typeof style[field] === "string" &&
-          /^#[a-f0-9]{6}$/i.test(style[field]),
+        typeof style[field] === "string" && HEX_COLOR.test(style[field]),
       );
-    style = {
+    const cleanStyle = {
       font: style.font,
       ink: style.ink,
       paper: style.paper,
       tape: style.tape,
     };
+    if (style.sticker !== undefined && style.sticker !== null && style.sticker !== "") {
+      check(typeof style.sticker === "string" && STICKER_SET.has(style.sticker));
+      cleanStyle.sticker = style.sticker;
+    }
+    style = cleanStyle;
   }
   return {
     type,
@@ -204,6 +212,9 @@ export default async function handler(req, res) {
       const data = validate(post),
         uid = randomUUID(),
         row = { id: uid, handle, data };
+      if (Array.isArray(wall.theme?.types) && wall.theme.types.length)
+        check(wall.theme.types.includes(data.type), 400);
+      if (wall.theme?.requireName) check(data.author.trim().length > 0, 400);
       const count = local
         ? wall.posts.length
         : (await remote(posts + filter + "&select=id&limit=100")).length;
@@ -255,6 +266,21 @@ export default async function handler(req, res) {
         const meta = {};
         if (wall.theme?.title) meta.title = wall.theme.title;
         if (wall.theme?.prompt) meta.prompt = wall.theme.prompt;
+        if (wall.theme?.welcome) meta.welcome = wall.theme.welcome;
+        if (wall.theme?.thanks) meta.thanks = wall.theme.thanks;
+        if (wall.theme?.accent) meta.accent = wall.theme.accent;
+        if (Array.isArray(wall.theme?.types) && wall.theme.types.length)
+          meta.types = wall.theme.types;
+        if (wall.theme?.requireName) meta.requireName = true;
+        if (wall.theme?.guestBg) {
+          meta.wallpaper = {
+            name: wall.theme.name,
+            dim: wall.theme.dim,
+            ...(wall.theme.name === "Custom" && wall.theme.image
+              ? { image: wall.theme.image }
+              : {}),
+          };
+        }
         if (Object.keys(meta).length) result.meta = meta;
       }
       if (viewing && wall.theme && Object.keys(wall.theme).length)
@@ -448,6 +474,35 @@ export default async function handler(req, res) {
         if ("prompt" in theme && theme.prompt !== undefined) {
           check(typeof theme.prompt === "string" && theme.prompt.length <= 140);
           if (theme.prompt.trim()) nextTheme.prompt = theme.prompt.trim();
+        }
+        if ("welcome" in theme && theme.welcome !== undefined) {
+          check(typeof theme.welcome === "string" && theme.welcome.length <= 160);
+          if (theme.welcome.trim()) nextTheme.welcome = theme.welcome.trim();
+        }
+        if ("thanks" in theme && theme.thanks !== undefined) {
+          check(typeof theme.thanks === "string" && theme.thanks.length <= 160);
+          if (theme.thanks.trim()) nextTheme.thanks = theme.thanks.trim();
+        }
+        if ("accent" in theme && theme.accent !== undefined && theme.accent !== "") {
+          check(typeof theme.accent === "string" && HEX_COLOR.test(theme.accent));
+          nextTheme.accent = theme.accent;
+        }
+        if ("types" in theme && theme.types !== undefined) {
+          check(
+            Array.isArray(theme.types) &&
+              theme.types.length >= 1 &&
+              theme.types.every((t) => MEMORY_TYPES.includes(t)),
+          );
+          const unique = MEMORY_TYPES.filter((t) => theme.types.includes(t));
+          if (unique.length < MEMORY_TYPES.length) nextTheme.types = unique;
+        }
+        if ("guestBg" in theme && theme.guestBg !== undefined) {
+          check(typeof theme.guestBg === "boolean");
+          if (theme.guestBg) nextTheme.guestBg = true;
+        }
+        if ("requireName" in theme && theme.requireName !== undefined) {
+          check(typeof theme.requireName === "boolean");
+          if (theme.requireName) nextTheme.requireName = true;
         }
         patch = { theme: nextTheme };
       } else if (action === "visibility") {

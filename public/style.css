@@ -266,6 +266,16 @@ dialog::backdrop {
   gap: 8px;
   flex-wrap: wrap;
 }
+.reader-sticker {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  width: 56px;
+  transform: rotate(10deg);
+  filter: drop-shadow(2px 3px 0 #07081277);
+  pointer-events: none;
+  z-index: 2;
+}
 .reader-meta time {
   font: 500 13px monospace;
   color: inherit;

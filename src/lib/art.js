@@ -1,4 +1,5 @@
 import { wrapCaption } from "./reading.mjs";
+import { cell, loadStickers, drawSticker } from "./stickers";
 const ink = "#382938";
 const imageCache = new Map();
 export async function loadImage(src) {
@@ -112,6 +113,16 @@ export async function paint(c, p, compact = false) {
     author.push("…");
   }
   g.fillText(author.join(""), 18, h - 19, 224);
+  if (style.sticker && cell(style.sticker)) {
+    try {
+      const atlas = await loadStickers();
+      g.save();
+      g.translate(228, 28);
+      g.rotate(0.18);
+      drawSticker(g, atlas, style.sticker, 44);
+      g.restore();
+    } catch {}
+  }
 }
 export function download(cards, name, story = false) {
   const c = document.createElement("canvas"),

@@ -229,6 +229,8 @@ import {
 } from "./components/Menus";
 import { SoundMenu } from "./components/SoundMenu";
 import Cassette from "./components/Cassette";
+import { Sticker } from "./components/Sticker";
+import { lettering } from "./lib/colors.mjs";
 const titles = {
   settings: "Settings",
   key: "Owner link",
@@ -365,6 +367,9 @@ function PublicGallery({ wall, handle, publicLink, tiles, Card, onMediaError }) 
             className={"reader reader-" + reading.type.toLowerCase()}
             style={readerStyle(reading)}
           >
+            {reading.style?.sticker && (
+              <Sticker symbol={reading.style.sticker} className="reader-sticker" />
+            )}
             <div className="reader-meta">
               <strong>{reading.author || "Anonymous"}</strong>
               {reading.created && <time>{formatDate(reading.created)}</time>}
@@ -626,11 +631,35 @@ function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [modalIndex, activePosts]);
+  const guestMeta =
+    wall?.meta ||
+    (wall?.theme
+      ? {
+          title: wall.theme.title,
+          prompt: wall.theme.prompt,
+          welcome: wall.theme.welcome,
+          thanks: wall.theme.thanks,
+          accent: wall.theme.accent,
+          types: wall.theme.types,
+          requireName: wall.theme.requireName,
+          ...(wall.theme.guestBg
+            ? {
+                wallpaper: {
+                  name: wall.theme.name,
+                  dim: wall.theme.dim,
+                  ...(wall.theme.name === "Custom" && wall.theme.image
+                    ? { image: wall.theme.image }
+                    : {}),
+                },
+              }
+            : {}),
+        }
+      : undefined);
   const guest = (
     <Guest
       handle={handle}
       verified={wall?.verified}
-      meta={wall?.meta || (wall?.theme ? { title: wall.theme.title, prompt: wall.theme.prompt } : undefined)}
+      meta={guestMeta}
       api={api}
       done={() => {
         if (wall?.mine) {
@@ -675,22 +704,47 @@ function App() {
         onMediaError={onMediaError}
       />
     );
-  if (!wall.mine)
-    return sent ? (
-      <section className="panel">
-        <h2>Memory sent.</h2>
-        <a className="hot create" href="/">
-          Create your own wall ↗
-        </a>
-        <button className="another" onClick={() => finish(false)}>
-          Send another
-        </button>
-      </section>
-    ) : wall.locked ? (
-      <section className="panel">This wall is closed.</section>
-    ) : (
-      guest
+  if (!wall.mine) {
+    const gBg = guestMeta?.wallpaper
+      ? guestMeta.wallpaper.image || tiles[guestMeta.wallpaper.name] || tiles.Rooftops
+      : null;
+    const gAccent = guestMeta?.accent || "#f17b45";
+    const shellStyle = {
+      "--g-accent": gAccent,
+      "--g-accent-ink": lettering(gAccent),
+      ...(gBg
+        ? {
+            "--wallpaper": "url(" + gBg + ")",
+            "--dim": (guestMeta.wallpaper.dim ?? 20) / 100,
+          }
+        : {}),
+    };
+    return (
+      <main
+        className={"guest-shell" + (gBg ? " has-wallpaper" : "")}
+        style={shellStyle}
+      >
+        {sent ? (
+          <section className="panel">
+            <h2>Memory sent.</h2>
+            {guestMeta?.thanks && (
+              <p className="guest-thanks">{guestMeta.thanks}</p>
+            )}
+            <a className="hot create" href="/">
+              Create your own wall ↗
+            </a>
+            <button className="another" onClick={() => finish(false)}>
+              Send another
+            </button>
+          </section>
+        ) : wall.locked ? (
+          <section className="panel">This wall is closed.</section>
+        ) : (
+          guest
+        )}
+      </main>
     );
+  }
   const { posts, theme = {} } = wall;
   const bg = theme.image || tiles[theme.name] || tiles.Rooftops;
   const save = safeRun(async (story) => {
@@ -1011,6 +1065,9 @@ function App() {
                   className={"reader reader-" + modal.type.toLowerCase()}
                   style={readerStyle(modal)}
                 >
+                  {modal.style?.sticker && (
+                    <Sticker symbol={modal.style.sticker} className="reader-sticker" />
+                  )}
                   <div className="reader-meta">
                     <strong>{modal.author || "Anonymous"}</strong>
                     {modal.created && <time>{formatDate(modal.created)}</time>}

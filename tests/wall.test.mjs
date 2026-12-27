@@ -259,3 +259,94 @@ test("new wall patterns round-trip without a custom image", async () => {
   }
   await call("theme", { ...owner, theme: { name: "Unknown", dim: 20 } }, 400);
 });
+
+test("guest page customization meta, opt-in wallpaper, post rules, and card sticker", async () => {
+  const call = session();
+  const owner = await call("create");
+
+  // Reject invalid accent, empty types, invalid type, oversized welcome/thanks
+  await call("theme", { ...owner, theme: { name: "Cafe", dim: 20, accent: "orange" } }, 400);
+  await call("theme", { ...owner, theme: { name: "Cafe", dim: 20, types: [] } }, 400);
+  await call("theme", { ...owner, theme: { name: "Cafe", dim: 20, types: ["Video"] } }, 400);
+  await call("theme", { ...owner, theme: { name: "Cafe", dim: 20, welcome: "x".repeat(161) } }, 400);
+  await call("theme", { ...owner, theme: { name: "Cafe", dim: 20, thanks: "x".repeat(161) } }, 400);
+  await call("theme", { ...owner, theme: { name: "Cafe", dim: 20, guestBg: "yes" } }, 400);
+  await call("theme", { ...owner, theme: { name: "Cafe", dim: 20, requireName: 1 } }, 400);
+
+  // Save full guest customization with guestBg enabled
+  await call("theme", {
+    ...owner,
+    theme: {
+      name: "Reef",
+      dim: 35,
+      guestBg: true,
+      accent: "#2fc5c5",
+      title: "Beach Weekend",
+      welcome: "Drop a note before Monday!",
+      prompt: "Funniest wave story?",
+      thanks: "See you next summer!",
+      types: ["Note", "Photo", "Note"],
+      requireName: true,
+    },
+  });
+
+  assert.deepEqual(await call("read"), {
+    mine: false,
+    locked: false,
+    meta: {
+      title: "Beach Weekend",
+      welcome: "Drop a note before Monday!",
+      prompt: "Funniest wave story?",
+      thanks: "See you next summer!",
+      accent: "#2fc5c5",
+      types: ["Note", "Photo"],
+      requireName: true,
+      wallpaper: { name: "Reef", dim: 35 },
+    },
+  });
+
+  // Disallowed type rejected
+  await call(
+    "post",
+    {
+      post: {
+        type: "Doodle",
+        text: "",
+        author: "Sam",
+        src: "data:image/png;base64,iVBORw==",
+      },
+    },
+    400,
+  );
+  // Missing author rejected when requireName is true
+  await call("post", { post: { type: "Note", text: "Hi!", author: "  " } }, 400);
+
+  // Invalid sticker rejected
+  const baseStyle = {
+    font: "Pixelify Sans",
+    paper: "#ffe9cb",
+    ink: "#252033",
+    tape: "#f1b459",
+  };
+  await call(
+    "post",
+    { post: { type: "Note", text: "Hi!", author: "Sam", style: { ...baseStyle, sticker: "Unicorn" } } },
+    400,
+  );
+
+  // Valid post with sticker succeeds and round-trips
+  await call("post", {
+    post: { type: "Note", text: "Hi!", author: "Sam", style: { ...baseStyle, sticker: "Cat" } },
+  });
+  const saved = (await call("read", owner)).posts[0];
+  assert.equal(saved.style.sticker, "Cat");
+  assert.equal(saved.author, "Sam");
+
+  // Disabling guestBg hides wallpaper again while keeping other guest meta
+  await call("theme", { ...owner, theme: { name: "Reef", dim: 35, title: "Beach Weekend", guestBg: false } });
+  assert.deepEqual(await call("read"), {
+    mine: false,
+    locked: false,
+    meta: { title: "Beach Weekend" },
+  });
+});

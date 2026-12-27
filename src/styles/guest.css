@@ -1,3 +1,42 @@
+.guest-shell {
+  min-height: 100dvh;
+  padding: clamp(20px, 6vh, 64px) 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.guest-shell.has-wallpaper {
+  background-image:
+    linear-gradient(rgb(5 7 17 / var(--dim, 0.25)), rgb(5 7 17 / var(--dim, 0.25))),
+    var(--wallpaper, none);
+  background-size: 384px auto;
+  image-rendering: pixelated;
+}
+.guest-shell .guest {
+  margin: 0 auto;
+  background: #101421d9;
+  border: 2px solid #424960;
+  border-radius: 6px;
+  padding: clamp(18px, 4vw, 26px);
+  box-shadow: 6px 6px #060812cc;
+  image-rendering: auto;
+  backdrop-filter: blur(2px);
+}
+.guest-shell .panel {
+  margin: clamp(32px, 12vh, 96px) auto;
+  image-rendering: auto;
+}
+.guest-shell .panel .create {
+  background: var(--g-accent, var(--accent));
+  color: var(--g-accent-ink, #160e0d);
+  border-color: var(--g-accent, #fe9864);
+}
+.guest-thanks {
+  margin: 0 0 18px;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #e6d7cb;
+  white-space: pre-wrap;
+}
 .guest {
   width: min(92%, 480px);
   margin: clamp(24px, 6vh, 72px) auto;
@@ -26,7 +65,7 @@
 }
 .guest button:hover,
 .guest button:focus-visible {
-  border-color: #f17b45;
+  border-color: var(--g-accent, #f17b45);
 }
 .g-track,
 .g-options,
@@ -39,7 +78,7 @@
   justify-content: space-between;
 }
 .guest > .g-track {
-  color: #ffac7c;
+  color: var(--g-accent, #ffac7c);
 }
 .guest > .g-track span {
   flex: none;
@@ -48,6 +87,59 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+}
+.g-grid.is-single {
+  grid-template-columns: 1fr;
+}
+.g-welcome {
+  margin: 6px 0 0;
+  font: 15px/1.45 system-ui, sans-serif;
+  color: #ddd0ca;
+  white-space: pre-wrap;
+}
+.g-sheet-sticker {
+  position: absolute;
+  top: -14px;
+  right: -10px;
+  width: 52px;
+  transform: rotate(10deg);
+  filter: drop-shadow(2px 3px 0 #07081277);
+  pointer-events: none;
+  z-index: 2;
+}
+.g-quick-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.g-quick-row button {
+  flex: 1;
+  font-size: 15px;
+  padding: 8px 10px;
+  min-height: 40px;
+}
+.g-quick-row button[aria-label="Remove sticker"] {
+  flex: 0 0 40px;
+  padding: 0;
+}
+.g-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px;
+  background: #141726;
+  border: 2px solid #424960;
+  border-radius: 4px;
+}
+.g-sticker-grid button {
+  padding: 6px;
+  min-height: 44px;
+}
+.g-sticker-grid .sticker-pages button[aria-pressed="true"] {
+  background: var(--g-accent, #f17b45);
+  color: var(--g-accent-ink, #10121d);
+  border-color: var(--g-accent, #ffaf80);
 }
 .g-grid button {
   padding: 26px 4px;
@@ -200,9 +292,9 @@
   font-size: 13px;
 }
 .g-photo-tools button[aria-pressed="true"] {
-  background: #f17b45;
-  color: #10121d;
-  border-color: #ffaf80;
+  background: var(--g-accent, #f17b45);
+  color: var(--g-accent-ink, #10121d);
+  border-color: var(--g-accent, #ffaf80);
 }
 .g-wall-title {
   margin: 6px 0 0;
@@ -212,7 +304,7 @@
   color: #ffe9cb;
 }
 .g-options [aria-pressed="true"] {
-  outline: 2px solid #ffac7c;
+  outline: 2px solid var(--g-accent, #ffac7c);
   outline-offset: 2px;
 }
 .g-actions {
@@ -220,9 +312,9 @@
 }
 .g-actions button:last-child {
   flex: 1;
-  background: #f17b45;
-  color: #10121d;
-  border-color: #ffaf80;
+  background: var(--g-accent, #f17b45);
+  color: var(--g-accent-ink, #10121d);
+  border-color: var(--g-accent, #ffaf80);
   font-weight: bold;
 }
 .g-info {

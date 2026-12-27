@@ -93,7 +93,7 @@ dialog.menu[open] {
 }
 
 .menu .hot,
-.menu button[aria-pressed="true"]:not(.g-options button, .g-colors button) {
+.menu button[aria-pressed="true"]:not(.g-options button, .g-colors button, .pc-strip button, .g-sticker-grid button) {
   background: var(--accent);
   color: #160e0d;
   border-color: #ff9a63;
@@ -384,9 +384,9 @@ dialog.menu[open] {
 
 
 .menu .guest .g-actions button:last-child {
-  background: var(--accent);
-  color: #101421;
-  border-color: #ffaf80;
+  background: var(--g-accent, var(--accent));
+  color: var(--g-accent-ink, #101421);
+  border-color: var(--g-accent, #ffaf80);
 }
 
 .menu .guest .g-info {
@@ -494,4 +494,87 @@ dialog.menu[open] {
   color: #ffe9cb;
   border-color: #e38158;
   font-size: 15px;
+}
+
+.guest-preview-card {
+  padding: 12px;
+  border-radius: 5px;
+  border: 1px solid var(--edge);
+  background: #0f1320;
+  background-size: 200px auto;
+  image-rendering: pixelated;
+}
+.gp-inner {
+  background: #101421dc;
+  border: 1px solid #424960;
+  border-radius: 4px;
+  padding: 12px;
+  display: grid;
+  gap: 5px;
+  image-rendering: auto;
+}
+.gp-tag {
+  font: 600 12px/1.2 "Pixelify Sans", monospace;
+  color: var(--g-accent, #f17b45);
+}
+.gp-inner strong {
+  font: 700 18px/1.2 "Pixelify Sans", monospace;
+  color: #ffe9cb;
+  overflow-wrap: anywhere;
+}
+.gp-inner small {
+  font: 13px/1.35 system-ui, sans-serif;
+  color: #dcd0ca;
+}
+.gp-prompt {
+  font: 12px/1.3 system-ui, sans-serif;
+  color: #c2c6d5;
+  font-style: italic;
+}
+.gp-cta {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 5px 10px;
+  border-radius: 3px;
+  font: 700 13px/1.2 "Pixelify Sans", monospace;
+  background: var(--g-accent, #f17b45);
+  color: var(--g-accent-ink, #160e0d);
+}
+.menu label.menu-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 15px/1.3 system-ui, sans-serif;
+  color: var(--fg);
+  cursor: pointer;
+}
+.menu label.menu-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.menu-accent-row > span {
+  width: auto;
+  min-width: 56px;
+  font: 14px/1.2 system-ui, sans-serif;
+  color: var(--muted);
+}
+.menu-type-toggles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.menu .menu-type-toggles button {
+  min-height: 36px;
+  padding: 6px 4px;
+  font-size: 13px;
+}
+.menu-group textarea {
+  margin: 4px 0 0;
+  font: 15px/1.35 system-ui, sans-serif;
+  resize: vertical;
 }

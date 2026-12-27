@@ -9,6 +9,7 @@ import {
 import "../styles/guest.css";
 import Doodle from "./Doodle";
 import Colors from "./Colors";
+import { Sticker, StickerPicker } from "./Sticker";
 import { accents, lowContrast, lettering } from "../lib/colors.mjs";
 
 const palette = {
@@ -17,6 +18,16 @@ const palette = {
   paper: ["#ffe9cb", "#ffd0cd", "#c4dfec", "#d6e6bb", "#ffe594", "#d7cafa", "#b7eddf", "#fffdf3", "#ffd3ad", "#171928"],
   tape: ["#f1b459", "#e88883", "#7ea6d4", "#87ae86", ...accents],
 };
+const vibePresets = [
+  { font: "Pixelify Sans", paper: "#ffe9cb", ink: "#252033", tape: "#f1b459" },
+  { font: "Georgia", paper: "#fffdf3", ink: "#234977", tape: "#7ea6d4" },
+  { font: "monospace", paper: "#171928", ink: "#ffe9cb", tape: "#f17b45" },
+  { font: "cursive", paper: "#ffd0cd", ink: "#903d32", tape: "#e88883" },
+  { font: "Pixelify Sans", paper: "#d6e6bb", ink: "#265942", tape: "#87ae86" },
+  { font: "Georgia", paper: "#d7cafa", ink: "#5d367e", tape: "#b9a3ed" },
+  { font: "monospace", paper: "#b7eddf", ink: "#005a63", tape: "#2fc5c5" },
+  { font: "cursive", paper: "#ffe594", ink: "#914815", tape: "#ffcb55" },
+];
 const defaultPrompts = [
   "What still makes you laugh together?",
   "Which day would you live over again?",
@@ -392,31 +403,51 @@ function loadDraft(handle) {
 
 export default function Guest({ handle, api, done, verified, meta }) {
   const initialDraft = useRef(loadDraft(handle)).current;
+  const allowedTypes =
+    Array.isArray(meta?.types) && meta.types.length
+      ? Object.keys(icons).filter((t) => meta.types.includes(t))
+      : Object.keys(icons);
   const prompts = meta?.prompt
     ? [meta.prompt, ...defaultPrompts]
     : defaultPrompts;
+  const initialType =
+    initialDraft?.type && allowedTypes.includes(initialDraft.type)
+      ? initialDraft.type
+      : allowedTypes[0];
   const [step, go] = useState(0),
-    [type, choose] = useState(initialDraft?.type || "Note"),
+    [type, choose] = useState(initialType),
     [text, write] = useState(initialDraft?.text || ""),
     [author, sign] = useState(initialDraft?.author || ""),
     [media, set] = useState({}),
     [prompt, rotate] = useState(0),
     [manualPrompt, pausePrompt] = useState(Boolean(meta?.prompt)),
+    [showStickers, setShowStickers] = useState(false),
+    [vibeIdx, setVibeIdx] = useState(0),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
     [style, customize] = useState(() => ({
       ...Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, v[0]])),
       ...initialDraft?.style,
     }));
+  const activeType = allowedTypes.includes(type) ? type : allowedTypes[0];
+  const accent = meta?.accent || "#f17b45";
+  const accentInk = lettering(accent);
+
+  useEffect(() => {
+    if (!allowedTypes.includes(type)) {
+      choose(allowedTypes[0]);
+      set({});
+    }
+  }, [allowedTypes.join(",")]);
 
   useEffect(() => {
     try {
       sessionStorage.setItem(
         "draft:" + handle,
-        JSON.stringify({ type, text, author, style }),
+        JSON.stringify({ type: activeType, text, author, style }),
       );
     } catch {}
-  }, [handle, type, text, author, style]);
+  }, [handle, activeType, text, author, style]);
 
   useEffect(() => {
     if (step !== 1 || text || manualPrompt) return;
@@ -440,16 +471,32 @@ export default function Guest({ handle, api, done, verified, meta }) {
     go(n);
     window.scrollTo(0, 0);
   }
+  function shuffleVibe() {
+    const nextIdx = (vibeIdx + 1) % vibePresets.length;
+    setVibeIdx(nextIdx);
+    const preset = vibePresets[nextIdx];
+    customize((prev) => ({
+      ...preset,
+      ...(prev.sticker ? { sticker: prev.sticker } : {}),
+    }));
+  }
   const send = run(async () => {
     wait(true);
     try {
+      const cleanStyle = {
+        font: style.font,
+        ink: style.ink,
+        paper: style.paper,
+        tape: style.tape,
+        ...(style.sticker ? { sticker: style.sticker } : {}),
+      };
       await api("post", {
         post: {
-          type,
+          type: activeType,
           text: text.trim(),
           author: author.trim(),
           ...media,
-          style,
+          style: cleanStyle,
         },
       });
       try {
@@ -467,19 +514,29 @@ export default function Guest({ handle, api, done, verified, meta }) {
     "--tape": style.tape,
   };
   return (
-    <section className="guest">
+    <section
+      className="guest"
+      style={{ "--g-accent": accent, "--g-accent-ink": accentInk }}
+    >
       <div className="g-track">
         For @{handle} {verified ? "✓" : ""} <span>{step + 1} / 3</span>
       </div>
       {meta?.title && <p className="g-wall-title">{meta.title}</p>}
+      {meta?.welcome && step === 0 && (
+        <p className="g-welcome">{meta.welcome}</p>
+      )}
       <h2>{["Pick a memory", "Make it yours", "Ready to send?"][step]}</h2>
       {step === 0 && (
-        <div className="g-grid">
-          {Object.keys(icons).map((t) => (
+        <div
+          className={
+            "g-grid" + (allowedTypes.length === 1 ? " is-single" : "")
+          }
+        >
+          {allowedTypes.map((t) => (
             <button
               key={t}
               onClick={() => {
-                if (t !== type) {
+                if (t !== activeType) {
                   choose(t);
                   set({});
                 }
@@ -516,30 +573,75 @@ export default function Guest({ handle, api, done, verified, meta }) {
             ↻
           </button>
         </div>
-        {step !== 0 && type === "Doodle" && <Doodle media={media} set={set} paper={style.paper} />}
+        {step !== 0 && activeType === "Doodle" && (
+          <Doodle media={media} set={set} paper={style.paper} />
+        )}
         <div className="g-sheet" style={sheet}>
-          {step !== 0 && type !== "Doodle" && <Media key={type} {...{ type, set, media, run }} />}
+          {style.sticker && (
+            <Sticker symbol={style.sticker} className="g-sheet-sticker" />
+          )}
+          {step !== 0 && activeType !== "Doodle" && (
+            <Media key={activeType} {...{ type: activeType, set, media, run }} />
+          )}
           <textarea
             aria-label="Memory or caption"
-            rows={type === "Note" ? 4 : 2}
+            rows={activeType === "Note" ? 4 : 2}
             maxLength={200}
             value={text}
             onChange={(e) => write(e.target.value)}
             placeholder={
-              type === "Note" ? "Write a memory…" : "Optional caption"
+              activeType === "Note" ? "Write a memory…" : "Optional caption"
             }
           />
           <div className="g-track">
             <input
-              aria-label="Your name (optional)"
+              aria-label={
+                meta?.requireName ? "Your name (required)" : "Your name (optional)"
+              }
+              required={Boolean(meta?.requireName)}
               maxLength={32}
               value={author}
               onChange={(e) => sign(e.target.value)}
-              placeholder="Your name (optional)"
+              placeholder={
+                meta?.requireName ? "Your name (required)" : "Your name (optional)"
+              }
             />
             <small>{text.length}/200</small>
           </div>
         </div>
+        <div className="g-quick-row">
+          <button type="button" onClick={shuffleVibe}>
+            ↻ Shuffle vibe
+          </button>
+          <button
+            type="button"
+            aria-expanded={showStickers}
+            onClick={() => setShowStickers((v) => !v)}
+          >
+            {style.sticker ? `★ ${style.sticker}` : "+ Sticker"}
+          </button>
+          {style.sticker && (
+            <button
+              type="button"
+              aria-label="Remove sticker"
+              onClick={() => {
+                const { sticker: _, ...rest } = style;
+                customize(rest);
+              }}
+            >
+              ×
+            </button>
+          )}
+        </div>
+        {showStickers && (
+          <StickerPicker
+            className="g-sticker-grid"
+            onPick={(symbol) => {
+              customize({ ...style, sticker: symbol });
+              setShowStickers(false);
+            }}
+          />
+        )}
         <div className="g-options">
           <span>Font</span>
           {palette.font.map((font) => (
@@ -564,11 +666,14 @@ export default function Guest({ handle, api, done, verified, meta }) {
       </div>
       {step === 2 && (
         <div className="g-sheet g-preview" style={sheet}>
+          {style.sticker && (
+            <Sticker symbol={style.sticker} className="g-sheet-sticker" />
+          )}
           {media.src &&
-            (type === "Voice" ? (
+            (activeType === "Voice" ? (
               <audio controls src={media.src} />
             ) : (
-              <img src={media.src} alt={type} />
+              <img src={media.src} alt={activeType} />
             ))}
           {text.trim() && <p>{text.trim()}</p>}
           <strong>— {author.trim() || "Anonymous"}</strong>
@@ -586,8 +691,12 @@ export default function Guest({ handle, api, done, verified, meta }) {
               step === 2
                 ? send
                 : () => {
-                    if (type === "Note" ? !text.trim() : !media.src)
-                      return warn("Add your " + type.toLowerCase() + " first.");
+                    if (activeType === "Note" ? !text.trim() : !media.src)
+                      return warn(
+                        "Add your " + activeType.toLowerCase() + " first.",
+                      );
+                    if (meta?.requireName && !author.trim())
+                      return warn("Add your name first.");
                     next(2);
                   }
             }

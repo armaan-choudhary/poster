@@ -4,6 +4,9 @@ import keys from "../../assets/key.webp";
 import { inviteLink } from "../lib/links.mjs";
 import { compressImage, formatBytes } from "../lib/compress.mjs";
 import { getQrDataUrl } from "../lib/qr.js";
+import Colors from "./Colors";
+import { accents, lettering } from "../lib/colors.mjs";
+const MEMORY_TYPES = ["Note", "Photo", "Voice", "Doodle"];
 
 export function Modal({ title, children, close, back }) {
   const ref = useRef();
@@ -200,9 +203,29 @@ export function Style({ wall, commit, tiles }) {
     name: "Rooftops",
     dim: 20,
     title: "",
+    welcome: "",
     prompt: "",
+    thanks: "",
+    accent: "#f17b45",
+    types: MEMORY_TYPES,
+    guestBg: false,
+    requireName: false,
     ...wall.theme,
   });
+  const allowedTypes =
+    Array.isArray(theme.types) && theme.types.length
+      ? MEMORY_TYPES.filter((t) => theme.types.includes(t))
+      : MEMORY_TYPES;
+  const accent = theme.accent || "#f17b45";
+  const accentInk = lettering(accent);
+  const toggleType = (t) => {
+    const has = allowedTypes.includes(t);
+    if (has && allowedTypes.length === 1) return;
+    const next = has
+      ? allowedTypes.filter((x) => x !== t)
+      : MEMORY_TYPES.filter((x) => x === t || allowedTypes.includes(x));
+    change({ ...theme, types: next });
+  };
   const [custom, setCustom] = useState(wall.theme?.image);
   const [sizeNote, setSizeNote] = useState("");
   const [error, warn] = useState(""),
@@ -304,7 +327,58 @@ export function Style({ wall, commit, tiles }) {
         />
       </label>
       <div className="menu-group">
-        <h3>Guest greeting (optional)</h3>
+        <h3>Guest page</h3>
+        <div
+          className="guest-preview-card"
+          style={{
+            "--g-accent": accent,
+            "--g-accent-ink": accentInk,
+            ...(theme.guestBg
+              ? {
+                  backgroundImage:
+                    "linear-gradient(rgb(5 7 17 / " +
+                    theme.dim +
+                    "%),rgb(5 7 17 / " +
+                    theme.dim +
+                    "%)),url(" +
+                    bg +
+                    ")",
+                }
+              : {}),
+          }}
+        >
+          <div className="gp-inner">
+            <span className="gp-tag">For guest link · 1 / 3</span>
+            <strong>{theme.title?.trim() || "Pick a memory"}</strong>
+            {theme.welcome?.trim() && <small>{theme.welcome.trim()}</small>}
+            <span className="gp-prompt">
+              {theme.prompt?.trim() || "What still makes you laugh together?"}
+            </span>
+            <span className="gp-cta">
+              {allowedTypes.length === 1
+                ? `Leave a ${allowedTypes[0].toLowerCase()}`
+                : `${allowedTypes.length} types enabled`}{" "}
+              →
+            </span>
+          </div>
+        </div>
+        <label className="menu-check">
+          <input
+            type="checkbox"
+            checked={Boolean(theme.guestBg)}
+            onChange={(e) => change({ ...theme, guestBg: e.target.checked })}
+          />
+          <span>Match wall wallpaper on guest page</span>
+        </label>
+        <div className="g-color-row menu-accent-row">
+          <span>Accent</span>
+          <Colors
+            label="Guest accent"
+            colors={accents}
+            value={accent}
+            onChange={(value) => change({ ...theme, accent: value })}
+          />
+        </div>
         <label>
           <small>Wall title</small>
           <input
@@ -316,6 +390,16 @@ export function Style({ wall, commit, tiles }) {
           />
         </label>
         <label>
+          <small>Welcome note</small>
+          <textarea
+            rows={2}
+            maxLength={160}
+            placeholder="e.g. Drop a note before Sunday night!"
+            value={theme.welcome || ""}
+            onChange={(e) => change({ ...theme, welcome: e.target.value })}
+          />
+        </label>
+        <label>
           <small>Custom guest prompt</small>
           <input
             type="text"
@@ -324,6 +408,39 @@ export function Style({ wall, commit, tiles }) {
             value={theme.prompt || ""}
             onChange={(e) => change({ ...theme, prompt: e.target.value })}
           />
+        </label>
+        <label>
+          <small>Thank-you message after sending</small>
+          <input
+            type="text"
+            maxLength={160}
+            placeholder="e.g. Thanks for signing — see you at the party!"
+            value={theme.thanks || ""}
+            onChange={(e) => change({ ...theme, thanks: e.target.value })}
+          />
+        </label>
+        <div>
+          <small>Allowed memory types</small>
+          <div className="menu-type-toggles" role="group" aria-label="Allowed memory types">
+            {MEMORY_TYPES.map((t) => (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={allowedTypes.includes(t)}
+                onClick={() => toggleType(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="menu-check">
+          <input
+            type="checkbox"
+            checked={Boolean(theme.requireName)}
+            onChange={(e) => change({ ...theme, requireName: e.target.checked })}
+          />
+          <span>Require guest name</span>
         </label>
       </div>
       {error && <small role="alert">{error}</small>}
@@ -339,7 +456,15 @@ export function Style({ wall, commit, tiles }) {
               image: theme.name === "Custom" ? theme.image : null,
             };
             if (theme.title?.trim()) payload.title = theme.title.trim();
+            if (theme.welcome?.trim()) payload.welcome = theme.welcome.trim();
             if (theme.prompt?.trim()) payload.prompt = theme.prompt.trim();
+            if (theme.thanks?.trim()) payload.thanks = theme.thanks.trim();
+            if (accent && accent.toLowerCase() !== "#f17b45")
+              payload.accent = accent;
+            if (allowedTypes.length < MEMORY_TYPES.length)
+              payload.types = allowedTypes;
+            if (theme.guestBg) payload.guestBg = true;
+            if (theme.requireName) payload.requireName = true;
             await commit("theme", { theme: payload });
           } catch (e) {
             warn(e.message);

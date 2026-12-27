@@ -1,29 +1,7 @@
 import sheet from "../../assets/stickers.webp";
+import { stickers } from "./stickerNames.mjs";
 
-// Row-major order in the atlas. Names are persisted on existing walls.
-export const stickers = [
-  "Camera",
-  "Cassette",
-  "Coffee",
-  "Vinyl",
-  "Heart",
-  "Star",
-  "Moon",
-  "Cloud",
-  "Flower",
-  "Paper plane",
-  "Ticket",
-  "Bolt",
-  "Cone",
-  "Disk",
-  "Skateboard",
-  "Instant photo",
-  "Cat", "Dog", "Penguin", "Frog",
-  "Rabbit", "Fox", "Bear", "Goldfish",
-  "Mushroom", "Cherries", "Cactus", "Sunflower",
-  "Headphones", "Gamepad", "Sneaker", "Planet",
-];
-export { sheet };
+export { stickers, sheet };
 const side = 4;
 
 export function cell(symbol) {
