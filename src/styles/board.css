@@ -506,13 +506,6 @@
   max-width: 100%;
   overflow-x: auto;
 }
-.pb .pb-arrange {
-  justify-content: center;
-  gap: 6px;
-}
-.pb .pb-arrange button {
-  white-space: nowrap;
-}
 .pb .pb-stickers {
   max-height: max(110px, calc(100dvh - 235px));
   overflow-y: auto;
