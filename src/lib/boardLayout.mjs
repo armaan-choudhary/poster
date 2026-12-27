@@ -38,6 +38,142 @@ export function gridPositions(posts, { width = 0, height = 0 } = {}, heights = {
   return positions;
 }
 
+function seededUnit(seed) {
+  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+export function timelinePositions(posts, heights = {}) {
+  if (!posts.length) return {};
+  const ordered = posts
+    .map((p, idx) => {
+      const t = p.created ? Date.parse(p.created) : NaN;
+      return { p, idx, time: Number.isNaN(t) ? Infinity : t };
+    })
+    .sort((a, b) => a.time - b.time || a.idx - b.idx);
+  const positions = {};
+  ordered.forEach(({ p }, i) => {
+    const h = heights[p.id] || 240;
+    const wave = (i % 2 ? 38 : -18) - (h - 240) * 0.15;
+    positions[p.id] = {
+      x: i * 285,
+      y: Math.round(wave),
+      angle: i % 2 ? 2.5 : -2.5,
+      scale: 1,
+      z: i + 1,
+    };
+  });
+  return positions;
+}
+
+export function scrapbookPositions(posts, size = {}, heights = {}) {
+  const n = posts.length;
+  if (!n) return {};
+  const maxCols = size.width ? Math.max(2, Math.floor((size.width - 40) / 258)) : 5;
+  const cols = Math.min(n, Math.max(2, Math.min(maxCols, Math.ceil(Math.sqrt(n * 1.3)))));
+  const rows = [];
+  for (let i = 0; i < n; i += cols) {
+    const chunk = posts.slice(i, i + cols);
+    rows.push(Math.max(...chunk.map((p) => heights[p.id] || 240)));
+  }
+  const positions = {};
+  let y = 0;
+  rows.forEach((rowHeight, row) => {
+    const length = Math.min(cols, n - row * cols);
+    for (let col = 0; col < length; col++) {
+      const i = row * cols + col;
+      const dx = Math.round((seededUnit(i * 3 + 1) - 0.5) * 34);
+      const dy = Math.round((seededUnit(i * 3 + 2) - 0.5) * 26);
+      const angle = Math.round((seededUnit(i * 3 + 3) - 0.5) * 18);
+      positions[posts[i].id] = {
+        x: Math.round((col + (cols - length) / 2) * 258 + dx),
+        y: Math.round(y + dy),
+        angle: angle === 0 ? 2 : angle,
+        scale: 1,
+        z: i + 1,
+      };
+    }
+    y += rowHeight + 20;
+  });
+  return positions;
+}
+
+export function columnPositions(posts, heights = {}) {
+  if (!posts.length) return {};
+  const order = ["Note", "Photo", "Voice", "Doodle"];
+  const groups = new Map();
+  for (const p of posts) {
+    const type = p.type || "Note";
+    if (!groups.has(type)) groups.set(type, []);
+    groups.get(type).push(p);
+  }
+  const types = [
+    ...order.filter((t) => groups.has(t)),
+    ...[...groups.keys()].filter((t) => !order.includes(t)),
+  ];
+  const positions = {};
+  let z = 1;
+  types.forEach((type, col) => {
+    let y = 0;
+    groups.get(type).forEach((p, row) => {
+      const h = heights[p.id] || 240;
+      positions[p.id] = {
+        x: col * 305,
+        y,
+        angle: (col + row) % 2 ? 2 : -2,
+        scale: 1,
+        z: z++,
+      };
+      y += h + 36;
+    });
+  });
+  return positions;
+}
+
+export function starredPositions(posts, favorites, size = {}, heights = {}) {
+  if (!posts.length) return {};
+  const favSet = favorites instanceof Set ? favorites : new Set(favorites || []);
+  const fav = posts.filter((p) => favSet.has(p.id));
+  if (!fav.length) return gridPositions(posts, size, heights);
+  const rest = posts.filter((p) => !favSet.has(p.id));
+  const scale = 1.12;
+  const favStep = 318;
+  const favCols = Math.min(fav.length, Math.max(1, size.width ? Math.floor((size.width - 40) / favStep) : 4));
+  const positions = {};
+  let y = 0;
+  const favRows = Math.ceil(fav.length / favCols);
+  for (let row = 0; row < favRows; row++) {
+    const slice = fav.slice(row * favCols, (row + 1) * favCols);
+    const rowH = Math.max(...slice.map((p) => (heights[p.id] || 240) * scale));
+    slice.forEach((p, col) => {
+      const i = row * favCols + col;
+      positions[p.id] = {
+        x: Math.round((col - (slice.length - 1) / 2) * favStep - 120),
+        y: Math.round(y),
+        angle: i % 2 ? 1.5 : -1.5,
+        scale,
+        z: posts.length + i + 1,
+      };
+    });
+    y += rowH + 54;
+  }
+  if (rest.length) {
+    const lower = gridPositions(rest, size, heights);
+    const xs = Object.values(lower).map((o) => o.x);
+    const midX = (Math.min(...xs) + Math.max(...xs) + 240) / 2;
+    const offsetY = Math.round(y + 28);
+    Object.entries(lower).forEach(([id, pos], i) => {
+      positions[id] = {
+        ...pos,
+        x: Math.round(pos.x - midX),
+        y: pos.y + offsetY,
+        z: i + 1,
+      };
+    });
+  }
+  return positions;
+}
+
 export function boardCards(posts, positions, size, heights = {}) {
   const fixed = new Map();
   for (const p of posts) {

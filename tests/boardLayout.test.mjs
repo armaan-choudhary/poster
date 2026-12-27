@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boardCards, gridPositions } from "../src/lib/boardLayout.mjs";
+import {
+  boardCards,
+  gridPositions,
+  timelinePositions,
+  scrapbookPositions,
+  columnPositions,
+  starredPositions,
+} from "../src/lib/boardLayout.mjs";
 
 const posts = Array.from({ length: 14 }, (_, i) => ({ id: "p" + i }));
 const wide = { width: 1892, height: 860 };
@@ -27,4 +34,49 @@ test("saved positions stay fixed and new cards use open columns", () => {
   assert.equal(cards[1].y, 800);
   assert.equal(cards[2].x, 285);
   assert.equal(cards[2].y, 0);
+});
+
+test("timeline sorts chronologically left-to-right with alternating wave", () => {
+  const dated = [
+    { id: "late", created: "2026-05-03T00:00:00Z" },
+    { id: "early", created: "2026-05-01T00:00:00Z" },
+    { id: "mid", created: "2026-05-02T00:00:00Z" },
+  ];
+  const pos = timelinePositions(dated);
+  assert.ok(pos.early.x < pos.mid.x && pos.mid.x < pos.late.x);
+  assert.notEqual(pos.early.y, pos.mid.y);
+});
+
+test("scrapbook clusters cards deterministically with varied angles", () => {
+  const a = scrapbookPositions(posts.slice(0, 8), wide);
+  const b = scrapbookPositions(posts.slice(0, 8), wide);
+  assert.deepEqual(a, b);
+  assert.ok(new Set(Object.values(a).map((o) => o.angle)).size >= 3);
+});
+
+test("columns group memories by type and skip empty types", () => {
+  const mixed = [
+    { id: "n1", type: "Note" },
+    { id: "d1", type: "Doodle" },
+    { id: "n2", type: "Note" },
+    { id: "d2", type: "Doodle" },
+  ];
+  const pos = columnPositions(mixed, { n1: 300 });
+  assert.equal(pos.n1.x, pos.n2.x);
+  assert.equal(pos.d1.x, pos.d2.x);
+  assert.ok(pos.d1.x > pos.n1.x);
+  assert.ok(pos.n2.y >= 336);
+});
+
+test("starred spotlight places favorites above and larger than remaining cards", () => {
+  const sample = posts.slice(0, 6);
+  const pos = starredPositions(sample, new Set(["p2", "p5"]), wide);
+  assert.ok(pos.p2.scale > 1 && pos.p5.scale > 1);
+  assert.ok(pos.p2.y < pos.p0.y && pos.p5.y < pos.p1.y);
+  assert.ok(pos.p2.z > pos.p0.z);
+  // Falls back cleanly to grid when no stars exist
+  assert.deepEqual(
+    starredPositions(sample, new Set(), wide),
+    gridPositions(sample, wide),
+  );
 });

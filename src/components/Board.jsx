@@ -2,7 +2,14 @@ import React, { useState, useRef, useLayoutEffect } from "react";
 import "../styles/board.css";
 import { animateView } from "../lib/motion.mjs";
 import { Sticker, StickerPicker } from "./Sticker";
-import { gridPositions, boardCards } from "../lib/boardLayout.mjs";
+import {
+  gridPositions,
+  timelinePositions,
+  scrapbookPositions,
+  columnPositions,
+  starredPositions,
+  boardCards,
+} from "../lib/boardLayout.mjs";
 import Minimap from "./Minimap";
 import { initialCamera, fitCamera, edgeHints } from "../lib/reading.mjs";
 
@@ -48,6 +55,8 @@ export default function Board({
   const auto = useRef("actual"),
     latest = useRef();
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [showArrange, setShowArrange] = useState(false);
+  const [undoPositions, setUndoPositions] = useState(null);
   const cards = React.useMemo(() => boardCards(wall.posts, layout.positions, size, heights),
     [wall.posts, layout.positions, size, heights]);
   useLayoutEffect(() => { if (cardRef) cardRef.current = cards; }, [cards, cardRef]);
@@ -233,11 +242,38 @@ export default function Board({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [layout, active, view, selected]);
-  function tidyGrid() {
+  function applyLayout(kind) {
     if (!cards.length) return;
-    const positions = gridPositions(wall.posts, size, heights);
+    let positions;
+    let message;
+    if (kind === "grid") {
+      positions = gridPositions(wall.posts, size, heights);
+      message = "Wall arranged in a neat grid.";
+    } else if (kind === "timeline") {
+      positions = timelinePositions(wall.posts, heights);
+      message = "Wall arranged as a timeline.";
+    } else if (kind === "scrapbook") {
+      positions = scrapbookPositions(wall.posts, size, heights);
+      message = "Wall arranged as a scrapbook.";
+    } else if (kind === "columns") {
+      positions = columnPositions(wall.posts, heights);
+      message = "Wall grouped in columns by type.";
+    } else if (kind === "starred") {
+      positions = starredPositions(wall.posts, favorites, size, heights);
+      message = "Starred memories moved to the spotlight.";
+    } else return;
+    setUndoPositions(layout.positions ? { ...layout.positions } : {});
     save({ ...layout, positions });
-    setAnnounce("Wall tidied into a grid.");
+    setShowArrange(false);
+    setAnnounce(message);
+    auto.current = "overview";
+    setTimeout(() => latest.current.fit(true), 20);
+  }
+  function undoArrange() {
+    if (!undoPositions) return;
+    save({ ...layout, positions: undoPositions });
+    setUndoPositions(null);
+    setAnnounce("Previous arrangement restored.");
     auto.current = "overview";
     setTimeout(() => latest.current.fit(true), 20);
   }
@@ -727,6 +763,30 @@ export default function Board({
                   onChange={(color) => update(active, { color })} />
               </div>
             )}
+            {!active && showArrange && cards.length > 1 && (
+              <div className="pb-tools pb-arrange" role="group" aria-label="Auto-layout presets">
+                {[
+                  ["grid", "Grid"],
+                  ["timeline", "Timeline"],
+                  ["scrapbook", "Scrapbook"],
+                  ["columns", "Columns"],
+                  ["starred", "Starred"],
+                ].map(([kind, label]) => (
+                  <button
+                    key={kind}
+                    disabled={kind === "starred" && !favorites?.size}
+                    title={
+                      kind === "starred" && !favorites?.size
+                        ? "Star memories first"
+                        : `Arrange as ${label.toLowerCase()}`
+                    }
+                    onClick={() => applyLayout(kind)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="pb-tools">
               {active ? (
                 <>
@@ -816,8 +876,20 @@ export default function Board({
                     + Label
                   </button>
                   {cards.length > 1 && (
-                    <button title="Arrange cards in a neat grid" onClick={tidyGrid}>
-                      Tidy grid
+                    <button
+                      aria-expanded={showArrange}
+                      title="Smart auto-layouts"
+                      onClick={() => setShowArrange((v) => !v)}
+                    >
+                      Arrange {showArrange ? "▴" : "▾"}
+                    </button>
+                  )}
+                  {undoPositions && (
+                    <button
+                      title="Undo last auto-layout"
+                      onClick={undoArrange}
+                    >
+                      Undo
                     </button>
                   )}
                 </>

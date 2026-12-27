@@ -296,6 +296,21 @@
   color: var(--g-accent-ink, #10121d);
   border-color: var(--g-accent, #ffaf80);
 }
+.g-photo-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.g-stamp-toggle {
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.g-stamp-toggle[aria-pressed="true"] {
+  background: var(--g-accent, #f17b45);
+  color: var(--g-accent-ink, #10121d);
+  border-color: var(--g-accent, #ffaf80);
+}
 .g-wall-title {
   margin: 6px 0 0;
   font:

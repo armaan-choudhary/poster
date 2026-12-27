@@ -71,7 +71,67 @@ const icons = {
 const formatClock = (s) =>
   "0:" + String(Math.min(12, Math.floor(s))).padStart(2, "0");
 
-function transformPhoto(img, rot = 0, crop = "orig", maxDim = 1200) {
+const photoFilters = [
+  ["orig", "Original"],
+  ["disposable", "Disposable"],
+  ["warm", "Warm"],
+  ["sepia", "Sepia"],
+  ["bw", "B&W"],
+  ["pixel", "Pixel"],
+];
+function formatFilmDate(d = new Date()) {
+  const yy = String(d.getFullYear()).slice(-2);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `'${yy} ${mm} ${dd}`;
+}
+function applyDisposableLook(og, w, h, dateStamp) {
+  const imgData = og.getImageData(0, 0, w, h);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    // Deterministic lightweight grain so re-crops stay stable.
+    const px = i >> 2;
+    const hash = Math.sin(px * 12.9898 + 78.233) * 43758.5453;
+    const grain = ((hash - Math.floor(hash)) - 0.5) * 20;
+    // Slight lifted matte blacks + warm green-gold disposable tint.
+    const r = d[i] * 1.04 + 14 + grain;
+    const g = d[i + 1] * 1.02 + 12 + grain * 0.9;
+    const b = d[i + 2] * 0.88 + 16 + grain * 0.8;
+    d[i] = Math.max(0, Math.min(255, r));
+    d[i + 1] = Math.max(0, Math.min(255, g));
+    d[i + 2] = Math.max(0, Math.min(255, b));
+  }
+  og.putImageData(imgData, 0, 0);
+  // Gentle edge vignette.
+  const rad = Math.max(w, h) * 0.72;
+  const grad = og.createRadialGradient(w / 2, h / 2, rad * 0.35, w / 2, h / 2, rad);
+  grad.addColorStop(0, "rgba(0,0,0,0)");
+  grad.addColorStop(1, "rgba(22,12,8,0.38)");
+  og.fillStyle = grad;
+  og.fillRect(0, 0, w, h);
+  if (dateStamp) {
+    const size = Math.max(14, Math.round(Math.min(w, h) * 0.055));
+    const pad = Math.round(size * 0.9);
+    const stamp = formatFilmDate();
+    og.save();
+    og.font = `700 ${size}px monospace`;
+    og.textAlign = "right";
+    og.textBaseline = "bottom";
+    og.shadowColor = "rgba(255,110,24,0.85)";
+    og.shadowBlur = Math.max(4, Math.round(size * 0.35));
+    og.fillStyle = "#ff9a3c";
+    og.fillText(stamp, w - pad, h - pad);
+    og.restore();
+  }
+}
+function transformPhoto(
+  img,
+  rot = 0,
+  crop = "orig",
+  filter = "orig",
+  dateStamp = false,
+  maxDim = 1200,
+) {
   const sideways = rot % 180 !== 0;
   const rw = sideways ? img.height : img.width;
   const rh = sideways ? img.width : img.height;
@@ -106,7 +166,27 @@ function transformPhoto(img, rot = 0, crop = "orig", maxDim = 1200) {
   const og = out.getContext("2d");
   og.fillStyle = "#ffffff";
   og.fillRect(0, 0, out.width, out.height);
-  og.drawImage(rotCanvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+  if (filter === "pixel") {
+    const pxW = Math.max(24, Math.min(96, Math.round(out.width / 10)));
+    const pxH = Math.max(24, Math.round((pxW * out.height) / out.width));
+    const tiny = document.createElement("canvas");
+    tiny.width = pxW;
+    tiny.height = pxH;
+    tiny.getContext("2d").drawImage(rotCanvas, sx, sy, sw, sh, 0, 0, pxW, pxH);
+    og.imageSmoothingEnabled = false;
+    og.drawImage(tiny, 0, 0, out.width, out.height);
+  } else {
+    if (filter === "warm")
+      og.filter = "contrast(1.05) saturate(1.18) sepia(0.22) brightness(1.03)";
+    else if (filter === "sepia")
+      og.filter = "sepia(0.88) contrast(1.06) brightness(0.98)";
+    else if (filter === "bw")
+      og.filter = "grayscale(1) contrast(1.22) brightness(1.02)";
+    og.drawImage(rotCanvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+    og.filter = "none";
+    if (filter === "disposable")
+      applyDisposableLook(og, out.width, out.height, dateStamp);
+  }
   return out.toDataURL("image/jpeg", 0.84);
 }
 
@@ -122,7 +202,9 @@ function Media({ type, set, media, run }) {
     [optimizing, setOptimizing] = useState(false),
     [sizeNote, setSizeNote] = useState(""),
     [photoRot, setPhotoRot] = useState(0),
-    [photoCrop, setPhotoCrop] = useState("orig");
+    [photoCrop, setPhotoCrop] = useState("orig"),
+    [photoFilter, setPhotoFilter] = useState("orig"),
+    [dateStamp, setDateStamp] = useState(true);
 
   useEffect(() => {
     disposed.current = false;
@@ -174,6 +256,8 @@ function Media({ type, set, media, run }) {
                 rawPhoto.current = img;
                 setPhotoRot(0);
                 setPhotoCrop("orig");
+                setPhotoFilter("orig");
+                setDateStamp(true);
                 set({ src: out.src });
                 if (out.originalBytes > out.bytes * 1.15)
                   setSizeNote(
@@ -202,39 +286,98 @@ function Media({ type, set, media, run }) {
           <>
             <img src={media.src} alt="Preview" />
             {rawPhoto.current && (
-              <div className="g-photo-tools" role="group" aria-label="Crop and rotate">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextRot = (photoRot + 90) % 360;
-                    setPhotoRot(nextRot);
-                    set({
-                      src: transformPhoto(rawPhoto.current, nextRot, photoCrop),
-                    });
-                  }}
-                >
-                  ↻ 90°
-                </button>
-                {[
-                  ["orig", "Original"],
-                  ["1:1", "1:1"],
-                  ["4:5", "4:5"],
-                ].map(([val, label]) => (
+              <>
+                <div className="g-photo-tools" role="group" aria-label="Crop and rotate">
                   <button
-                    key={val}
                     type="button"
-                    aria-pressed={photoCrop === val}
                     onClick={() => {
-                      setPhotoCrop(val);
+                      const nextRot = (photoRot + 90) % 360;
+                      setPhotoRot(nextRot);
                       set({
-                        src: transformPhoto(rawPhoto.current, photoRot, val),
+                        src: transformPhoto(
+                          rawPhoto.current,
+                          nextRot,
+                          photoCrop,
+                          photoFilter,
+                          dateStamp,
+                        ),
                       });
                     }}
                   >
-                    {label}
+                    ↻ 90°
                   </button>
-                ))}
-              </div>
+                  {[
+                    ["orig", "Original"],
+                    ["1:1", "1:1"],
+                    ["4:5", "4:5"],
+                  ].map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      aria-pressed={photoCrop === val}
+                      onClick={() => {
+                        setPhotoCrop(val);
+                        set({
+                          src: transformPhoto(
+                            rawPhoto.current,
+                            photoRot,
+                            val,
+                            photoFilter,
+                            dateStamp,
+                          ),
+                        });
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="g-photo-tools g-photo-filters" role="group" aria-label="Photo filter">
+                  {photoFilters.map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      aria-pressed={photoFilter === val}
+                      onClick={() => {
+                        setPhotoFilter(val);
+                        set({
+                          src: transformPhoto(
+                            rawPhoto.current,
+                            photoRot,
+                            photoCrop,
+                            val,
+                            dateStamp,
+                          ),
+                        });
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {photoFilter === "disposable" && (
+                  <button
+                    type="button"
+                    className="g-stamp-toggle"
+                    aria-pressed={dateStamp}
+                    onClick={() => {
+                      const next = !dateStamp;
+                      setDateStamp(next);
+                      set({
+                        src: transformPhoto(
+                          rawPhoto.current,
+                          photoRot,
+                          photoCrop,
+                          photoFilter,
+                          next,
+                        ),
+                      });
+                    }}
+                  >
+                    {dateStamp ? "✓ Date stamp on" : "Date stamp off"}
+                  </button>
+                )}
+              </>
             )}
           </>
         )}
