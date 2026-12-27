@@ -259,6 +259,7 @@ function PublicGallery({ wall, handle, publicLink, tiles, Card, onMediaError }) 
   );
   const theme = wall.theme || {};
   const bg = theme.image || tiles[theme.name] || tiles.Rooftops;
+  const gAccent = theme.accent || "#f17b45";
   const readingIdx = reading
     ? filtered.findIndex((p) => p.id === reading.id)
     : -1;
@@ -279,6 +280,8 @@ function PublicGallery({ wall, handle, publicLink, tiles, Card, onMediaError }) 
       style={{
         "--wallpaper": "url(" + bg + ")",
         "--dim": (theme.dim ?? 20) / 100,
+        "--g-accent": gAccent,
+        "--g-accent-ink": lettering(gAccent),
       }}
     >
       <div className="gallery-head">
@@ -292,7 +295,7 @@ function PublicGallery({ wall, handle, publicLink, tiles, Card, onMediaError }) 
         <div className="gallery-actions">
           <Copy value={publicLink + "?view=1"}>Copy link</Copy>
           {wall.posts && (
-            <a className="hot create" href={inviteLink(publicLink)} style={{ display: "inline-block", width: "auto", margin: 0, padding: "8px 14px" }}>
+            <a className="hot create gallery-cta" href={inviteLink(publicLink)}>
               Leave a memory ↗
             </a>
           )}
@@ -300,6 +303,12 @@ function PublicGallery({ wall, handle, publicLink, tiles, Card, onMediaError }) 
       </div>
       {wall.posts ? (
         <>
+          {(theme.title || theme.welcome) && (
+            <div className="gallery-meta">
+              {theme.title && <h3>{theme.title}</h3>}
+              {theme.welcome && <p>{theme.welcome}</p>}
+            </div>
+          )}
           {posts.length > 0 && (
             <div className="gallery-filters" role="group" aria-label="Filter gallery">
               {["All", "Note", "Photo", "Voice", "Doodle"].map((t) => (
@@ -328,7 +337,7 @@ function PublicGallery({ wall, handle, publicLink, tiles, Card, onMediaError }) 
             ))}
           </div>
           {!filtered.length && (
-            <p style={{ padding: 24 }}>
+            <p className="gallery-empty">
               {posts.length
                 ? "No memories in this category."
                 : "No public memories yet."}
@@ -336,7 +345,7 @@ function PublicGallery({ wall, handle, publicLink, tiles, Card, onMediaError }) 
           )}
         </>
       ) : (
-        <p style={{ padding: 40 }}>This wall is private.</p>
+        <p className="gallery-empty">This wall is private.</p>
       )}
       {reading && readingIdx >= 0 && (
         <Modal
@@ -726,6 +735,11 @@ function App() {
       >
         {sent ? (
           <section className="panel">
+            {guestMeta?.title && (
+              <p className="invite-wall-title" style={{ margin: "0 auto 10px" }}>
+                {guestMeta.title}
+              </p>
+            )}
             <h2>Memory sent.</h2>
             {guestMeta?.thanks && (
               <p className="guest-thanks">{guestMeta.thanks}</p>
@@ -874,6 +888,8 @@ function App() {
             {modal === "key" || modal === "share" ? (
               <LinkBox
                 secret={modal === "key"}
+                wallTitle={modal === "share" ? theme.title : undefined}
+                wallAccent={modal === "share" ? theme.accent : undefined}
                 {...{ open, publicLink, token }}
               />
             ) : modal === "style" ? (

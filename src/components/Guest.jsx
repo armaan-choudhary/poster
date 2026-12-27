@@ -204,7 +204,8 @@ function Media({ type, set, media, run }) {
     [photoRot, setPhotoRot] = useState(0),
     [photoCrop, setPhotoCrop] = useState("orig"),
     [photoFilter, setPhotoFilter] = useState("orig"),
-    [dateStamp, setDateStamp] = useState(true);
+    [dateStamp, setDateStamp] = useState(true),
+    [compareSrc, setCompareSrc] = useState("");
 
   useEffect(() => {
     disposed.current = false;
@@ -258,6 +259,7 @@ function Media({ type, set, media, run }) {
                 setPhotoCrop("orig");
                 setPhotoFilter("orig");
                 setDateStamp(true);
+                setCompareSrc("");
                 set({ src: out.src });
                 if (out.originalBytes > out.bytes * 1.15)
                   setSizeNote(
@@ -284,7 +286,7 @@ function Media({ type, set, media, run }) {
         {sizeNote && <small className="g-size-note">{sizeNote}</small>}
         {media.src && (
           <>
-            <img src={media.src} alt="Preview" />
+            <img src={compareSrc || media.src} alt={compareSrc ? "Original preview" : "Preview"} />
             {rawPhoto.current && (
               <>
                 <div className="g-photo-tools" role="group" aria-label="Crop and rotate">
@@ -293,6 +295,7 @@ function Media({ type, set, media, run }) {
                     onClick={() => {
                       const nextRot = (photoRot + 90) % 360;
                       setPhotoRot(nextRot);
+                      setCompareSrc("");
                       set({
                         src: transformPhoto(
                           rawPhoto.current,
@@ -317,6 +320,7 @@ function Media({ type, set, media, run }) {
                       aria-pressed={photoCrop === val}
                       onClick={() => {
                         setPhotoCrop(val);
+                        setCompareSrc("");
                         set({
                           src: transformPhoto(
                             rawPhoto.current,
@@ -340,6 +344,7 @@ function Media({ type, set, media, run }) {
                       aria-pressed={photoFilter === val}
                       onClick={() => {
                         setPhotoFilter(val);
+                        setCompareSrc("");
                         set({
                           src: transformPhoto(
                             rawPhoto.current,
@@ -355,27 +360,52 @@ function Media({ type, set, media, run }) {
                     </button>
                   ))}
                 </div>
-                {photoFilter === "disposable" && (
-                  <button
-                    type="button"
-                    className="g-stamp-toggle"
-                    aria-pressed={dateStamp}
-                    onClick={() => {
-                      const next = !dateStamp;
-                      setDateStamp(next);
-                      set({
-                        src: transformPhoto(
-                          rawPhoto.current,
-                          photoRot,
-                          photoCrop,
-                          photoFilter,
-                          next,
-                        ),
-                      });
-                    }}
-                  >
-                    {dateStamp ? "✓ Date stamp on" : "Date stamp off"}
-                  </button>
+                {photoFilter !== "orig" && (
+                  <div className="g-photo-subrow">
+                    {photoFilter === "disposable" && (
+                      <button
+                        type="button"
+                        className="g-stamp-toggle"
+                        aria-pressed={dateStamp}
+                        onClick={() => {
+                          const next = !dateStamp;
+                          setDateStamp(next);
+                          setCompareSrc("");
+                          set({
+                            src: transformPhoto(
+                              rawPhoto.current,
+                              photoRot,
+                              photoCrop,
+                              photoFilter,
+                              next,
+                            ),
+                          });
+                        }}
+                      >
+                        {dateStamp ? "✓ Date stamp" : "Date stamp"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={compareSrc ? "is-comparing" : ""}
+                      onPointerDown={() => {
+                        setCompareSrc(
+                          transformPhoto(
+                            rawPhoto.current,
+                            photoRot,
+                            photoCrop,
+                            "orig",
+                            false,
+                          ),
+                        );
+                      }}
+                      onPointerUp={() => setCompareSrc("")}
+                      onPointerLeave={() => setCompareSrc("")}
+                      onPointerCancel={() => setCompareSrc("")}
+                    >
+                      {compareSrc ? "Original" : "Hold to compare"}
+                    </button>
+                  </div>
                 )}
               </>
             )}

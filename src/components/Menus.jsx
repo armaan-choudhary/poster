@@ -117,7 +117,7 @@ export function Copy({ value, children, primary = false }) {
     </>
   );
 }
-export function LinkBox({ secret, open, publicLink, token }) {
+export function LinkBox({ secret, open, publicLink, token, wallTitle, wallAccent }) {
   const [show, toggle] = useState(false);
   const [qr, setQr] = useState("");
   const link = secret ? publicLink + "#" + token : inviteLink(publicLink);
@@ -145,6 +145,14 @@ export function LinkBox({ secret, open, publicLink, token }) {
         </>
       ) : (
         <>
+          {wallTitle && (
+            <span
+              className="invite-wall-title"
+              style={wallAccent ? { "--g-accent": wallAccent } : undefined}
+            >
+              {wallTitle}
+            </span>
+          )}
           <p>
             Share this link or scan the QR code to leave a memory.
           </p>
@@ -257,6 +265,35 @@ export function Style({ wall, commit, tiles }) {
       wait(false);
     }
   }
+  const initialRef = useRef({
+    name: wall.theme?.name || "Rooftops",
+    dim: wall.theme?.dim ?? 20,
+    image: wall.theme?.image || null,
+    title: wall.theme?.title || "",
+    welcome: wall.theme?.welcome || "",
+    prompt: wall.theme?.prompt || "",
+    thanks: wall.theme?.thanks || "",
+    accent: wall.theme?.accent || "#f17b45",
+    types:
+      Array.isArray(wall.theme?.types) && wall.theme.types.length
+        ? MEMORY_TYPES.filter((t) => wall.theme.types.includes(t))
+        : MEMORY_TYPES,
+    guestBg: Boolean(wall.theme?.guestBg),
+    requireName: Boolean(wall.theme?.requireName),
+  });
+  const init = initialRef.current;
+  const isDirty =
+    theme.name !== init.name ||
+    theme.dim !== init.dim ||
+    (theme.name === "Custom" ? theme.image : null) !== init.image ||
+    (theme.title || "") !== init.title ||
+    (theme.welcome || "") !== init.welcome ||
+    (theme.prompt || "") !== init.prompt ||
+    (theme.thanks || "") !== init.thanks ||
+    accent.toLowerCase() !== init.accent.toLowerCase() ||
+    allowedTypes.join(",") !== init.types.join(",") ||
+    Boolean(theme.guestBg) !== init.guestBg ||
+    Boolean(theme.requireName) !== init.requireName;
   const bg = theme.image || tiles[theme.name] || tiles.Rooftops;
   return (
     <>
@@ -380,7 +417,10 @@ export function Style({ wall, commit, tiles }) {
           />
         </div>
         <label>
-          <small>Wall title</small>
+          <span className="menu-field-head">
+            <small>Wall title</small>
+            <small className="menu-count">{(theme.title || "").length}/60</small>
+          </span>
           <input
             type="text"
             maxLength={60}
@@ -390,7 +430,10 @@ export function Style({ wall, commit, tiles }) {
           />
         </label>
         <label>
-          <small>Welcome note</small>
+          <span className="menu-field-head">
+            <small>Welcome note</small>
+            <small className="menu-count">{(theme.welcome || "").length}/160</small>
+          </span>
           <textarea
             rows={2}
             maxLength={160}
@@ -400,7 +443,10 @@ export function Style({ wall, commit, tiles }) {
           />
         </label>
         <label>
-          <small>Custom guest prompt</small>
+          <span className="menu-field-head">
+            <small>Custom guest prompt</small>
+            <small className="menu-count">{(theme.prompt || "").length}/140</small>
+          </span>
           <input
             type="text"
             maxLength={140}
@@ -410,7 +456,10 @@ export function Style({ wall, commit, tiles }) {
           />
         </label>
         <label>
-          <small>Thank-you message after sending</small>
+          <span className="menu-field-head">
+            <small>Thank-you message after sending</small>
+            <small className="menu-count">{(theme.thanks || "").length}/160</small>
+          </span>
           <input
             type="text"
             maxLength={160}
@@ -443,38 +492,43 @@ export function Style({ wall, commit, tiles }) {
           <span>Require guest name</span>
         </label>
       </div>
-      {error && <small role="alert">{error}</small>}
-      <button
-        className="hot"
-        disabled={busy}
-        onClick={async () => {
-          wait(true);
-          try {
-            const payload = {
-              name: theme.name,
-              dim: theme.dim,
-              image: theme.name === "Custom" ? theme.image : null,
-            };
-            if (theme.title?.trim()) payload.title = theme.title.trim();
-            if (theme.welcome?.trim()) payload.welcome = theme.welcome.trim();
-            if (theme.prompt?.trim()) payload.prompt = theme.prompt.trim();
-            if (theme.thanks?.trim()) payload.thanks = theme.thanks.trim();
-            if (accent && accent.toLowerCase() !== "#f17b45")
-              payload.accent = accent;
-            if (allowedTypes.length < MEMORY_TYPES.length)
-              payload.types = allowedTypes;
-            if (theme.guestBg) payload.guestBg = true;
-            if (theme.requireName) payload.requireName = true;
-            await commit("theme", { theme: payload });
-          } catch (e) {
-            warn(e.message);
-          } finally {
-            wait(false);
-          }
-        }}
-      >
-        Save style
-      </button>
+      <div className="menu-sticky-footer">
+        {isDirty && !error && (
+          <small className="menu-dirty-note">Unsaved changes</small>
+        )}
+        {error && <small role="alert">{error}</small>}
+        <button
+          className="hot"
+          disabled={busy}
+          onClick={async () => {
+            wait(true);
+            try {
+              const payload = {
+                name: theme.name,
+                dim: theme.dim,
+                image: theme.name === "Custom" ? theme.image : null,
+              };
+              if (theme.title?.trim()) payload.title = theme.title.trim();
+              if (theme.welcome?.trim()) payload.welcome = theme.welcome.trim();
+              if (theme.prompt?.trim()) payload.prompt = theme.prompt.trim();
+              if (theme.thanks?.trim()) payload.thanks = theme.thanks.trim();
+              if (accent && accent.toLowerCase() !== "#f17b45")
+                payload.accent = accent;
+              if (allowedTypes.length < MEMORY_TYPES.length)
+                payload.types = allowedTypes;
+              if (theme.guestBg) payload.guestBg = true;
+              if (theme.requireName) payload.requireName = true;
+              await commit("theme", { theme: payload });
+            } catch (e) {
+              warn(e.message);
+            } finally {
+              wait(false);
+            }
+          }}
+        >
+          {busy ? "Saving…" : "Save style"}
+        </button>
+      </div>
     </>
   );
 }

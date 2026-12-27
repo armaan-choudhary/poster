@@ -127,7 +127,7 @@ section.replay {
 }
 .video-status small,
 .video-actions small {
-  font: 13px system-ui;
+  font: 13px/1.35 "Pixelify Sans", monospace;
   color: #c3bfca;
 }
 .reel {

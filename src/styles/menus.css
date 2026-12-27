@@ -109,8 +109,8 @@ dialog.menu[open] {
 .menu p,
 .menu small {
   font:
-    15px/1.5 system-ui,
-    sans-serif;
+    15px/1.45 "Pixelify Sans",
+    monospace;
   color: var(--muted);
   margin: 0;
   overflow-wrap: anywhere;
@@ -616,4 +616,54 @@ dialog.menu[open] {
 .menu-group textarea {
   margin: 4px 0 0;
   resize: vertical;
+}
+
+.menu-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.menu-field-head .menu-count {
+  font: 500 12px/1 monospace;
+  color: #9ea4b8;
+  flex: none;
+}
+
+.menu-sticky-footer {
+  position: sticky;
+  bottom: -18px;
+  margin: 4px -18px -18px;
+  padding: 12px 18px 16px;
+  background: #101421f5;
+  border-top: 1px solid var(--edge);
+  display: grid;
+  gap: 8px;
+  backdrop-filter: blur(4px);
+  z-index: 3;
+}
+
+.menu-dirty-note {
+  font: 500 13px/1.2 "Pixelify Sans", monospace;
+  color: #ffac7c;
+  text-align: center;
+}
+
+.invite-wall-title {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 3px;
+  border: 1px solid var(--g-accent, var(--accent));
+  color: var(--g-accent, #ffac7c);
+  font: 600 14px/1.2 "Pixelify Sans", monospace;
+}
+
+@media (max-width: 375px) {
+  .menu-sticky-footer {
+    bottom: -13px;
+    margin: 4px -13px -13px;
+    padding: 10px 13px 13px;
+  }
 }
