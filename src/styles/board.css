@@ -462,10 +462,35 @@
   gap: 4px;
   padding: 5px;
 }
-.pb .pb-ink span {
-  max-width: 124px;
+.pb .pb-ink {
+  flex-direction: column;
+}
+.pb .pb-ink .poster-colors {
+  width: 100%;
+  flex: none;
+}
+.pb .pb-ink .pc-strip {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  flex: 1;
+  gap: 5px;
+  overflow: visible;
+}
+.pb .pb-tools.pb-ink .pc-strip button {
+  min-width: 0;
+}
+.pb .pb-ink > span {
+  text-align: center;
   padding: 2px 4px;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.pb .pb-ink > button {
+  width: 100%;
+  background: #191f31;
+}
+.pb:has(.pb-tray .pb-ink) .pb-down {
+  bottom: 215px;
 }
 .pb .pb-label-bar input[type=text] { width: 35%; }
 .pb .pb-tools .pc-strip button {
