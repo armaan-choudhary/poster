@@ -1,0 +1,457 @@
+.board.pb {
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  color: #ffe9cb;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pb .pb-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  overflow: clip;
+}
+.pb .pb-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.pb .pb-lines {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  z-index: -2147483647;
+}
+.pb .pb-thread-hit {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.pb .pb-thread-hit:hover {
+  stroke-width: 9;
+  opacity: 0.72;
+}
+.pb .pb-star {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #101421e6;
+  color: #ffbd59;
+  border: 2px solid #ffbd59;
+  font-size: 13px;
+  line-height: 1;
+  pointer-events: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.pb .pb-item {
+  position: absolute;
+  cursor: grab;
+  line-height: 0;
+  filter: drop-shadow(4px 6px 0 #09071277);
+}
+.pb [data-mode="Edit"] .pb-item {
+  cursor: move;
+}
+.pb-label {
+  display: inline-block;
+  padding: 9px 18px;
+  font: 700 20px/1.15 "Pixelify Sans", monospace;
+  color: #160e0d;
+  border: 3px solid #10121d;
+  border-radius: 4px;
+  box-shadow: 4px 4px #070812aa;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pb-edit-stack {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.pb-label-bar input[type="text"] {
+  width: min(210px, 50vw);
+  margin: 0 4px 0 2px;
+  padding: 6px 10px;
+  min-height: 36px;
+  background: #181e30;
+  color: #ffe9cb;
+  border: 2px solid #424960;
+  font-size: 15px;
+}
+.pb .pb-item[aria-pressed="true"] {
+  outline: 3px dashed #f17b45;
+  outline-offset: 4px;
+}
+.pb .pb-item .card {
+  display: block;
+  width: 100%;
+  height: auto;
+  position: static;
+  filter: none;
+  pointer-events: none;
+}
+.pb .pb-item svg {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+}
+.pb [data-mode="Draw"],
+.pb [data-mode="Draw"] .pb-item,
+.pb [data-mode="Thread"] .pb-item {
+  cursor: crosshair;
+}
+.pb .pb-tools,
+.pb .pb-empty {
+  background: #101421;
+  color: #ffe9cb;
+  border: 2px solid #424960;
+  padding: 3px;
+  box-shadow: 3px 4px #070812cc;
+  border-radius: 5px;
+}
+.pb .pb-tools {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.pb .pb-tools span {
+  padding: 8px;
+}
+.pb .pb-zoom {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+}
+.pb .pb-tray {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.pb .pb-tools button {
+  background: transparent;
+  color: inherit;
+  border: none;
+  box-shadow: none;
+  border-radius: 4px;
+  min-height: 40px;
+  min-width: 34px;
+  padding: 5px 10px;
+  font: inherit;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+.pb .pb-tools button:hover {
+  background: #353448;
+  transform: none;
+}
+.pb .pb-tools button[aria-pressed="true"],
+.pb .pb-empty button,
+.pb .pb-error {
+  background: #f17b45;
+  color: #10121d;
+}
+.pb .pb-tools button:disabled {
+  opacity: 0.42;
+}
+.pb .pb-tools svg {
+  width: 26px;
+}
+.pb .pb-tools i {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #10121d;
+}
+.pb .pb-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(90%, 340px);
+  text-align: center;
+  padding: 20px;
+}
+.pb .pb-empty h2 {
+  margin: 0;
+  font-size: 24px;
+  color: inherit;
+}
+.pb .pb-empty p {
+  font-size: 16px;
+  margin: 10px 0 16px;
+}
+.pb .pb-error {
+  position: absolute;
+  z-index: 3;
+  top: clamp(108px, 17vh, 142px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 380px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #101421;
+  border: 2px solid #f17b45;
+  color: #ffe9cb;
+  font-size: 15px;
+  box-shadow: 3px 4px #070812cc;
+  overflow-wrap: anywhere;
+}
+.pb-error button {
+  background: #f17b45;
+  color: #101421;
+  margin-left: auto;
+  padding: 8px;
+}
+@media (max-width: 420px) {
+  .pb .pb-tools button {
+    padding: 5px 6px;
+    min-width: 32px;
+  }
+  .pb .pb-tools {
+    font-size: 15px;
+  }
+}
+@media (max-height: 460px) {
+  .pb .pb-empty {
+    padding: 8px;
+  }
+  .pb .pb-empty p {
+    display: none;
+  }
+  .pb .pb-tray {
+    bottom: 5px;
+  }
+}
+.pb .pb-tools:has(button[aria-label="Camera"]) {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.pb .pb-edge {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 8px;
+  font:
+    600 16px "Pixelify Sans",
+    monospace;
+  background: #101421;
+  border: 2px solid #424960;
+  color: #ffe9cb;
+  border-radius: 6px;
+}
+.pb-edge span {
+  color: #ffa467;
+  font: bold 21px system-ui;
+}
+.pb-left,
+.pb-right {
+  top: 50%;
+  translate: 0 -50%;
+}
+.pb-left {
+  left: 6px;
+}
+.pb-right {
+  right: 6px;
+  flex-direction: row-reverse;
+}
+.pb-up,
+.pb-down {
+  left: 50%;
+  translate: -50% 0;
+}
+.pb-up {
+  top: 68px;
+}
+.pb-down {
+  bottom: 72px;
+}
+.pb:has(.pb-tray > :nth-child(2)) .pb-down {
+  bottom: 128px;
+}
+.pb:has(.pb-tray button[aria-label="Camera"]) .pb-down {
+  bottom: 170px;
+}
+.pb-map {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: clamp(94px, 23vw, 144px);
+  height: auto;
+  background: #101421;
+  border: 2px solid #424960;
+  border-radius: 6px;
+  box-shadow: 3px 4px #070812cc;
+  touch-action: none;
+  cursor: crosshair;
+}
+.pb-map:active {
+  cursor: grabbing;
+  border-color: #ff8447;
+}
+@media (max-width: 360px) {
+  .pb-map {
+    width: 75px;
+    right: 6px;
+  }
+  .pb .pb-zoom {
+    left: 6px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 500px) {
+  .pb-map {
+    width: 78px;
+  }
+}
+
+.pb button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.pb .pb-tools button {
+  min-width: 40px;
+  min-height: 42px;
+}
+.pb .pb-history {
+  display: flex;
+  border-left: 1px solid #424960;
+  padding-left: 3px;
+}
+.pb .pb-zoom button:not(.pb-scale, .pb-fit) {
+  font: 600 21px/1 system-ui;
+  padding: 0;
+}
+.pb .pb-zoom .pb-scale {
+  font-variant-numeric: tabular-nums;
+  padding: 0 3px;
+  min-width: 54px;
+}
+.pb .pb-zoom .pb-fit {
+  color: #ffab75;
+}
+.pb .pb-edge {
+  box-shadow: 2px 3px #07081299;
+}
+.pb .pb-tools button:active,
+.pb .pb-edge:active {
+  background: #424960;
+  color: #ffe9cb;
+  transform: none;
+}
+.pb .pb-stage:active {
+  cursor: grabbing;
+}
+.pb .pb-item[aria-pressed="true"] {
+  outline-offset: 6px;
+}
+.pb .pb-modes {
+  padding: 4px;
+}
+.pb .pb-modes button {
+  padding-inline: 15px;
+}
+.pb .pb-tray {
+  max-width: calc(100% - 12px);
+}
+@media (max-width: 540px) {
+  .pb .pb-modes button {
+    padding-inline: clamp(6px, 2vw, 12px);
+  }
+  .pb .pb-zoom {
+    top: 8px;
+    left: 8px;
+  }
+  .pb .pb-map {
+    top: 8px;
+    right: 8px;
+  }
+  .pb .pb-history {
+    position: absolute;
+    top: calc(100% + 7px);
+    left: -2px;
+    padding: 2px;
+    border: 2px solid #424960;
+    border-radius: 5px;
+    background: #101421;
+    box-shadow: 2px 3px #07081299;
+  }
+  .pb .pb-tools button {
+    min-height: 42px;
+  }
+  .pb .pb-tray {
+    bottom: 9px;
+    gap: 5px;
+  }
+}
+@media (max-width: 365px) {
+  .pb .pb-tools {
+    font-size: 14px;
+  }
+  .pb .pb-tray button {
+    padding-inline: 5px;
+    min-width: 36px;
+  }
+  .pb .pb-zoom button {
+    min-width: 36px;
+  }
+}
+@media (max-width: 325px) {
+  .pb .pb-tray button {
+    padding-inline: 3px;
+    min-width: 34px;
+  }
+}
+@media (max-height: 470px) and (min-width: 540px) {
+  .pb .pb-up {
+    top: 62px;
+  }
+  .pb .pb-tools button {
+    min-height: 35px;
+  }
+  .pb .pb-down {
+    bottom: 57px;
+  }
+  .pb .pb-tray {
+    gap: 4px;
+  }
+  .pb .pb-tools:has(button[aria-label="Camera"]) {
+    grid-template-columns: repeat(8, 1fr);
+  }
+  .pb:has(.pb-tray > :nth-child(2)) .pb-down {
+    bottom: 105px;
+  }
+}

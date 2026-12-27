@@ -1,0 +1,9 @@
+local.db*
+poster.db*
+node_modules
+.env*
+Poster-preview.html
+Guest-preview.html
+generated_images
+.sound-src
+launch-reel

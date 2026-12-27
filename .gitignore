@@ -1,0 +1,16 @@
+poster.db*
+node_modules/
+.next/
+.env*
+!.env.example
+.vercel/
+local.db*
+public/app.js
+Poster-preview.html
+Guest-preview.html
+.sound-src/
+.agents/
+.aws/
+.codex/
+launch-reel/
+.vercel

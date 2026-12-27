@@ -1,0 +1,100 @@
+.cas {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: #202131;
+  border: 2px solid #0e0f18;
+  border-radius: 6px;
+  box-shadow: 0 3px 0 #090a12;
+  width: 100%;
+  max-width: 100%;
+}
+.cas.is-compact {
+  padding: 7px 9px 9px;
+  gap: 6px;
+}
+.cas-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--cas-tape, #f17b45);
+  color: #160f10;
+  border-radius: 3px;
+  font: 700 13px/1 monospace;
+}
+.cas-btn {
+  min-width: 30px;
+  min-height: 28px;
+  padding: 0 7px;
+  font: 700 12px/1 system-ui, sans-serif;
+  background: #160f10;
+  color: #ffe9cb;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: none;
+  cursor: pointer;
+}
+.cas-side {
+  letter-spacing: 0.08em;
+  flex: 1;
+}
+.cas-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.cas-window {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: #11131e;
+  border-radius: 4px;
+  border: 1px solid #353952;
+}
+.cas-reel {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #11131e 0 5px, #efe4cd 5.5px 9px, transparent 9.5px),
+    conic-gradient(
+      #efe4cd 0 40deg,
+      #4d526e 40deg 120deg,
+      #efe4cd 120deg 160deg,
+      #4d526e 160deg 240deg,
+      #efe4cd 240deg 280deg,
+      #4d526e 280deg 360deg
+    );
+  border: 2px solid #0c0e16;
+}
+.cas.is-compact .cas-reel {
+  width: 24px;
+  height: 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cas.is-playing .cas-reel {
+    animation: cas-spin 1.6s linear infinite;
+  }
+  @keyframes cas-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+.cas-track {
+  flex: 1;
+  height: 10px;
+  background: #272b40;
+  border-radius: 999px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.cas-track i {
+  display: block;
+  height: 100%;
+  background: var(--cas-tape, #f17b45);
+  border-radius: 999px;
+  transition: width 120ms linear;
+}

@@ -1,0 +1,170 @@
+section.replay {
+  color: #ffe9cb;
+  background:
+    radial-gradient(ellipse at 50% 40%, #29293b88, #10121df7 83%), #10121d;
+  background-image:
+    radial-gradient(#73738330 1px, transparent 1px),
+    linear-gradient(#10121de0, #10121df5), var(--wallpaper, none);
+  background-size:
+    20px 20px,
+    cover,
+    380px;
+  padding: max(14px, env(safe-area-inset-top)) 14px
+    max(18px, env(safe-area-inset-bottom));
+  gap: 10px;
+  isolation: isolate;
+}
+.replay .frame {
+  gap: clamp(8px, 1.6vh, 18px);
+  padding: 18px 0;
+}
+.replay .frame h2 {
+  font:
+    700 clamp(26px, 5vh, 50px)/1 "Pixelify Sans",
+    monospace;
+  margin: 0;
+}
+.replay .frame strong {
+  font:
+    700 clamp(72px, 16vh, 172px)/0.9 "Pixelify Sans",
+    monospace;
+  letter-spacing: -0.055em;
+}
+.replay .counts {
+  font-size: 17px;
+  gap: 6px 26px;
+}
+.replay .track-no {
+  font: 600 14px/1.4 monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #ffac79;
+}
+.replay .transport,
+.video-actions,
+.video-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.replay .transport button {
+  font-size: 18px;
+  padding: 9px 18px;
+}
+.replay .focusCard {
+  max-height: 51dvh;
+  filter: drop-shadow(6px 12px 8px #05061377);
+}
+.replay .rp-cassette {
+  width: min(90vw, 360px);
+}
+.replay progress {
+  height: 8px;
+  accent-color: #ff8146;
+  cursor: pointer;
+}
+.rp-mute {
+  padding: 6px 10px;
+  font-size: 16px;
+}
+.rp-controls-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  width: min(100%, 580px);
+}
+.rp-pills {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.rp-pills button {
+  padding: 4px 9px;
+  font-size: 13px;
+  min-height: 30px;
+  background: #14192bd8;
+  box-shadow: none;
+}
+.rp-pills button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #160e0d;
+  border-color: #fe9864;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .replay .focusCard.is-playing {
+    animation: voice-bob 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes voice-bob {
+    from {
+      transform: rotate(-3deg) scale(1);
+    }
+    to {
+      transform: rotate(-2deg) scale(1.025);
+    }
+  }
+}
+.replay .video-actions button,
+.replay .video-actions a {
+  font:
+    600 16px "Pixelify Sans",
+    monospace;
+  padding: 8px;
+  color: #ffac79;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.video-status {
+  flex-direction: column;
+  padding: 6px;
+}
+.video-status small,
+.video-actions small {
+  font: 13px system-ui;
+  color: #c3bfca;
+}
+.reel {
+  width: clamp(72px, 14vh, 138px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #10121d 5%, #ff8146 6% 30%, transparent 31%),
+    conic-gradient(
+      transparent,
+      #ffe9cb44 18%,
+      transparent 28% 50%,
+      #ffe9cb44 68%,
+      transparent 78%
+    ),
+    repeating-radial-gradient(circle, #171825 0 3px, #343442 4px 5px);
+  border: 2px solid #464452;
+  box-shadow: 6px 9px #090b15;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .replay .reel {
+    animation: record-spin 6s linear infinite;
+  }
+  @keyframes record-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+@media (max-height: 650px) {
+  .replay .reel {
+    display: none;
+  }
+  .replay .frame {
+    gap: 7px;
+  }
+  .replay .focusCard {
+    max-height: 38dvh;
+  }
+}
