@@ -531,6 +531,22 @@ function App() {
   useEffect(() => {
     if (handle) reload();
   }, []);
+  // Keep the same splash across bundle startup and the initial wall request.
+  const ready = !handle || Boolean(wall || error);
+  useEffect(() => {
+    const boot = document.getElementById("boot");
+    if (!ready || !boot) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      boot.remove();
+      return;
+    }
+    const timer = setTimeout(() => {
+      boot.inert = true;
+      boot.dataset.ready = "";
+      setTimeout(() => boot.remove(), 220);
+    }, Math.max(0, 450 - performance.now()));
+    return () => clearTimeout(timer);
+  }, [ready]);
   useEffect(() => {
     if (!handle) return;
     const onVisible = () => {
@@ -621,7 +637,7 @@ function App() {
         </p>
       </section>
     );
-  if (!wall) return <section className="panel">Loading…</section>;
+  if (!wall) return null;
   if (viewing)
     return (
       <PublicGallery
