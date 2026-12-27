@@ -192,6 +192,9 @@ function transformPhoto(
 
 function Media({ type, set, media, run }) {
   const ref = useRef(),
+    camInput = useRef(),
+    videoRef = useRef(),
+    camStream = useRef(null),
     audioInput = useRef(),
     rec = useRef(),
     rawPhoto = useRef(null),
@@ -205,15 +208,131 @@ function Media({ type, set, media, run }) {
     [photoCrop, setPhotoCrop] = useState("orig"),
     [photoFilter, setPhotoFilter] = useState("orig"),
     [dateStamp, setDateStamp] = useState(true),
-    [compareSrc, setCompareSrc] = useState("");
+    [compareSrc, setCompareSrc] = useState(""),
+    [camOpen, setCamOpen] = useState(false),
+    [facing, setFacing] = useState("user");
+
+  const stopCamera = () => {
+    camStream.current?.getTracks().forEach((t) => t.stop());
+    camStream.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+  };
 
   useEffect(() => {
     disposed.current = false;
     return () => {
       disposed.current = true;
+      stopCamera();
       rec.current?.stream.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  useEffect(() => {
+    if (camOpen && videoRef.current && camStream.current) {
+      videoRef.current.srcObject = camStream.current;
+      videoRef.current.play?.().catch(() => {});
+    }
+  }, [camOpen, facing]);
+
+  const startCamera = async (nextFacing = facing) => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      camInput.current?.click();
+      return;
+    }
+    stopCamera();
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: nextFacing },
+        audio: false,
+      });
+    } catch (err) {
+      if (err?.name === "OverconstrainedError") {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      } else {
+        throw err;
+      }
+    }
+    if (disposed.current) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    camStream.current = stream;
+    setFacing(nextFacing);
+    setCamOpen(true);
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream;
+      videoRef.current.play?.().catch(() => {});
+    }
+  };
+
+  const snapPhoto = async () => {
+    const v = videoRef.current;
+    if (!v || !v.videoWidth || !v.videoHeight)
+      throw Error("Camera is still warming up. Try again.");
+    const scale = Math.min(1, 1200 / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(v.videoWidth * scale));
+    c.height = Math.max(1, Math.round(v.videoHeight * scale));
+    const g = c.getContext("2d");
+    if (facing === "user") {
+      g.translate(c.width, 0);
+      g.scale(-1, 1);
+    }
+    g.drawImage(v, 0, 0, c.width, c.height);
+    const dataUrl = c.toDataURL("image/jpeg", 0.86);
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    stopCamera();
+    setCamOpen(false);
+    if (!disposed.current) {
+      rawPhoto.current = img;
+      setPhotoRot(0);
+      setPhotoCrop("orig");
+      setPhotoFilter("orig");
+      setDateStamp(true);
+      setCompareSrc("");
+      setSizeNote("");
+      set({ src: dataUrl });
+    }
+  };
+
+  const handlePhotoFile = async (file) => {
+    if (!file) return;
+    stopCamera();
+    setCamOpen(false);
+    set({});
+    setSizeNote("");
+    setOptimizing(true);
+    try {
+      const out = await compressImage(file, {
+        maxDim: 1200,
+        maxChars: 1350000,
+      });
+      const img = new Image();
+      img.src = out.src;
+      await img.decode();
+      if (!disposed.current) {
+        rawPhoto.current = img;
+        setPhotoRot(0);
+        setPhotoCrop("orig");
+        setPhotoFilter("orig");
+        setDateStamp(true);
+        setCompareSrc("");
+        set({ src: out.src });
+        if (out.originalBytes > out.bytes * 1.15)
+          setSizeNote(
+            `Compressed ${formatBytes(out.originalBytes)} → ${formatBytes(out.bytes)}`,
+          );
+      }
+    } finally {
+      if (!disposed.current) setOptimizing(false);
+    }
+  };
 
   useEffect(() => {
     if (!active) {
@@ -241,50 +360,85 @@ function Media({ type, set, media, run }) {
           onChange={run(async (e) => {
             const file = e.target.files[0];
             e.target.value = "";
-            if (!file) return;
-            set({});
-            setSizeNote("");
-            setOptimizing(true);
-            try {
-              const out = await compressImage(file, {
-                maxDim: 1200,
-                maxChars: 1350000,
-              });
-              const img = new Image();
-              img.src = out.src;
-              await img.decode();
-              if (!disposed.current) {
-                rawPhoto.current = img;
-                setPhotoRot(0);
-                setPhotoCrop("orig");
-                setPhotoFilter("orig");
-                setDateStamp(true);
-                setCompareSrc("");
-                set({ src: out.src });
-                if (out.originalBytes > out.bytes * 1.15)
-                  setSizeNote(
-                    `Compressed ${formatBytes(out.originalBytes)} → ${formatBytes(out.bytes)}`,
-                  );
-              }
-            } finally {
-              if (!disposed.current) setOptimizing(false);
-            }
+            await handlePhotoFile(file);
           })}
         />
-        <button
-          type="button"
-          className="choose-photo"
-          disabled={optimizing}
-          onClick={() => ref.current.click()}
-        >
-          {optimizing
-            ? "Compressing photo…"
-            : media.src
-              ? "Replace photo"
-              : "↑ Choose photo"}
-        </button>
+        <input
+          ref={camInput}
+          hidden
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={run(async (e) => {
+            const file = e.target.files[0];
+            e.target.value = "";
+            await handlePhotoFile(file);
+          })}
+        />
+        <div className="g-photo-source">
+          <button
+            type="button"
+            className="choose-photo"
+            disabled={optimizing}
+            onClick={() => {
+              stopCamera();
+              setCamOpen(false);
+              ref.current.click();
+            }}
+          >
+            {optimizing
+              ? "Compressing…"
+              : media.src
+                ? "Replace"
+                : "↑ Choose photo"}
+          </button>
+          <button
+            type="button"
+            className={"choose-photo g-cam-btn" + (camOpen ? " is-active" : "")}
+            disabled={optimizing}
+            onClick={run(async () => {
+              if (camOpen) {
+                stopCamera();
+                setCamOpen(false);
+              } else {
+                await startCamera(facing);
+              }
+            })}
+          >
+            {camOpen ? "× Close" : "◉ Camera"}
+          </button>
+        </div>
+        {camOpen && (
+          <div className="g-camera-box">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              autoPlay
+              className={facing === "user" ? "is-mirrored" : ""}
+            />
+            <div className="g-camera-controls">
+              <button
+                type="button"
+                className="g-snap-btn"
+                onClick={run(snapPhoto)}
+              >
+                ● Snap
+              </button>
+              <button
+                type="button"
+                aria-label="Switch camera"
+                onClick={run(async () => {
+                  await startCamera(facing === "user" ? "environment" : "user");
+                })}
+              >
+                ⇄ Flip
+              </button>
+            </div>
+          </div>
+        )}
         {sizeNote && <small className="g-size-note">{sizeNote}</small>}
-        {media.src && (
+        {media.src && !camOpen && (
           <>
             <img src={compareSrc || media.src} alt={compareSrc ? "Original preview" : "Preview"} />
             {rawPhoto.current && (

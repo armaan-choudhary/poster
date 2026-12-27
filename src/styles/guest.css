@@ -279,6 +279,51 @@
   font: 500 12px monospace;
   opacity: 0.78;
 }
+.g-photo-source {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.guest .g-photo-source .choose-photo {
+  margin: 0;
+  padding: 9px 8px;
+  font-size: 15px;
+}
+.g-cam-btn.is-active {
+  background: #2f334a;
+  border-color: var(--g-accent, var(--accent));
+}
+.g-camera-box {
+  margin: 0 0 12px;
+  padding: 8px;
+  background: #101320;
+  border: 2px solid #424960;
+  border-radius: 4px;
+}
+.g-camera-box video {
+  display: block;
+  width: 100%;
+  max-height: 40dvh;
+  object-fit: cover;
+  border-radius: 2px;
+  background: #080a12;
+  margin-bottom: 8px;
+}
+.g-camera-box video.is-mirrored {
+  transform: scaleX(-1);
+}
+.g-camera-controls {
+  display: flex;
+  gap: 8px;
+}
+.g-camera-controls .g-snap-btn {
+  flex: 1;
+  background: var(--g-accent, var(--accent));
+  color: var(--g-accent-ink, #10121d);
+  border-color: var(--g-accent, #ffaf80);
+  font-weight: 700;
+}
 .g-photo-tools {
   display: flex;
   gap: 6px;
