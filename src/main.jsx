@@ -1,4 +1,5 @@
 import { inviteLink, wallAccess } from "./lib/links.mjs";
+import { sameFeed, watchFeed } from "./lib/live.mjs";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { downloadBoard } from "./lib/downloadBoard";
@@ -28,9 +29,10 @@ async function api(action, fields = {}) {
     throw error;
   }
 }
-async function request(action, fields = {}) {
+async function request(action, fields = {}, signal) {
   const r = await fetch("/api/wall", {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ handle, action, token, ...fields }),
   });
@@ -337,7 +339,7 @@ function PublicGallery({ wall, handle, publicLink, tiles, Card, onMediaError }) 
       ) : (
         <p style={{ padding: 40 }}>This wall is private.</p>
       )}
-      {reading && (
+      {reading && readingIdx >= 0 && (
         <Modal
           key={reading.id}
           title={reading.type}
@@ -459,10 +461,10 @@ function App() {
     toastTimer = useRef(null),
     trackRestored = useRef(false);
 
-  function notify(message, isError = false) {
+  function notify(message, isError = false, memoryId) {
     clearTimeout(toastTimer.current);
-    setToast({ message, error: isError });
-    toastTimer.current = setTimeout(() => setToast(null), isError ? 5000 : 3200);
+    setToast({ message, error: isError, memoryId });
+    toastTimer.current = setTimeout(() => setToast(null), isError || memoryId ? 5000 : 3200);
   }
   const safeRun = (fn) => async (e) => {
     try {
@@ -547,19 +549,45 @@ function App() {
     }, Math.max(0, 450 - performance.now()));
     return () => clearTimeout(timer);
   }, [ready]);
+  const live = wall && !error && (wall.mine || viewing) && !modal;
   useEffect(() => {
-    if (!handle) return;
-    const onVisible = () => {
-      if (
-        document.visibilityState === "visible" &&
-        loadedAt.current &&
-        Date.now() - loadedAt.current > 45 * 60 * 1000
-      )
-        reload(true);
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, []);
+    if (!live) return;
+    return watchFeed(async (signal) => {
+      const renew = Date.now() - loadedAt.current > 45 * 60 * 1000;
+      if (!renew) {
+        const summary = await request("read", { view: viewing, probe: true }, signal);
+        if (signal.aborted || sameFeed(wall, summary)) return;
+      }
+      const next = await request("read", { view: viewing }, signal);
+      if (signal.aborted) return;
+      if (wall.mine && !next.mine) {
+        fail("Owner key expired. Open your latest owner link.");
+        return;
+      }
+      const existing = new Map(wall.posts?.map((p) => [p.id, p]));
+      const added = next.posts?.filter((p) => !existing.has(p.id));
+      // Keep existing cards and audio players mounted between URL renewals.
+      if (!renew && next.posts)
+        next.posts = next.posts.map((p) => {
+          const old = existing.get(p.id);
+          return old && old.published === p.published ? old : p;
+        });
+      if (renew) loadedAt.current = Date.now();
+      set((current) => {
+        if (current.posts !== wall.posts) return current;
+        // Never replace local layout edits, favorites or wallpaper during a poll.
+        return current.mine
+          ? { ...current, posts: next.posts, locked: next.locked, visible: next.visible }
+          : next;
+      });
+      if (added?.length && wall.mine)
+        notify(
+          added.length === 1 ? "New memory" : `${added.length} new memories`,
+          false,
+          added.at(-1).id,
+        );
+    });
+  }, [live, wall?.posts, wall?.locked, wall?.visible]);
   const commit = safeRun(async (action, fields, msg) => {
     await api(action, fields);
     await reload(true);
@@ -1058,7 +1086,11 @@ function App() {
         prompt={confirmPrompt}
         close={() => setConfirmPrompt(null)}
       />
-      <Toast toast={toast} dismiss={() => setToast(null)} />
+      <Toast
+        toast={toast}
+        dismiss={() => setToast(null)}
+        onView={() => open(posts.find((p) => p.id === toast.memoryId) || null)}
+      />
     </div>
   );
 }

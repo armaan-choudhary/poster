@@ -227,3 +227,24 @@ test("created timestamps, layout caps, favorites, theme meta, and delete cleanup
     400,
   );
 });
+
+test("live checks only reveal IDs the caller may see, even after revocation", async () => {
+  const call = session(), owner = await call("create");
+  await call("post", { post });
+  await call("post", { post: { ...post, text: "never public" } });
+  const [first, hidden] = (await call("read", owner)).posts;
+  const gallery = { view: true, probe: true };
+  await call("publish", { ...owner, id: first.id, published: true });
+  assert.equal((await call("read", gallery)).posts, undefined);
+  await call("visibility", { ...owner, visible: true });
+  assert.deepEqual((await call("read", gallery)).posts, [{ id: first.id }]);
+  assert.deepEqual(await call("read", { probe: true }), { mine: false, locked: false });
+  assert.deepEqual(await call("read", { ...owner, probe: true }), {
+    mine: true, locked: false, visible: true,
+    posts: [{ id: first.id, published: true }, { id: hidden.id, published: false }],
+  });
+  await call("publish", { ...owner, id: first.id, published: false });
+  assert.deepEqual((await call("read", gallery)).posts, []);
+  await call("rotate", owner);
+  assert.equal((await call("read", { ...owner, probe: true })).posts, undefined);
+});

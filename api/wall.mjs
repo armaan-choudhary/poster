@@ -154,7 +154,11 @@ export default async function handler(req, res) {
       filter = "?handle=eq." + handle,
       storage = "/storage/v1/object/",
       bucket = "memories/";
-    const wall = local ? local.read(handle) : (await remote(walls + filter))[0];
+    // Frequent foreground checks only need access flags and post identities.
+    // Leave media, layout and custom wallpaper out of this query.
+    const probe = action === "read" && req.body.probe === true;
+    const fields = probe ? "&select=digest,locked,visible,posts(id,published)" : "";
+    const wall = local ? local.read(handle) : (await remote(walls + filter + fields))[0];
 
     if (action === "create") {
       check(!wall, 409);
@@ -228,6 +232,15 @@ export default async function handler(req, res) {
     }
     if (action === "read") {
       const result = { mine, locked: wall.locked };
+      const viewing = !mine && wall.visible && req.body.view === true;
+      if (probe) {
+        if (mine) result.visible = !!wall.visible;
+        if (mine || viewing)
+          result.posts = wall.posts
+            .filter((p) => mine || p.published)
+            .map((p) => mine ? { id: p.id, published: !!p.published } : { id: p.id });
+        return send(result);
+      }
       if (wall.verified_at && wall.verified_at > Date.now() - 30 * 86400000)
         result.verified = true;
       if (mine)
@@ -244,7 +257,6 @@ export default async function handler(req, res) {
         if (wall.theme?.prompt) meta.prompt = wall.theme.prompt;
         if (Object.keys(meta).length) result.meta = meta;
       }
-      const viewing = !mine && wall.visible && req.body.view === true;
       if (viewing && wall.theme && Object.keys(wall.theme).length)
         result.theme = wall.theme;
       if (mine || viewing) {

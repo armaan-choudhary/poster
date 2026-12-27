@@ -46,7 +46,7 @@ export function Modal({ title, children, close, back }) {
     </dialog>
   );
 }
-export function Toast({ toast, dismiss }) {
+export function Toast({ toast, dismiss, onView }) {
   if (!toast) return null;
   return (
     <div className="toast-wrap">
@@ -56,6 +56,9 @@ export function Toast({ toast, dismiss }) {
         aria-live="polite"
       >
         <span>{toast.message}</span>
+        {toast.memoryId && (
+          <button onClick={() => { dismiss(); onView(); }}>View</button>
+        )}
         <button aria-label="Dismiss message" onClick={dismiss}>
           ×
         </button>

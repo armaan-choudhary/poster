@@ -225,3 +225,25 @@ test("remote() omits Authorization Bearer header for opaque sb_secret_* keys", a
     },
   );
 });
+
+test("Supabase live checks skip media signing and wallpaper downloads", async () => {
+  await withEnv(
+    { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "test" },
+    async () => {
+      const requests = [];
+      globalThis.fetch = async (url) => {
+        if (url.includes("/rpc/poster_count")) return new Response("1");
+        requests.push(url);
+        return Response.json([{
+          digest: digest("owner"), visible: true, locked: false,
+          posts: [{ id: "hidden", published: false }, { id: "shared", published: true }],
+        }]);
+      };
+      const result = await invoke({handle: "demo", action: "read", view: true, probe: true});
+      assert.deepEqual(result.body.posts, [{id: "shared"}]);
+      assert.deepEqual(requests, [
+        "https://example.supabase.co/rest/v1/walls?handle=eq.demo&select=digest,locked,visible,posts(id,published)"
+      ]);
+    },
+  );
+});
