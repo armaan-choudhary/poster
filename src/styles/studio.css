@@ -499,7 +499,6 @@ dialog.igs::backdrop {
   text-overflow: ellipsis;
 }
 
-.igs-sticker-pane,
 .igs-template-pane {
   display: grid;
   gap: 10px;
@@ -594,12 +593,12 @@ dialog.igs::backdrop {
 }
 .igs-dock {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
 }
 .igs-dock button {
   min-height: 48px;
-  padding: 5px 4px;
+  padding: 5px 1px;
   border-radius: 12px;
   display: grid;
   justify-items: center;
@@ -612,6 +611,10 @@ dialog.igs::backdrop {
 .igs-dock button span {
   font-size: 17px;
   line-height: 1.1;
+}
+.igs-dock .poster-sticker {
+  width: 21px;
+  transform: rotate(-10deg);
 }
 .igs-dock button[aria-pressed="true"] {
   background: #f17b45;
@@ -658,7 +661,7 @@ dialog.igs::backdrop {
 /* Mobile bottom drawer sits cleanly above the footer */
 @media (max-width: 859px) {
   .igs-sheet {
-    bottom: 112px;
+    bottom: calc(106px + max(8px, env(safe-area-inset-bottom)));
     left: 6px;
     right: 6px;
     max-height: 50dvh;

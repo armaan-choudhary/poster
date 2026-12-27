@@ -1,6 +1,7 @@
 import { backdrop, loadBackdrop, sceneUrls } from "../lib/city";
 import React, { useState, useRef, useEffect } from "react";
-import { StickerPicker } from "./Sticker";
+import { accents } from "../lib/colors.mjs";
+import { Sticker, StickerPicker } from "./Sticker";
 import { loadStickers, drawSticker } from "../lib/stickers";
 import { paint } from "../lib/art";
 import { inviteLink } from "../lib/links.mjs";
@@ -90,7 +91,8 @@ const palette = [
   "#9edbc5",
   "#f6cb69",
 ];
-const quickColors = [
+const backgrounds = [...new Set([...palette, ...accents, "#183d43", "#4a2340", "#213967"])];
+const quickColors = [...new Set([
   "#ffe9cb",
   "#171928",
   "#f17b45",
@@ -100,7 +102,8 @@ const quickColors = [
   "#f6cb69",
   "#89c2ff",
   "#ffffff",
-];
+  ...accents,
+])];
 const backdropNames = [...Object.keys(sceneUrls), "Film", "Scrapbook", "Plain"];
 
 function hexToHsl(hex) {
@@ -586,7 +589,7 @@ export default function Studio({
   const defaultStyle = (m) =>
     m === "Invite" ? "Skyline" : m === "Collage" ? "Scrapbook" : "Film";
 
-  // Active floating drawer/mode: null | "text" | "tray" | "backdrop" | "format"
+  // Active floating drawer/mode: null | "text" | "tray" | "stickers" | "backdrop" | "format"
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined"
       ? window.matchMedia("(min-width: 860px)").matches
@@ -717,6 +720,19 @@ export default function Studio({
       layers: [...state.layers, l],
       selected: state.layers.length,
     }));
+  }
+  function addSticker(sticker) {
+    // Leave the message and reply text readable. Use another corner for
+    // subsequent stickers instead of stacking them on top of each other.
+    const placed = layers.filter((l) => l.sticker);
+    const corners = [[900, 420], [180, 1540], [180, 420], [900, 1540],
+      [900, 960], [180, 960], [540, 1670], [540, 310]];
+    if (mode === "Blank") corners.unshift([540, 960]);
+    const [x, y] = corners.find(([cx, cy]) =>
+      placed.every((l) => Math.hypot(cx - l.x, cy - l.y) > 240 * l.size),
+    ) || [540, 960];
+    add({ ...layer(null, x, y, 1, 0), sticker });
+    closeDrawer();
   }
   function openNewText() {
     add(layer("", 540, 960, 1.05, 0, quickColors[0], fonts[0], "center", "none"));
@@ -1200,7 +1216,7 @@ export default function Studio({
           attemptClose();
         } else close();
       }}
-      aria-label="Poster studio"
+      aria-label={mode === "Reply" ? "Reply studio" : "Poster studio"}
     >
       <input
         hidden
@@ -1242,7 +1258,7 @@ export default function Studio({
               >
                 <Icon name="redo" />
               </button>
-              <b className="igs-title">Poster Studio</b>
+              <b className="igs-title">{mode === "Reply" ? "Reply Studio" : "Poster Studio"}</b>
             </div>
 
             <button
@@ -1286,7 +1302,7 @@ export default function Studio({
           )}
 
           {/* Selected Layer Floating Quick Bar */}
-          {!dragging && !sheet && active && (
+          {!dragging && (!sheet || (isDesktop && sheet !== "text")) && active && (
             <div className="igs-selected-bar" role="group" aria-label="Selected layer actions">
               {isTextSelected && (
                 <button
@@ -1370,7 +1386,7 @@ export default function Studio({
           )}
 
           {/* Status Toast inside canvas */}
-          {status && !sheet && (
+          {status && (!sheet || (isDesktop && sheet !== "text")) && (
             <div className="igs-status" role="status">
               {status}
             </div>
@@ -1536,12 +1552,29 @@ export default function Studio({
             (sheet && sheet !== "text" ? " is-open" : "")
           }
         >
-          {/* === IG-STYLE ADD / STICKER / MEMORY / TEMPLATE DRAWER === */}
+          {visibleSheet === "stickers" && (
+            <div className="igs-sheet">
+              <div className="igs-sheet-head">
+                <b>Stickers</b>
+                <button
+                  type="button"
+                  className="igs-icon-sm"
+                  aria-label="Close stickers"
+                  onClick={() => setSheet(null)}
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+              <StickerPicker className="igs-symbol-grid" onPick={addSticker} />
+            </div>
+          )}
+
+          {/* Add memories, photos and QR codes, or choose a template. */}
           {visibleSheet === "tray" && (
             <div className="igs-sheet">
               <div className="igs-sheet-head">
                 <div className="igs-sheet-tabs">
-                  {["Memories", "Stickers", "Templates"].map((t) => (
+                  {["Memories", "Templates"].map((t) => (
                     <button
                       key={t}
                       type="button"
@@ -1559,6 +1592,26 @@ export default function Studio({
                   onClick={() => setSheet(null)}
                 >
                   <Icon name="close" size={16} />
+                </button>
+              </div>
+
+              <div className="igs-action-row">
+                <button
+                  type="button"
+                  className="igs-action-chip"
+                  onClick={() => upload.current.click()}
+                >
+                  + Photo
+                </button>
+                <button
+                  type="button"
+                  className="igs-action-chip"
+                  onClick={() => {
+                    add({ ...layer(null, 540, 960, 0.72, 0), qr: url });
+                    closeDrawer();
+                  }}
+                >
+                  + QR code
                 </button>
               </div>
 
@@ -1590,37 +1643,6 @@ export default function Studio({
                   ) : (
                     <p className="igs-empty">No memories on this wall yet.</p>
                   )}
-                </div>
-              )}
-
-              {trayTab === "Stickers" && (
-                <div className="igs-sticker-pane">
-                  <div className="igs-action-row">
-                    <button
-                      type="button"
-                      className="igs-action-chip"
-                      onClick={() => upload.current.click()}
-                    >
-                      + Photo
-                    </button>
-                    <button
-                      type="button"
-                      className="igs-action-chip"
-                      onClick={() => {
-                        add({ ...layer(null, 540, 960, 0.72, 0), qr: url });
-                        closeDrawer();
-                      }}
-                    >
-                      + QR code
-                    </button>
-                  </div>
-                  <StickerPicker
-                    className="igs-symbol-grid"
-                    onPick={(sticker) => {
-                      add({ ...layer(null, 540, 960, 1, 0), sticker });
-                      closeDrawer();
-                    }}
-                  />
                 </div>
               )}
 
@@ -1709,7 +1731,7 @@ export default function Studio({
                 ))}
               </div>
               <div className="igs-swatch-strip" role="group" aria-label="Background color">
-                {palette.map((c) => (
+                {backgrounds.map((c) => (
                   <button
                     key={c}
                     type="button"
@@ -1723,7 +1745,7 @@ export default function Studio({
                           l.color === c
                             ? {
                                 ...l,
-                                color: c === palette[0] ? palette[1] : palette[0],
+                                color: isDark(c) ? palette[1] : palette[0],
                               }
                             : l,
                         ),
@@ -1817,6 +1839,14 @@ export default function Studio({
                 >
                   <Icon name="plus" size={19} />
                   Add
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={visibleSheet === "stickers"}
+                  onClick={() => setSheet(sheet === "stickers" ? null : "stickers")}
+                >
+                  <span aria-hidden="true"><Sticker symbol="Star" /></span>
+                  Stickers
                 </button>
                 <button
                   type="button"

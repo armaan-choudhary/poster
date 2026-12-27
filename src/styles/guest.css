@@ -30,8 +30,7 @@
 }
 .g-track,
 .g-options,
-.g-actions,
-.g-colors {
+.g-actions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -88,19 +87,12 @@
   clip-path: polygon(0 0, 100% 0, 97% 33%, 100% 67%, 98% 100%, 0 100%, 3% 60%);
 }
 .g-sheet img,
-.g-sheet canvas,
 .g-sheet audio {
   display: block;
   width: 100%;
   max-height: 40vh;
   object-fit: contain;
   margin: 8px auto;
-}
-.g-sheet canvas {
-  max-height: none;
-  touch-action: none;
-  background: #fff9;
-  border: 0;
 }
 .g-sheet textarea,
 .g-sheet input {
@@ -148,39 +140,26 @@
 .g-options span {
   flex: 1;
 }
-.g-options button,
-.g-colors button {
+.g-options button {
   width: clamp(38px, 10vw, 48px);
   height: 36px;
   padding: 0;
 }
-.g-colors {
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.g-colors button:last-child,
-.g-colors button[title] {
-  width: auto;
-  padding: 0 8px;
-}
-.g-colors button[aria-pressed="true"] {
-  outline: 2px solid #f17b45;
-  outline-offset: 1px;
-}
-.g-brushes {
+.g-color-row {
   display: flex;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 8px;
+  align-items: center;
+  text-transform: capitalize;
+  margin-bottom: 4px;
 }
-.g-brushes button {
-  min-width: 36px;
-  padding: 4px 10px;
-  font-size: 14px;
+.g-color-row > span {
+  width: 52px;
 }
-.g-brushes button[aria-pressed="true"] {
-  background: #f17b45;
-  color: #10121d;
-  border-color: #ffaf80;
+.guest button.g-contrast {
+  font-size: 15px;
+  width: 100%;
+  color: #ffb384;
+  margin: 6px 0;
 }
 .g-voice-row {
   display: flex;

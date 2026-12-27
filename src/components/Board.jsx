@@ -6,7 +6,8 @@ import { defaults, boardCards } from "../lib/boardLayout.mjs";
 import Minimap from "./Minimap";
 import { initialCamera, fitCamera, edgeHints } from "../lib/reading.mjs";
 
-const colors = ["#f17b45", "#ffe9cb", "#e786b7", "#8de5bd"];
+import Colors from "./Colors";
+import { accents as colors, lettering } from "../lib/colors.mjs";
 const blank = { positions: {}, stickers: [], threads: [], lines: [], labels: [] };
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const mid = ([a, b]) => ({
@@ -592,7 +593,7 @@ export default function Board({
               ) : o.text !== undefined ? (
                 <div
                   className="pb-label"
-                  style={{ background: o.color || "#f17b45" }}
+                  style={{ background: o.color || "#f17b45", color: lettering(o.color || "#f17b45") }}
                 >
                   {o.text || "Label"}
                 </div>
@@ -729,16 +730,8 @@ export default function Board({
                   onPointerDown={(e) => e.stopPropagation()}
                   onChange={(e) => update(active, { text: e.target.value })}
                 />
-                {colors.map((c) => (
-                  <button
-                    key={c}
-                    aria-label={"Label color " + c}
-                    aria-pressed={active.color === c}
-                    onClick={() => update(active, { color: c })}
-                  >
-                    <i style={{ background: c }} />
-                  </button>
-                ))}
+                <Colors label="Label" colors={colors} value={active.color || colors[0]}
+                  onChange={(color) => update(active, { color })} />
               </div>
             )}
             <div className="pb-tools">
@@ -840,20 +833,8 @@ export default function Board({
           </div>
         )}
         {(tool === "Draw" || tool === "Thread") && (
-          <div className="pb-tools">
-            {colors.map((c) => (
-              <button
-                key={c}
-                aria-label={
-                  "Ink " +
-                  ["Orange", "Cream", "Pink", "Mint"][colors.indexOf(c)]
-                }
-                aria-pressed={color === c}
-                onClick={() => ink(c)}
-              >
-                <i style={{ background: c }} />
-              </button>
-            ))}
+          <div className="pb-tools pb-ink">
+            <Colors label={tool} colors={colors} value={color} onChange={ink} />
             {tool === "Draw" ? (
               <button
                 disabled={!layout.lines.length}

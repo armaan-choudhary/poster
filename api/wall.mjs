@@ -421,9 +421,10 @@ export default async function handler(req, res) {
       } else if (action === "theme") {
         check(
           theme &&
-            ["Rooftops", "Garden", "Cafe", "Studio", "Custom"].includes(
-              theme.name,
-            ) &&
+            [
+              "Rooftops", "Garden", "Cafe", "Studio", "Arcade", "Frost",
+              "Mesa", "Reef", "Orbit", "Coast", "Custom",
+            ].includes(theme.name) &&
             Number.isInteger(theme.dim) &&
             theme.dim >= 0 &&
             theme.dim <= 100,

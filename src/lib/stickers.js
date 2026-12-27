@@ -18,6 +18,10 @@ export const stickers = [
   "Disk",
   "Skateboard",
   "Instant photo",
+  "Cat", "Dog", "Penguin", "Frog",
+  "Rabbit", "Fox", "Bear", "Goldfish",
+  "Mushroom", "Cherries", "Cactus", "Sunflower",
+  "Headphones", "Gamepad", "Sneaker", "Planet",
 ];
 export { sheet };
 const side = 4;

@@ -6,8 +6,20 @@ import cloudsUrl from "../../assets/backdrops/clouds.webp";
 import sakuraUrl from "../../assets/backdrops/sakura.webp";
 import trainUrl from "../../assets/backdrops/train.webp";
 import campfireUrl from "../../assets/backdrops/campfire.webp";
+import auroraUrl from "../../assets/backdrops/aurora.webp";
+import desertUrl from "../../assets/backdrops/desert.webp";
+import reefUrl from "../../assets/backdrops/reef.webp";
+import orbitUrl from "../../assets/backdrops/orbit.webp";
+import rainUrl from "../../assets/backdrops/rain.webp";
+import beaconUrl from "../../assets/backdrops/beacon.webp";
 
 export const sceneUrls = {
+  Aurora: auroraUrl,
+  Rain: rainUrl,
+  Orbit: orbitUrl,
+  Reef: reefUrl,
+  Desert: desertUrl,
+  Beacon: beaconUrl,
   Skyline: skylineUrl,
   Moonrise: moonriseUrl,
   Sunset: sunsetUrl,

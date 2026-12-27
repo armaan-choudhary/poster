@@ -54,7 +54,7 @@ const features = [
   {
     tag: "STUDIO",
     title: "Poster & Story editor",
-    body: "Compose PNG exports with drag, pinch-resize, and 45° snap guides. Pick from 8 pixel-art scenes, custom text, or QR invite layouts.",
+    body: "Choose from 14 pixel-art scenes. Add stickers, text and QR codes, then drag, resize and rotate layers before saving a PNG.",
   },
   {
     tag: "REPLAY",
@@ -68,8 +68,8 @@ const features = [
   },
   {
     tag: "STYLE",
-    title: "Cozy pixel themes",
-    body: "Swap between 4 seamless pixel wallpapers — Rooftops, Garden, Cafe, and Studio — set a custom wall title and guest prompt, and dial in backdrop dimming.",
+    title: "Pixel wallpapers",
+    body: "Pick one of 10 seamless wallpapers or upload your own. Adjust the brightness, name your wall and write a prompt for guests.",
   },
   {
     tag: "INVITES",

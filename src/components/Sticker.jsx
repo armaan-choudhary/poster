@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import "../styles/stickers.css";
 import { stickers, sheet, cell } from "../lib/stickers";
 
@@ -14,16 +14,29 @@ export function Sticker({ symbol, className = "" }) {
       aria-label={symbol}
       style={{
         backgroundImage,
-        backgroundPosition: `${(pos[0] * 100) / 3}% ${(pos[1] * 100) / 3}%`,
+        backgroundPosition: `${(pos[0] * 100) / 3}% ${(pos[1] * 100) / 7}%`,
       }}
     />
   );
 }
 
 export function StickerPicker({ className, onPick, disabled = false }) {
+  const [page, setPage] = useState(0);
   return (
     <div className={className} role="group" aria-label="Choose a sticker">
-      {stickers.map((symbol) => (
+      <div className="sticker-pages">
+        {["Originals", "Animals & more"].map((name, i) => (
+          <button
+            type="button"
+            key={name}
+            aria-pressed={page === i}
+            onClick={() => setPage(i)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {stickers.slice(page * 16, page * 16 + 16).map((symbol) => (
         <button
           key={symbol}
           type="button"

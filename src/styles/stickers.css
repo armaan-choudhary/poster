@@ -2,8 +2,27 @@
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  background-size: 400% 400%;
+  background-size: 400% 800%;
   background-repeat: no-repeat;
   image-rendering: pixelated;
   pointer-events: none;
+}
+.sticker-pages {
+  display: flex;
+  gap: 6px;
+  grid-column: 1 / -1;
+}
+.sticker-pages button,
+.pb .pb-stickers .sticker-pages button {
+  flex: 1 0 auto;
+  font-size: 14px;
+  min-height: 36px;
+  height: auto;
+  padding: 6px 8px;
+  border-radius: 5px;
+}
+.igs .sticker-pages button[aria-pressed="true"] {
+  background: #f17b45;
+  color: #10121d;
+  border-color: #ffae78;
 }

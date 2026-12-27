@@ -214,7 +214,7 @@ import Inbox from "./components/Inbox";
 import Guest from "./components/Guest";
 import Studio from "./components/Studio";
 import Replay from "./components/Replay";
-import { tile } from "./lib/wallpaper";
+import { tiles } from "./lib/wallpaper";
 import HeroWall from "./components/HeroWall";
 import LandingSections from "./components/LandingSections";
 import {
@@ -243,9 +243,6 @@ const titles = {
 };
 
 const viewing = new URLSearchParams(location.search).has("view");
-const tiles = Object.fromEntries(
-  ["Rooftops", "Garden", "Cafe", "Studio"].map((k) => [k, tile(k)]),
-);
 document.documentElement.style.setProperty(
   "--roofs",
   "url(" + tiles.Rooftops + ")",

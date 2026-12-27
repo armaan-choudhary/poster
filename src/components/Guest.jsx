@@ -7,12 +7,15 @@ import {
   blobToDataUrl,
 } from "../lib/compress.mjs";
 import "../styles/guest.css";
+import Doodle from "./Doodle";
+import Colors from "./Colors";
+import { accents, lowContrast, lettering } from "../lib/colors.mjs";
 
 const palette = {
   font: ["Pixelify Sans", "Georgia", "monospace", "cursive"],
-  ink: ["#252033", "#903d32", "#234977", "#265942"],
-  paper: ["#ffe9cb", "#ffd0cd", "#c4dfec", "#d6e6bb"],
-  tape: ["#f1b459", "#e88883", "#7ea6d4", "#87ae86"],
+  ink: ["#252033", "#903d32", "#234977", "#265942", "#5d367e", "#8e2854", "#914815", "#005a63", "#000000", "#ffffff"],
+  paper: ["#ffe9cb", "#ffd0cd", "#c4dfec", "#d6e6bb", "#ffe594", "#d7cafa", "#b7eddf", "#fffdf3", "#ffd3ad", "#171928"],
+  tape: ["#f1b459", "#e88883", "#7ea6d4", "#87ae86", ...accents],
 };
 const defaultPrompts = [
   "What still makes you laugh together?",
@@ -102,19 +105,13 @@ function Media({ type, set, media, run }) {
     rec = useRef(),
     rawPhoto = useRef(null),
     chunks = useRef([]),
-    undoStack = useRef([]),
-    drawn = useRef(false),
     disposed = useRef(false),
     [active, toggle] = useState(false),
     [elapsed, setElapsed] = useState(0),
     [optimizing, setOptimizing] = useState(false),
     [sizeNote, setSizeNote] = useState(""),
     [photoRot, setPhotoRot] = useState(0),
-    [photoCrop, setPhotoCrop] = useState("orig"),
-    [color, ink] = useState("#382938"),
-    [brush, setBrush] = useState(6),
-    [eraser, setEraser] = useState(false),
-    [canUndo, setCanUndo] = useState(false);
+    [photoCrop, setPhotoCrop] = useState("orig");
 
   useEffect(() => {
     disposed.current = false;
@@ -137,16 +134,6 @@ function Media({ type, set, media, run }) {
     return () => clearInterval(id);
   }, [active]);
 
-  useEffect(() => {
-    const c = ref.current;
-    if (type !== "Doodle" || !c || !media.src) return;
-    const img = new Image();
-    img.onload = () => {
-      c.getContext("2d").drawImage(img, 0, 0);
-      drawn.current = true;
-    };
-    img.src = media.src;
-  }, []);
 
   if (type === "Note") return null;
   if (type === "Photo")
@@ -392,150 +379,7 @@ function Media({ type, set, media, run }) {
       </>
     );
 
-  function saveSnapshot() {
-    const c = ref.current;
-    if (!c) return;
-    if (drawn.current) set({ src: c.toDataURL() });
-    else set({});
-  }
-
-  function undoStroke() {
-    const c = ref.current;
-    if (!c || !undoStack.current.length) return;
-    const prev = undoStack.current.pop();
-    c.getContext("2d").putImageData(prev.data, 0, 0);
-    drawn.current = prev.drawn;
-    setCanUndo(undoStack.current.length > 0);
-    saveSnapshot();
-  }
-
-  function draw(e) {
-    const c = ref.current,
-      b = c.getBoundingClientRect(),
-      g = c.getContext("2d");
-    const x = ((e.clientX - b.left) * 600) / b.width;
-    const y = ((e.clientY - b.top) * 360) / b.height;
-    if (e.type === "pointerdown") {
-      undoStack.current.push({
-        data: g.getImageData(0, 0, 600, 360),
-        drawn: drawn.current,
-      });
-      if (undoStack.current.length > 20) undoStack.current.shift();
-      setCanUndo(true);
-      c.setPointerCapture(e.pointerId);
-      g.globalCompositeOperation = eraser ? "destination-out" : "source-over";
-      g.strokeStyle = color;
-      g.fillStyle = color;
-      g.lineWidth = eraser ? brush * 2.5 : brush;
-      g.lineCap = "round";
-      g.lineJoin = "round";
-      g.beginPath();
-      g.arc(x, y, g.lineWidth / 2, 0, Math.PI * 2);
-      g.fill();
-      g.beginPath();
-      g.moveTo(x, y);
-      if (!eraser) drawn.current = true;
-      return;
-    }
-    if (!c.hasPointerCapture(e.pointerId)) return;
-    g.globalCompositeOperation = eraser ? "destination-out" : "source-over";
-    g.strokeStyle = color;
-    g.lineWidth = eraser ? brush * 2.5 : brush;
-    g.lineCap = "round";
-    g.lineJoin = "round";
-    g.lineTo(x, y);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(x, y);
-    if (!eraser) drawn.current = true;
-  }
-
-  return (
-    <>
-      <canvas
-        ref={ref}
-        width="600"
-        height="360"
-        aria-label="Doodle canvas"
-        onPointerDown={draw}
-        onPointerMove={draw}
-        onPointerUp={saveSnapshot}
-        onPointerCancel={saveSnapshot}
-        onLostPointerCapture={saveSnapshot}
-      />
-      <div className="g-colors">
-        {["#382938", "#e55545", "#386ab9", "#34845c"].map((v) => (
-          <button
-            aria-label={"Color " + v}
-            aria-pressed={!eraser && color === v}
-            type="button"
-            key={v}
-            style={{
-              background: v,
-              color: "white",
-              padding: 5,
-              width: 32,
-              height: 32,
-            }}
-            onClick={() => {
-              setEraser(false);
-              ink(v);
-            }}
-          >
-            {!eraser && color === v ? "✓" : ""}
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-pressed={eraser}
-          title="Eraser"
-          onClick={() => setEraser(!eraser)}
-        >
-          Erase
-        </button>
-        <button
-          type="button"
-          disabled={!canUndo}
-          title="Undo stroke"
-          onClick={undoStroke}
-        >
-          ↶
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            const c = ref.current;
-            undoStack.current.push({
-              data: c.getContext("2d").getImageData(0, 0, 600, 360),
-              drawn: drawn.current,
-            });
-            setCanUndo(true);
-            c.getContext("2d").clearRect(0, 0, 600, 360);
-            drawn.current = false;
-            set({});
-          }}
-        >
-          Clear
-        </button>
-      </div>
-      <div className="g-brushes" role="group" aria-label="Brush size">
-        {[
-          ["S", 3],
-          ["M", 6],
-          ["L", 12],
-        ].map(([label, size]) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={brush === size}
-            onClick={() => setBrush(size)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    </>
-  );
+  return null;
 }
 
 function loadDraft(handle) {
@@ -672,8 +516,9 @@ export default function Guest({ handle, api, done, verified, meta }) {
             ↻
           </button>
         </div>
+        {step !== 0 && type === "Doodle" && <Doodle media={media} set={set} paper={style.paper} />}
         <div className="g-sheet" style={sheet}>
-          {step !== 0 && <Media key={type} {...{ type, set, media, run }} />}
+          {step !== 0 && type !== "Doodle" && <Media key={type} {...{ type, set, media, run }} />}
           <textarea
             aria-label="Memory or caption"
             rows={type === "Note" ? 4 : 2}
@@ -695,22 +540,27 @@ export default function Guest({ handle, api, done, verified, meta }) {
             <small>{text.length}/200</small>
           </div>
         </div>
-        {Object.entries(palette).map(([k, values]) => (
-          <div key={k} className="g-options">
+        <div className="g-options">
+          <span>Font</span>
+          {palette.font.map((font) => (
+            <button key={font} type="button" aria-label={"Font " + font}
+              aria-pressed={style.font === font} style={{fontFamily:font}}
+              onClick={() => customize({...style,font})}>Aa</button>
+          ))}
+        </div>
+        {["ink", "paper", "tape"].map((k) => (
+          <div key={k} className="g-color-row">
             <span>{k}</span>
-            {values.map((v, i) => (
-              <button
-                key={v}
-                aria-label={k + " " + (k === "font" ? v : i + 1)}
-                aria-pressed={style[k] === v}
-                style={k === "font" ? { fontFamily: v } : { background: v }}
-                onClick={() => customize({ ...style, [k]: v })}
-              >
-                {k === "font" ? "Aa" : ""}
-              </button>
-            ))}
+            <Colors label={k} colors={palette[k]} value={style[k]}
+              onChange={(value) => customize({...style,[k]:value})} />
           </div>
         ))}
+        {lowContrast(style.ink, style.paper) && (
+          <button type="button" className="g-contrast"
+            onClick={() => customize({...style, ink:lettering(style.paper)})}>
+            Low contrast · Fix ink
+          </button>
+        )}
       </div>
       {step === 2 && (
         <div className="g-sheet g-preview" style={sheet}>

@@ -303,8 +303,8 @@
 .pb:has(.pb-tray > :nth-child(2)) .pb-down {
   bottom: 128px;
 }
-.pb:has(.pb-tray button[aria-label="Camera"]) .pb-down {
-  bottom: 170px;
+.pb:has(.pb-stickers) .pb-down {
+  bottom: min(340px, 58dvh);
 }
 .pb-map {
   position: absolute;
@@ -455,4 +455,34 @@
   .pb:has(.pb-tray > :nth-child(2)) .pb-down {
     bottom: 105px;
   }
+}
+.pb .pb-tools:is(.pb-label-bar,.pb-ink) {
+  width: min(470px, calc(100vw - 20px));
+  white-space: normal;
+  gap: 4px;
+  padding: 5px;
+}
+.pb .pb-ink span {
+  max-width: 124px;
+  padding: 2px 4px;
+  font-size: 13px;
+}
+.pb .pb-label-bar input[type=text] { width: 35%; }
+.pb .pb-tools .pc-strip button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+.pb .pb-edit-stack {
+  max-width: calc(100vw - 12px);
+  grid-template-columns: minmax(0,1fr);
+}
+.pb .pb-edit-stack > .pb-tools {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.pb .pb-stickers {
+  max-height: max(110px, calc(100dvh - 235px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }

@@ -1,0 +1,63 @@
+.poster-colors {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  flex: 1;
+}
+.pc-strip {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #4d5673 transparent;
+}
+.poster-colors .pc-strip button,
+.poster-colors label.pc-custom {
+  flex: 0 0 32px;
+  height: 32px;
+  min-height: 32px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #ffffff40;
+  border-radius: 5px;
+  box-shadow: none;
+  font:
+    700 16px/1 system-ui,
+    sans-serif;
+  display: grid;
+  place-items: center;
+}
+.poster-colors .pc-strip button[aria-pressed="true"],
+.poster-colors .pc-custom:focus-within {
+  outline: 2px solid #ffab75;
+  outline-offset: 1px;
+}
+.poster-colors .pc-custom {
+  position: relative;
+  background: conic-gradient(
+    #ff7c59,
+    #ffde65,
+    #7aefab,
+    #69bbff,
+    #ce95ff,
+    #ff7c59
+  );
+  color: #101421;
+  cursor: pointer;
+  overflow: hidden;
+}
+.poster-colors .pc-custom input[type="color"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  width: 100%;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+}

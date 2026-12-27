@@ -1,3 +1,4 @@
+import { lettering } from "./colors.mjs";
 import { paint, loadImage, downloadPng } from "./art";
 import { drawSticker, loadStickers } from "./stickers";
 import { boardCards } from "./boardLayout.mjs";
@@ -100,7 +101,7 @@ export async function downloadBoard({ posts, layout, theme }, bg, handle) {
       g.shadowColor = "transparent";
       g.strokeStyle = "#10121d";
       g.strokeRect(-w / 2, -h / 2, w, h);
-      g.fillStyle = "#160e0d";
+      g.fillStyle = lettering(item.color || "#f17b45");
       g.font = labelFont;
       g.textAlign = "center";
       g.textBaseline = "middle";
