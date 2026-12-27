@@ -1,5 +1,7 @@
 import { backdrop, loadBackdrop, sceneUrls } from "../lib/city";
 import React, { useState, useRef, useEffect } from "react";
+import { StickerPicker } from "./Sticker";
+import { loadStickers, drawSticker } from "../lib/stickers";
 import { paint } from "../lib/art";
 import { inviteLink } from "../lib/links.mjs";
 import { getQrCanvas } from "../lib/qr.js";
@@ -99,7 +101,6 @@ const quickColors = [
   "#89c2ff",
   "#ffffff",
 ];
-const symbols = ["✦", "✶", "↗", "◉", "✚", "♥", "★", "♪"];
 const backdropNames = [...Object.keys(sceneUrls), "Film", "Scrapbook", "Plain"];
 
 function hexToHsl(hex) {
@@ -334,7 +335,10 @@ function draw(canvas, layers, bg, height, images, grid, style, overlay) {
     g.scale(scale, scale);
     let w = 0,
       h = 0;
-    if (l.qr) {
+    if (l.sticker) {
+      w = h = 240;
+      drawSticker(g, images.get("stickers"), l.sticker, w);
+    } else if (l.qr) {
       const qrImg = images.get(l.qr);
       if (qrImg) {
         w = 460;
@@ -640,7 +644,9 @@ export default function Studio({
   const { now, past, future } = history;
   const { mode, layers, selected, bg, height, grid, style } = now;
   const active = selected >= 0 ? layers[selected] : null;
-  const isTextSelected = Boolean(active && !active.post && !active.photo && !active.qr);
+  const isTextSelected = Boolean(
+    active && !active.post && !active.photo && !active.qr && !active.sticker,
+  );
 
   const dialog = useRef(),
     canvas = useRef(),
@@ -718,7 +724,7 @@ export default function Studio({
     setSheet("text");
   }
   function finishText() {
-    if (active && !active.post && !active.photo && !(active.text || "").trim()) {
+    if (isTextSelected && !(active.text || "").trim()) {
       edit((state) => ({
         layers: state.layers.filter((_, i) => i !== state.selected),
         selected: -1,
@@ -787,7 +793,8 @@ export default function Studio({
       rotateGuide,
     };
     const needsLoad = layers.some(
-      ({ post, qr }) =>
+      ({ post, qr, sticker }) =>
+        (sticker && !images.current.has("stickers")) ||
         (post && !images.current.has(post)) || (qr && !images.current.has(qr)),
     );
     if (!needsLoad && canvas.current && (!(style in sceneUrls) || ready)) {
@@ -808,7 +815,12 @@ export default function Studio({
     loaded(false);
     (async () => {
       await Promise.all([document.fonts.ready, loadBackdrop(style)]);
-      for (const { post, qr } of layers) {
+      for (const { post, qr, sticker } of layers) {
+        if (sticker && !images.current.has("stickers")) {
+          const atlas = await loadStickers();
+          if (stale) return;
+          images.current.set("stickers", atlas);
+        }
         if (stale) return;
         if (qr && !images.current.has(qr)) {
           const qrCanvas = await getQrCanvas(qr, { size: 460, margin: 1 });
@@ -1010,7 +1022,7 @@ export default function Studio({
     if (lastTap.current.i === i && nowTime - lastTap.current.time < 320) {
       select(i);
       const item = layers[i];
-      if (!item.post && !item.photo && !item.qr) {
+      if (!item.post && !item.photo && !item.qr && !item.sticker) {
         setShowCustomPicker(false);
         setSheet("text");
       }
@@ -1602,20 +1614,13 @@ export default function Studio({
                       + QR code
                     </button>
                   </div>
-                  <div className="igs-symbol-grid">
-                    {symbols.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => {
-                          add(layer(s, 540, 960, 1.5, 0, quickColors[0]));
-                          setSheet(null);
-                        }}
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
+                  <StickerPicker
+                    className="igs-symbol-grid"
+                    onPick={(sticker) => {
+                      add({ ...layer(null, 540, 960, 1, 0), sticker });
+                      closeDrawer();
+                    }}
+                  />
                 </div>
               )}
 

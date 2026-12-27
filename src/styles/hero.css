@@ -244,7 +244,7 @@
   height: auto;
 }
 
-.hw-mini-heart {
+.hw-sketch .hw-mini-heart {
   position: absolute;
   top: 2px;
   right: 6%;
@@ -258,12 +258,6 @@
   z-index: 6;
   pointer-events: none;
   filter: drop-shadow(3px 4px 0 #050810);
-}
-
-.hw-sticker svg {
-  display: block;
-  width: 100%;
-  height: auto;
 }
 
 .hw-st-star {

@@ -1,113 +1,12 @@
 import React, { useState, useRef, useLayoutEffect } from "react";
 import "../styles/board.css";
 import { animateView } from "../lib/motion.mjs";
+import { Sticker, StickerPicker } from "./Sticker";
+import { defaults, boardCards } from "../lib/boardLayout.mjs";
 import Minimap from "./Minimap";
 import { initialCamera, fitCamera, edgeHints } from "../lib/reading.mjs";
 
 const colors = ["#f17b45", "#ffe9cb", "#e786b7", "#8de5bd"];
-const sprites = {
-  Camera: [
-    "    3333    ",
-    " 11 3223 11 ",
-    "333333333333",
-    "322221122443",
-    "222213312222",
-    "222132231222",
-    "222132531222",
-    "222213312222",
-    "322221122223",
-    "333333333333",
-  ],
-  Cone: [
-    "     44     ",
-    "     44     ",
-    "    4444    ",
-    "    1111    ",
-    "   111111   ",
-    "   444444   ",
-    "  44444444  ",
-    "  11111111  ",
-    " 1111111111 ",
-    " 4444444444 ",
-    "444444444444",
-    "333333333333",
-  ],
-  Disk: [
-    " 3333333333 ",
-    "322222222223",
-    "322225522223",
-    "322255222223",
-    "322211112223",
-    "322211112223",
-    "322224422223",
-    "322222225523",
-    "322222255223",
-    " 3333333333 ",
-  ],
-  Ticket: [
-    " 4444444444 ",
-    "411111131114",
-    "411111131114",
-    " 1222213111 ",
-    "412212131114",
-    "411111131114",
-    " 4444444444 ",
-  ],
-};
-const motifs = {
-  Camera: null,
-  Cone: null,
-  Disk: null,
-  Ticket: null,
-  Heart: "M1 2h1V1h3v1h1V1h3v1h1v4H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1Z",
-  Star: "M5 0h2v3h1v1h4v2h-2v1H9v2h1v2H8v-1H7V9H5v1H4v1H2V9h1V7H2V6H0V4h4V3h1Z",
-  Bolt: "M6 0h4v1H9v1H8v2H7v1h4v1h-1v1H9v1H8v1H7v1H6v1H5v1H3v-2h1V8h1V7H1V6h1V5h1V4h1V2h1V1h1Z",
-  Flower:
-    "M4 0h4v3h1V2h2v1h1v3h-2v1h1v1h1v2h-1v1H8v-1H7v2H4V9H3v1H1V9H0V7h2V6H0V3h1V2h2v1h1Z",
-};
-function Sticker({ symbol }) {
-  if (sprites[symbol])
-    return (
-      <svg viewBox="0 0 12 12" aria-label={symbol} shapeRendering="crispEdges">
-        {sprites[symbol].map((row, y) =>
-          [...row].map(
-            (n, x) =>
-              n !== " " && (
-                <rect
-                  key={x}
-                  x={x}
-                  y={y}
-                  width="1"
-                  height="1"
-                  fill={
-                    ["", "#fce6bd", "#101325", "#887f78", "#f47739", "#7299bd"][
-                    n
-                    ]
-                  }
-                />
-              ),
-          ),
-        )}
-      </svg>
-    );
-  return (
-    <svg viewBox="0 0 12 12" aria-label={symbol} shapeRendering="crispEdges">
-      <path
-        d={motifs[symbol]}
-        fill={
-          ["#ff7094", "#ffcd59", "#8de5bd", "#bf92ef"][
-          Object.keys(motifs).indexOf(symbol) - 4
-          ]
-        }
-        stroke="#ffe9cb"
-        strokeWidth=".6"
-      />
-      {symbol === "Flower" && (
-        <rect x="4" y="4" width="4" height="4" fill="#ffcd59" />
-      )}
-    </svg>
-  );
-}
 const blank = { positions: {}, stickers: [], threads: [], lines: [], labels: [] };
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const mid = ([a, b]) => ({
@@ -125,6 +24,7 @@ export default function Board({
   wall,
   open,
   api,
+  onLayout,
   Card,
   favorites,
   onMediaError,
@@ -145,27 +45,7 @@ export default function Board({
     revision = useRef(0);
   const auto = useRef("actual"),
     latest = useRef();
-  // Fill successive square shells so adding a memory never reflows older ones.
-  function cell(i) {
-    const side = Math.floor(Math.sqrt(i)),
-      offset = i - side * side;
-    return offset < side ? [side, offset] : [offset - side, side];
-  }
-  function defaults(p, i) {
-    return {
-      x: p.x ?? cell(i)[0] * 285,
-      y: p.y ?? cell(i)[1] * 310,
-      angle: i % 2 ? 4 : -4,
-      scale: 1,
-      z: i + 1,
-    };
-  }
-  const cards = wall.posts.map((p, i) => ({
-    id: p.id,
-    p,
-    ...defaults(p, i),
-    ...layout.positions[p.id],
-  }));
+  const cards = boardCards(wall.posts, layout.positions);
   const labels = layout.labels || [];
   const items = [...cards, ...layout.stickers, ...labels];
   const byId = new Map(items.map((o) => [o.id, o])),
@@ -432,6 +312,7 @@ export default function Board({
       ...(wall.layout?.favorites ? { favorites: wall.layout.favorites } : {}),
     };
     setLayout(next);
+    onLayout(next);
     // Serialize writes and skip superseded snapshots while the network is busy.
     const id = ++revision.current;
     queue.current = queue.current.then(async () => {
@@ -830,18 +711,11 @@ export default function Board({
       )}
       <div className="pb-tray">
         {tool === "Stickers" && (
-          <div className="pb-tools">
-            {Object.keys(motifs).map((s) => (
-              <button
-                key={s}
-                disabled={layout.stickers.length >= 50}
-                aria-label={s}
-                onClick={() => add(s)}
-              >
-                <Sticker symbol={s} />
-              </button>
-            ))}
-          </div>
+          <StickerPicker
+            className="pb-tools pb-stickers"
+            disabled={layout.stickers.length >= 50}
+            onPick={add}
+          />
         )}
         {tool === "Edit" && (
           <div className="pb-edit-stack">

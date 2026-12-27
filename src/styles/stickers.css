@@ -1,0 +1,9 @@
+.poster-sticker {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background-size: 400% 400%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}

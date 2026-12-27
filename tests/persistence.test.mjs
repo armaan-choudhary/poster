@@ -54,7 +54,10 @@ test("SQLite restores layout and wallpaper after reopening the database", async 
     positions: { [id]: { x: 10, y: 14, scale: 1, z: 1, angle: -3 } },
     threads: [],
     lines: [],
-    stickers: [],
+    stickers: [
+      { id: "s1", symbol: "Camera", x: 5, y: -20, scale: 1, angle: 5, z: 2 },
+      { id: "s2", symbol: "Vinyl", x: 140, y: 60, scale: 2, angle: -8, z: 3 },
+    ],
   };
   await call("layout", { ...owner, layout });
   await call("theme", { ...owner, theme: { name: "Garden", dim: 27 } });

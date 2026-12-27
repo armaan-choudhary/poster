@@ -522,9 +522,13 @@ dialog.igs::backdrop {
   gap: 8px;
 }
 .igs-symbol-grid button {
-  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 5px;
   border-radius: 10px;
-  font-size: 22px;
+}
+.igs-symbol-grid .poster-sticker {
+  width: min(44px, 100%);
 }
 .igs-template-grid,
 .igs-format-row {

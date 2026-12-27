@@ -2,61 +2,7 @@ import React, { useState } from "react";
 import skylineUrl from "../../assets/backdrops/skyline.webp";
 import "../styles/hero.css";
 
-const cameraSprite = [
-  "    3333    ",
-  " 11 3223 11 ",
-  "333333333333",
-  "322221122443",
-  "222213312222",
-  "222132231222",
-  "222132531222",
-  "222213312222",
-  "322221122223",
-  "333333333333",
-];
-const ticketSprite = [
-  " 4444444444 ",
-  "411111131114",
-  "411111131114",
-  " 1222213111 ",
-  "412212131114",
-  "411111131114",
-  " 4444444444 ",
-];
-const spriteColors = [
-  "",
-  "#fce6bd",
-  "#101325",
-  "#887f78",
-  "#f47739",
-  "#7299bd",
-];
-
-function Sprite({ rows, label }) {
-  return (
-    <svg
-      viewBox={`0 0 12 ${rows.length}`}
-      aria-label={label}
-      shapeRendering="crispEdges"
-    >
-      {rows.map((row, y) =>
-        [...row].map(
-          (n, x) =>
-            n !== " " && (
-              <rect
-                key={`${x}-${y}`}
-                x={x}
-                y={y}
-                width="1"
-                height="1"
-                fill={spriteColors[n]}
-              />
-            ),
-        ),
-      )}
-    </svg>
-  );
-}
+import { Sticker } from "./Sticker";
 
 function PixelCat() {
   const art = [
@@ -192,47 +138,23 @@ export default function HeroWall() {
         <span className="hw-tape" style={{ background: "#7ca87c" }} />
         <div className="hw-sketch">
           <PixelCat />
-          <svg
-            className="hw-mini-heart"
-            viewBox="0 0 12 12"
-            shapeRendering="crispEdges"
-            aria-hidden="true"
-          >
-            <path
-              d="M1 2h1V1h3v1h1V1h3v1h1v4H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1Z"
-              fill="#f05f84"
-            />
-          </svg>
+          <Sticker className="hw-mini-heart" symbol="Heart" />
         </div>
         <p className="hw-body">9am lecture sketch</p>
         <span className="hw-author">— Brijesh</span>
       </article>
 
       <span className="hw-sticker hw-st-star" aria-hidden="true">
-        <svg viewBox="0 0 12 12" shapeRendering="crispEdges">
-          <path
-            d="M5 0h2v3h1v1h4v2h-2v1H9v2h1v2H8v-1H7V9H5v1H4v1H2V9h1V7H2V6H0V4h4V3h1Z"
-            fill="#ffcd59"
-            stroke="#ffe9cb"
-            strokeWidth=".6"
-          />
-        </svg>
+        <Sticker symbol="Star" />
       </span>
       <span className="hw-sticker hw-st-cam" aria-hidden="true">
-        <Sprite rows={cameraSprite} label="" />
+        <Sticker symbol="Camera" />
       </span>
       <span className="hw-sticker hw-st-heart" aria-hidden="true">
-        <svg viewBox="0 0 12 12" shapeRendering="crispEdges">
-          <path
-            d="M1 2h1V1h3v1h1V1h3v1h1v4H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1Z"
-            fill="#ff7094"
-            stroke="#ffe9cb"
-            strokeWidth=".6"
-          />
-        </svg>
+        <Sticker symbol="Heart" />
       </span>
       <span className="hw-sticker hw-st-ticket" aria-hidden="true">
-        <Sprite rows={ticketSprite} label="" />
+        <Sticker symbol="Ticket" />
       </span>
     </div>
   );

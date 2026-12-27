@@ -1,6 +1,7 @@
 import { inviteLink, wallAccess } from "./lib/links.mjs";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
+import { downloadBoard } from "./lib/downloadBoard";
 import { paint, download, formatDate } from "./lib/art";
 import { score } from "./lib/soundscape.mjs";
 const handle = location.pathname.split("/")[2],
@@ -661,7 +662,7 @@ function App() {
           }),
         );
     if (story && !cards[0].dataset.ready) throw Error("Still loading");
-    download(cards, handle, story);
+    await download(cards, handle, story);
     notify(story ? "Story PNG saved." : "Wall poster PNG saved.");
   });
   return (
@@ -707,6 +708,7 @@ function App() {
       ) : (
         <Board
           {...{ wall, open, api, favorites, Card, onMediaError }}
+          onLayout={(layout) => set((old) => ({ ...old, layout }))}
           onNotify={(msg) => notify(msg, true)}
         />
       )}
@@ -809,8 +811,20 @@ function App() {
                     Audio{" "}
                     <span>{track.name === "Off" ? "Settings" : "On"} ›</span>
                   </button>
+                  {!!wall.layout?.stickers?.length && (
+                    <button
+                      onClick={safeRun(async () => {
+                        await downloadBoard(wall, bg, handle);
+                        notify("Wall poster PNG saved.");
+                      })}
+                    >
+                      Download wall poster with stickers
+                    </button>
+                  )}
                   <button disabled={!posts.length} onClick={() => save(false)}>
-                    Download wall poster
+                    {wall.layout?.stickers?.length
+                      ? "Download memories grid"
+                      : "Download wall poster"}
                   </button>
                 </section>
                 <section className="menu-group">

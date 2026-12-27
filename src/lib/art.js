@@ -1,14 +1,13 @@
 import { wrapCaption } from "./reading.mjs";
 const ink = "#382938";
 const imageCache = new Map();
-async function loadImage(src) {
+export async function loadImage(src) {
   if (imageCache.has(src)) return imageCache.get(src);
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.src = src;
   await img.decode();
-  if (imageCache.size >= 120)
-    imageCache.delete(imageCache.keys().next().value);
+  if (imageCache.size >= 120) imageCache.delete(imageCache.keys().next().value);
   imageCache.set(src, img);
   return img;
 }
@@ -151,11 +150,14 @@ export function download(cards, name, story = false) {
       a.height * s,
     );
   });
-  c.toBlob((blob) => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name + (story ? "-story" : "-poster") + ".png";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  });
+  return downloadPng(c, name + (story ? "-story" : "-poster"));
+}
+export async function downloadPng(c, filename) {
+  const blob = await new Promise((resolve) => c.toBlob(resolve));
+  if (!blob) throw Error("Could not create PNG.");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename + ".png";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
