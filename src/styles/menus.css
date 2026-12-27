@@ -156,7 +156,12 @@ dialog.menu[open] {
 
 .menu-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+}
+
+.menu-group>* {
+  min-width: 0;
 }
 
 .menu-group+.menu-group {
@@ -510,6 +515,7 @@ dialog.menu[open] {
   border-radius: 4px;
   padding: 12px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   image-rendering: auto;
 }
@@ -556,9 +562,13 @@ dialog.menu[open] {
   flex: none;
   accent-color: var(--accent);
 }
+.menu-accent-row {
+  min-width: 0;
+}
 .menu-accent-row > span {
   width: auto;
   min-width: 56px;
+  flex: none;
   font: 14px/1.2 system-ui, sans-serif;
   color: var(--muted);
 }
@@ -567,6 +577,11 @@ dialog.menu[open] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   margin-top: 6px;
+}
+@media (max-width: 400px) {
+  .menu-type-toggles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .menu .menu-type-toggles button {
   min-height: 36px;
