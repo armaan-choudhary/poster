@@ -33,7 +33,7 @@
 }
 .guest-thanks {
   margin: 0 0 18px;
-  font: 16px/1.5 system-ui, sans-serif;
+  font: 17px/1.45 "Pixelify Sans", monospace;
   color: #e6d7cb;
   white-space: pre-wrap;
 }
@@ -93,7 +93,7 @@
 }
 .g-welcome {
   margin: 6px 0 0;
-  font: 15px/1.45 system-ui, sans-serif;
+  font: 16px/1.4 "Pixelify Sans", monospace;
   color: #ddd0ca;
   white-space: pre-wrap;
 }

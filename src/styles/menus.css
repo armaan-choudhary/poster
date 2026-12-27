@@ -456,6 +456,7 @@ dialog.menu[open] {
   .menu .tile-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
   .menu .tile-options button {
     display: flex;
     align-items: center;
@@ -463,6 +464,7 @@ dialog.menu[open] {
     padding: 3px;
     font-size: 15px;
   }
+
   .tile-options span {
     width: 38%;
     height: 36px;
@@ -509,6 +511,7 @@ dialog.menu[open] {
   background-size: 200px auto;
   image-rendering: pixelated;
 }
+
 .gp-inner {
   background: #101421dc;
   border: 1px solid #424960;
@@ -519,24 +522,28 @@ dialog.menu[open] {
   gap: 5px;
   image-rendering: auto;
 }
+
 .gp-tag {
   font: 600 12px/1.2 "Pixelify Sans", monospace;
   color: var(--g-accent, #f17b45);
 }
+
 .gp-inner strong {
   font: 700 18px/1.2 "Pixelify Sans", monospace;
   color: #ffe9cb;
   overflow-wrap: anywhere;
 }
+
 .gp-inner small {
-  font: 13px/1.35 system-ui, sans-serif;
+  font: 14px/1.35 "Pixelify Sans", monospace;
   color: #dcd0ca;
 }
+
 .gp-prompt {
-  font: 12px/1.3 system-ui, sans-serif;
+  font: 13px/1.35 "Pixelify Sans", monospace;
   color: #c2c6d5;
-  font-style: italic;
 }
+
 .gp-cta {
   justify-self: start;
   margin-top: 4px;
@@ -546,15 +553,27 @@ dialog.menu[open] {
   background: var(--g-accent, #f17b45);
   color: var(--g-accent-ink, #160e0d);
 }
+
+.menu-group small {
+  font: 14px/1.3 "Pixelify Sans", monospace;
+  color: var(--muted);
+}
+
+.menu-group input:not([type="range"], [type="checkbox"], [type="color"]),
+.menu-group textarea {
+  font: 15px/1.35 "Pixelify Sans", monospace;
+}
+
 .menu label.menu-check {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0;
-  font: 15px/1.3 system-ui, sans-serif;
+  font: 15px/1.3 "Pixelify Sans", monospace;
   color: var(--fg);
   cursor: pointer;
 }
+
 .menu label.menu-check input[type="checkbox"] {
   width: 18px;
   height: 18px;
@@ -562,34 +581,39 @@ dialog.menu[open] {
   flex: none;
   accent-color: var(--accent);
 }
+
 .menu-accent-row {
   min-width: 0;
 }
-.menu-accent-row > span {
+
+.menu-accent-row>span {
   width: auto;
   min-width: 56px;
   flex: none;
-  font: 14px/1.2 system-ui, sans-serif;
+  font: 15px/1.2 "Pixelify Sans", monospace;
   color: var(--muted);
 }
+
 .menu-type-toggles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   margin-top: 6px;
 }
+
 @media (max-width: 400px) {
   .menu-type-toggles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
 .menu .menu-type-toggles button {
   min-height: 36px;
   padding: 6px 4px;
   font-size: 13px;
 }
+
 .menu-group textarea {
   margin: 4px 0 0;
-  font: 15px/1.35 system-ui, sans-serif;
   resize: vertical;
 }
