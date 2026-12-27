@@ -56,7 +56,7 @@ export default function Board({
     latest = useRef();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [showArrange, setShowArrange] = useState(false);
-  const [undoPositions, setUndoPositions] = useState(null);
+  const [canUndoArrange, setCanUndoArrange] = useState(false);
   const cards = React.useMemo(() => boardCards(wall.posts, layout.positions, size, heights),
     [wall.posts, layout.positions, size, heights]);
   useLayoutEffect(() => { if (cardRef) cardRef.current = cards; }, [cards, cardRef]);
@@ -250,29 +250,28 @@ export default function Board({
       positions = gridPositions(wall.posts, size, heights);
       message = "Wall arranged in a neat grid.";
     } else if (kind === "timeline") {
-      positions = timelinePositions(wall.posts, heights);
+      positions = timelinePositions(wall.posts, size, heights);
       message = "Wall arranged as a timeline.";
     } else if (kind === "scrapbook") {
       positions = scrapbookPositions(wall.posts, size, heights);
       message = "Wall arranged as a scrapbook.";
     } else if (kind === "columns") {
-      positions = columnPositions(wall.posts, heights);
+      positions = columnPositions(wall.posts, size, heights);
       message = "Wall grouped in columns by type.";
     } else if (kind === "starred") {
       positions = starredPositions(wall.posts, favorites, size, heights);
       message = "Starred memories moved to the spotlight.";
     } else return;
-    setUndoPositions(layout.positions ? { ...layout.positions } : {});
     save({ ...layout, positions });
+    setCanUndoArrange(true);
     setShowArrange(false);
     setAnnounce(message);
     auto.current = "overview";
     setTimeout(() => latest.current.fit(true), 20);
   }
   function undoArrange() {
-    if (!undoPositions) return;
-    save({ ...layout, positions: undoPositions });
-    setUndoPositions(null);
+    restore("undo");
+    setCanUndoArrange(false);
     setAnnounce("Previous arrangement restored.");
     auto.current = "overview";
     setTimeout(() => latest.current.fit(true), 20);
@@ -884,7 +883,7 @@ export default function Board({
                       Arrange {showArrange ? "▴" : "▾"}
                     </button>
                   )}
-                  {undoPositions && (
+                  {canUndoArrange && (
                     <button
                       title="Undo last auto-layout"
                       onClick={undoArrange}

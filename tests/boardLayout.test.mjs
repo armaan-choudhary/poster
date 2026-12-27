@@ -36,36 +36,55 @@ test("saved positions stay fixed and new cards use open columns", () => {
   assert.equal(cards[2].y, 0);
 });
 
-test("timeline sorts chronologically left-to-right with alternating wave", () => {
+test("timeline sorts chronologically in viewport-fitted rows with alternating wave", () => {
   const dated = [
     { id: "late", created: "2026-05-03T00:00:00Z" },
     { id: "early", created: "2026-05-01T00:00:00Z" },
     { id: "mid", created: "2026-05-02T00:00:00Z" },
   ];
-  const pos = timelinePositions(dated);
+  const pos = timelinePositions(dated, wide);
   assert.ok(pos.early.x < pos.mid.x && pos.mid.x < pos.late.x);
   assert.notEqual(pos.early.y, pos.mid.y);
+  // On 14 cards on a wide screen, timeline wraps into rows instead of one long strip
+  const many = posts.map((p, i) => ({
+    ...p,
+    created: new Date(Date.UTC(2026, 4, i + 1)).toISOString(),
+  }));
+  const wrapped = timelinePositions(many, wide);
+  assert.ok(new Set(Object.values(wrapped).map((o) => Math.round(o.y / 100))).size >= 2);
 });
 
-test("scrapbook clusters cards deterministically with varied angles", () => {
+test("scrapbook clusters cards deterministically and fits viewport aspect", () => {
   const a = scrapbookPositions(posts.slice(0, 8), wide);
   const b = scrapbookPositions(posts.slice(0, 8), wide);
   assert.deepEqual(a, b);
   assert.ok(new Set(Object.values(a).map((o) => o.angle)).size >= 3);
+  const desktop = scrapbookPositions(posts, wide);
+  const mobile = scrapbookPositions(posts, { width: 390, height: 700 });
+  const spanX = (m) => Math.max(...Object.values(m).map((o) => o.x)) - Math.min(...Object.values(m).map((o) => o.x));
+  assert.ok(spanX(desktop) > spanX(mobile));
 });
 
-test("columns group memories by type and skip empty types", () => {
+test("columns group memories by type and split tall groups to fit viewport", () => {
   const mixed = [
     { id: "n1", type: "Note" },
     { id: "d1", type: "Doodle" },
     { id: "n2", type: "Note" },
     { id: "d2", type: "Doodle" },
   ];
-  const pos = columnPositions(mixed, { n1: 300 });
+  const pos = columnPositions(mixed, { width: 620, height: 900 }, { n1: 300 });
   assert.equal(pos.n1.x, pos.n2.x);
   assert.equal(pos.d1.x, pos.d2.x);
   assert.ok(pos.d1.x > pos.n1.x);
   assert.ok(pos.n2.y >= 336);
+  // 10 Notes on a wide screen split into multiple sub-columns rather than a giant tower
+  const skewed = [
+    ...Array.from({ length: 10 }, (_, i) => ({ id: "n" + i, type: "Note" })),
+    { id: "p0", type: "Photo" },
+  ];
+  const skPos = columnPositions(skewed, wide);
+  const noteCols = new Set(Array.from({ length: 10 }, (_, i) => skPos["n" + i].x));
+  assert.ok(noteCols.size >= 2);
 });
 
 test("starred spotlight places favorites above and larger than remaining cards", () => {
