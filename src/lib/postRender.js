@@ -1,3 +1,4 @@
+import { paintThreads } from "./studioThreads.mjs";
 import { slideLayers } from "./postProject.mjs";
 import { materials, paintTexture, sheetURL } from "./postTexture.mjs";
 import { loadStickers, drawSticker } from "./stickers.js";
@@ -343,6 +344,7 @@ export async function renderSlide(canvas, project, index, width = 1080, signal) 
   g.fillStyle = project.bg;
   g.fillRect(0, 0, width, canvas.height);
   paintTexture(g, project, index, width, sheet);
+  paintThreads(g, project, index, width / 1080);
   // Leave room for shadows from neighboring slides.
   const buffer = (scratch ??= document.createElement("canvas"));
   const scale = width / 1080,

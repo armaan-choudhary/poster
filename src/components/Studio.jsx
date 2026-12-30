@@ -1,3 +1,7 @@
+import StudioThreads, { useThreads } from "./StudioThreads";
+import { pruneThreads } from "../lib/studioThreads.mjs";
+import { paintThreads } from "../lib/studioThreads.mjs";
+import SheetGrip from "./SheetGrip";
 import PaperPicker from "./PaperPicker";
 import {materials, paintTexture, sheetURL} from "../lib/postTexture.mjs";
 import {loadImage} from "../lib/art";
@@ -226,6 +230,7 @@ const layer = (
   align = "center",
   box = "none", // "none" | "solid" | "dark" | "outline"
 ) => ({
+  id: crypto.randomUUID(),
   text,
   x,
   y,
@@ -336,6 +341,7 @@ function draw(canvas, layers, bg, height, images, grid, style, overlay, paper) {
     for (let x = 18; x < 1080; x += 42)
       for (let y = 18; y < height; y += 42) g.fillRect(x, y, 4, 4);
   backdrop(g, height, style);
+  paintThreads(g, paper, 0, 1, height / 1920);
 
   let handleHit = null;
   const hitList = layers.map((l, idx) => {
@@ -613,6 +619,7 @@ export default function Studio({
     m === "Invite" ? "Skyline" : m === "Collage" ? "Scrapbook" : "Film";
 
   // Active floating drawer/mode: null | "text" | "tray" | "stickers" | "backdrop" | "format"
+  const [expanded, expand] = useState(false);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined"
       ? window.matchMedia("(min-width: 860px)").matches
@@ -636,6 +643,7 @@ export default function Studio({
   const closeDrawer = () => {
     if (!isDesktop) setSheet(null);
   };
+  useEffect(() => { expand(false); }, [sheet]);
   const visibleSheet =
     sheet === "text" ? "text" : sheet || (isDesktop ? "tray" : null);
   const [trayTab, setTrayTab] = useState(posts.length ? "Memories" : "Templates");
@@ -669,6 +677,7 @@ export default function Studio({
   }));
   const { now, past, future } = history;
   const { mode, layers, selected, bg, height, grid, style } = now;
+  const threads = useThreads(now, edit, sheet === "threads");
   const active = selected >= 0 ? layers[selected] : null;
   const isTextSelected = Boolean(
     active && !active.post && !active.photo && !active.qr && !active.sticker,
@@ -700,10 +709,10 @@ export default function Studio({
     setHistory((h) => {
       const merge = key && key === h.key && time - h.time < 650;
       return {
-        now: {
+        now: pruneThreads({
           ...h.now,
           ...(typeof patch === "function" ? patch(h.now) : patch),
-        },
+        }),
         past: merge ? h.past : [...h.past.slice(-39), h.now],
         future: [],
         key,
@@ -739,8 +748,9 @@ export default function Studio({
     );
   }
   function add(l) {
+    const item = { ...l, id: crypto.randomUUID() };
     edit((state) => ({
-      layers: [...state.layers, l],
+      layers: [...state.layers, item],
       selected: state.layers.length,
     }));
   }
@@ -896,7 +906,7 @@ export default function Studio({
     return () => {
       stale = true;
     };
-  }, [layers, bg, height, grid, style, now.texture, now.strength, snap, safeZone, selected, sheet, rotateGuide]);
+  }, [layers, now.threads, bg, height, grid, style, now.texture, now.strength, snap, safeZone, selected, sheet, rotateGuide]);
 
   // Non-passive wheel / trackpad pinch support
   useEffect(() => {
@@ -1008,7 +1018,13 @@ export default function Studio({
     );
   }
   function down(e) {
-    if (sheet === "text") return;
+    if (sheet === "text" || pointers.current.size >= 2 || e.button !== 0) return;
+    if (sheet === "threads") {
+      const p = point(e);
+      const i = hits.current.findLastIndex(test => test(p));
+      threads.tap(layers[i]);
+      return;
+    }
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     canvas.current.setPointerCapture(e.pointerId);
 
@@ -1140,7 +1156,7 @@ export default function Studio({
     update({ x: nx, y: ny }, d.i);
   }
   function up(e) {
-    pointers.current.delete(e.pointerId);
+    if (!pointers.current.delete(e.pointerId)) return;
     const d = drag.current;
     // Smoothly hand off from 2-finger pinch back to 1-finger move!
     if (d?.kind === "pinch" && pointers.current.size === 1) {
@@ -1161,7 +1177,7 @@ export default function Studio({
         return;
       }
     }
-    if (d?.kind === "move" && d.moved && isOverTrash(e.clientX, e.clientY)) {
+    if (e.type === "pointerup" && d?.kind === "move" && d.moved && isOverTrash(e.clientX, e.clientY)) {
       edit((state) => ({
         layers: state.layers.filter((_, i) => i !== d.i),
         selected: -1,
@@ -1561,8 +1577,19 @@ export default function Studio({
             (sheet && sheet !== "text" ? " is-open" : "")
           }
         >
+          {visibleSheet === "threads" && (
+            <div className="igs-sheet" data-expanded={expanded}>
+              <SheetGrip expanded={expanded} expand={expand} collapse={() => setSheet(null)} />
+              <div className="igs-sheet-head">
+                <b>Threads</b>
+                <button className="igs-icon-sm" aria-label="Close threads" onClick={() => setSheet(null)}>×</button>
+              </div>
+              <StudioThreads model={threads} />
+            </div>
+          )}
           {visibleSheet === "stickers" && (
-            <div className="igs-sheet">
+            <div className="igs-sheet" data-expanded={expanded}>
+              <SheetGrip expanded={expanded} expand={expand} collapse={() => setSheet(null)} />
               <div className="igs-sheet-head">
                 <b>Stickers</b>
                 <button
@@ -1580,7 +1607,8 @@ export default function Studio({
 
           {/* Add memories, photos and QR codes, or choose a template. */}
           {visibleSheet === "tray" && (
-            <div className="igs-sheet">
+            <div className="igs-sheet" data-expanded={expanded}>
+              <SheetGrip expanded={expanded} expand={expand} collapse={() => setSheet(null)} />
               <div className="igs-sheet-head">
                 <div className="igs-sheet-tabs">
                   {!handle && <b>Add a photo</b>}
@@ -1697,7 +1725,8 @@ export default function Studio({
 
           {/* === BACKDROP DRAWER === */}
           {visibleSheet === "backdrop" && (
-            <div className="igs-sheet">
+            <div className="igs-sheet" data-expanded={expanded}>
+              <SheetGrip expanded={expanded} expand={expand} collapse={() => setSheet(null)} />
               <div className="igs-sheet-head">
                 <b>Backdrop</b>
                 <div className="igs-sheet-mini-actions">
@@ -1787,7 +1816,8 @@ export default function Studio({
 
           {/* === FORMAT & TEMPLATE POPOVER === */}
           {visibleSheet === "format" && (
-            <div className="igs-sheet">
+            <div className="igs-sheet" data-expanded={expanded}>
+              <SheetGrip expanded={expanded} expand={expand} collapse={() => setSheet(null)} />
               <div className="igs-sheet-head">
                 <b>{handle ? "Format & template" : "Format"}</b>
                 <button
@@ -1859,6 +1889,10 @@ export default function Studio({
                 >
                   <span aria-hidden="true"><Sticker symbol="Star" /></span>
                   Stickers
+                </button>
+                <button type="button" aria-pressed={visibleSheet === "threads"}
+                  onClick={() => { select(-1); setSheet(sheet === "threads" ? null : "threads"); }}>
+                  <span aria-hidden="true">⌁</span>Threads
                 </button>
                 <button
                   type="button"

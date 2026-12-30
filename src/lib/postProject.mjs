@@ -61,6 +61,13 @@ export function samePreview(a, b) {
   if (p === q) return true;
   if (p.bg !== q.bg || p.height !== q.height ||
       p.texture !== q.texture || p.strength !== q.strength) return false;
+  if (p.threads !== q.threads) return false;
+  // A moved endpoint may change a curve crossing slides with no local layers.
+  if (p.threads?.length && p.layers !== q.layers) {
+    const endpoints = new Set(p.threads.flatMap(t => [t.a, t.b]));
+    const old = new Map(p.layers.map(l => [l.id, l]));
+    if (q.layers.some(l => endpoints.has(l.id) && old.get(l.id) !== l)) return false;
+  }
   if (p.layers === q.layers) return true;
   const before = slideLayers(p, a.index ?? 0);
   const after = slideLayers(q, b.index ?? 0);

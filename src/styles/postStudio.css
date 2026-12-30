@@ -543,3 +543,31 @@
     border: 2px solid #2b3248;
   }
 }
+
+.ps .ps-pages button {
+  white-space: nowrap;
+}
+.ps .ps-panel .studio-threads .pc-custom input {
+  min-height: 0;
+}
+@media (max-width: 859px) and (min-height: 501px), (max-width: 579px) {
+  .ps-main[data-panel="large"] {
+    grid-template-rows: minmax(0, 1fr) 56dvh auto;
+  }
+  .ps-main[data-panel="closed"] {
+    grid-template-areas: "work" "tools";
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .ps-main[data-panel="closed"] .ps-panel { display: none; }
+  .ps-main[data-panel="closed"] .ps-tools {
+    border-radius: 12px;
+    border-top: 2px solid #2b3248;
+  }
+  .ps-panel {
+    padding-top: 0;
+    gap: 7px;
+  }
+}
+@media (min-width: 580px) and (max-height: 500px) {
+  .studio-root .ps-panel .sheet-grip { display: none; }
+}

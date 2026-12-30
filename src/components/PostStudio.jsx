@@ -1,3 +1,7 @@
+import StudioThreads, { useThreads } from "./StudioThreads";
+import { pruneThreads } from "../lib/studioThreads.mjs";
+import SheetGrip from "./SheetGrip";
+import { pair, transformLayer } from "../lib/studioGestures.mjs";
 import StudioBar from "./StudioBar";
 import PaperPicker from "./PaperPicker";
 import React, {
@@ -55,8 +59,8 @@ const tools = [
   "Text",
   "Stickers",
   "Draw",
+  "Threads",
   "Layers",
-  "Edit",
 ];
 const scrapSizes = {
   Tape: [390, 110],
@@ -151,10 +155,14 @@ export default function PostStudio({
     action = useRef(),
     drag = useRef(),
     history = useRef({ past: [], future: [] });
+  const fingers = useRef(new Map());
+  const wheelEdit = useRef(null);
+  const [designTab, setDesignTab] = useState("Paper");
+  const [panel, resizePanel] = useState("normal");
   const [pan, panning] = useState(false);
   const [project, set] = useState(starter),
     [selected, select] = useState(null),
-    [tool, show] = useState("Design"),
+    [tool, setTool] = useState("Design"),
     [index, go] = useState(0),
     [pack, style] = useState("Scrapbook"),
     [variant, vary] = useState(0),
@@ -264,7 +272,7 @@ export default function PostStudio({
   }
   function edit(patch) {
     remember(project);
-    set({ ...project, ...patch, demo: false });
+    set(pruneThreads({ ...project, ...patch, demo: false }));
   }
   function undo(redo) {
     const h = history.current,
@@ -330,7 +338,7 @@ export default function PostStudio({
         ...l,
         example: l.type === "photo",
       }));
-    edit(design);
+    edit({ ...design, threads: [] });
     navigate(0);
   }
   async function addImage(src, type = "photo", custom = false) {
@@ -404,71 +412,138 @@ export default function PostStudio({
     await addImage(c.toDataURL());
   }
   function start(e) {
-    if (pan || e.button !== 0 || drag.current) return;
-    const r = track.current.getBoundingClientRect(),
-      x = (e.clientX - r.left) / factor,
-      y = (e.clientY - r.top) / factor;
-    const resize = e.target.dataset.resize;
-    const l = resize
-      ? active
-      : [...layers]
-          .reverse()
-          .find(
-            (o) =>
-              (o.page == null || o.page === pageOf(x, count)) && hit(o, x, y),
-          );
-    if (!l) {
-      select(null);
+    if (e.button !== 0 || fingers.current.size >= 2) return;
+    const r = track.current.getBoundingClientRect();
+    const point = { x: (e.clientX - r.left) / factor, y: (e.clientY - r.top) / factor };
+    const points = fingers.current;
+    points.set(e.pointerId, point);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (points.size === 2) {
+      const d = drag.current;
+      if (d && !d.layer && !pan && active && tool !== "Threads") {
+        d.layer = active;
+        move(true);
+      }
+      if (d?.layer) {
+        d.base = d.layer;
+        d.pinch = pair([...points.values()]);
+        d.resize = false;
+      }
       return;
     }
-    select(l.id);
-    drag.current = { before: project, l, x, y, resize, changed: false };
-    e.currentTarget.setPointerCapture(e.pointerId);
-    move(true);
+    const resize = !!e.target.dataset.resize;
+    const { x, y } = point;
+    const layer = pan ? null : resize ? active : [...layers].reverse().find(o =>
+      (o.page == null || o.page === pageOf(x, count)) && hit(o, x, y));
+    drag.current = {
+      before: project, layer, base: layer, point, resize, changed: false,
+      clientX: e.clientX, clientY: e.clientY, left: area.current.scrollLeft,
+      top: area.current.scrollTop, page,
+    };
+    if (layer && tool === "Threads" && !closed) {
+      threads.tap(layer);
+      drag.current = null;
+      points.clear();
+      return;
+    }
+    if (layer) {
+      select(layer.id);
+      move(true);
+    }
   }
   function motion(e) {
     const d = drag.current;
-    if (!d) return;
-    const r = track.current.getBoundingClientRect(),
-      x = (e.clientX - r.left) / factor,
-      y = (e.clientY - r.top) / factor;
-    const { l } = d,
-      dx = x - d.x,
-      dy = y - d.y;
-    if (!d.changed && Math.hypot(dx, dy) * factor < 3) return;
-    d.changed = true;
-    const ratio = clamp(
-      Math.hypot(x - l.x, y - l.y) /
-        Math.max(1, Math.hypot(d.x - l.x, d.y - l.y)),
-      0.1,
-      6,
-    );
-    const offset = independent ? l.page * 1080 : 0;
-    const pos = d.resize
-      ? { w: l.w * ratio, h: l.h * ratio }
-      : {
-          x: clamp(
-            l.x + dx,
-            offset + 1,
-            independent ? offset + 1079 : count * 1080 - 1,
-          ),
-          y: clamp(l.y + dy, 0, height),
+    const points = fingers.current;
+    if (!d || !points.has(e.pointerId)) return;
+    const dx = e.clientX - d.clientX, dy = e.clientY - d.clientY;
+    if (!d.layer) {
+      if (points.size > 1 || points.keys().next().value !== e.pointerId) return;
+      if (Math.hypot(dx, dy) > 4) d.changed = true;
+      area.current.scrollLeft = d.left - dx;
+      area.current.scrollTop = d.top - dy;
+      return;
+    }
+    const r = track.current.getBoundingClientRect();
+    const p = { x: (e.clientX - r.left) / factor, y: (e.clientY - r.top) / factor };
+    points.set(e.pointerId, p);
+    const l = d.base;
+    if (d.pinch) {
+      d.layer = transformLayer(l, d.pinch, pair([...points.values()]), count, height);
+    } else {
+      if (Math.hypot(p.x - d.point.x, p.y - d.point.y) * factor < 3 && !d.changed) return;
+      if (d.resize) {
+        const polar = q => ({ ...pair([l, q]), x: l.x, y: l.y });
+        d.layer = transformLayer(l, polar(d.point), polar(p), count, height);
+      } else {
+        const left = (l.page ?? 0) * 1080;
+        d.layer = { ...l,
+          x: clamp(l.x + p.x - d.point.x, left + 1, l.page == null ? count * 1080 - 1 : left + 1079),
+          y: clamp(l.y + p.y - d.point.y, 0, height),
         };
-    set({
-      ...d.before,
-      demo: false,
-      layers: d.before.layers.map((o) => (o === l ? { ...o, ...pos } : o)),
-    });
+      }
+    }
+    d.changed = true;
+    set({ ...d.before, demo: false,
+      layers: d.before.layers.map(o => o.id === l.id ? d.layer : o) });
   }
   function finish(e) {
     const d = drag.current;
-    if (!d) return;
+    const points = fingers.current;
+    if (!d || !points.has(e.pointerId)) return;
+    if (e.type === "pointerup" && !d.pinch && !d.changed &&
+        Math.hypot(e.clientX-d.clientX, e.clientY-d.clientY) > 4) motion(e);
+    points.delete(e.pointerId);
+    if (e.type === "pointercancel") {
+      points.clear();
+      if (d.changed && d.layer) set(d.before);
+    } else if (points.size) {
+      d.pinch = null;
+      d.point = points.values().next().value;
+      const r = track.current.getBoundingClientRect();
+      d.clientX = r.left + d.point.x * factor;
+      d.clientY = r.top + d.point.y * factor;
+      d.left = area.current.scrollLeft;
+      d.top = area.current.scrollTop;
+      d.base = d.layer;
+      return;
+    } else if (!d.layer) {
+      if (!d.changed && !pan) select(null);
+      if (d.changed && count > 1 && zoom === 1) {
+        const delta = area.current.scrollLeft - d.left;
+        const target = clamp(d.page + (Math.abs(delta) > Math.min(60, width * .2)
+          ? Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / width)) : 0), 0, count - 1);
+        area.current.scrollTo({ left: target * width,
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      }
+    } else if (d.changed) remember(d.before);
+    else if (!d.resize) {
+      show("Edit");
+    }
     drag.current = null;
     move(false);
-    if (e.type === "pointercancel") set(d.before);
-    else if (d.changed) remember(d.before);
-    else if (!d.resize) show("Edit");
   }
+  useEffect(() => {
+    const el = track.current;
+    if (!visible || !el || !active || pan) return;
+    function wheel(e) {
+      if (drag.current || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (!e.ctrlKey && !e.shiftKey && (zoom > 1 || e.target.closest(".ps-slide") == null)) return;
+      e.preventDefault();
+      const prev = wheelEdit.current;
+      const time = performance.now();
+      const continuing = prev?.next === project && prev.id === active.id && time - prev.time < 400;
+      if (!continuing) remember(project);
+      const from = { x: 0, y: 0, angle: 0, distance: 1 };
+      const to = { ...from, angle: e.shiftKey ? Math.sign(e.deltaY) * 5 : 0,
+        distance: e.shiftKey ? 1 : Math.exp(-e.deltaY * (e.ctrlKey ? .008 : .0018)) };
+      const layer = transformLayer(active, from, to, count, height);
+      const next = { ...project, demo: false, layers: layers.map(o => o === active ? layer : o) };
+      wheelEdit.current = { time, next, id: active.id };
+      set(next);
+    }
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [visible, project, active, pan, zoom]);
   function openProject(p) {
     panning(false);
     history.current = { past: [], future: [] };
@@ -479,9 +554,16 @@ export default function PostStudio({
     magnify(1);
     draw({});
   }
+  function show(name) {
+    resizePanel("normal");
+    setTool(name);
+  }
   function menus(name) {
     panning(false);
-    show(name);
+    if (name === "Threads") select(null);
+    const compact = window.matchMedia("(max-width: 859px) and (min-height: 501px), (max-width: 579px)").matches;
+    resizePanel(compact && name === tab && !closed ? "closed" : "normal");
+    setTool(name);
     if (area.current)
       go(clamp(Math.round(area.current.scrollLeft / width), 0, count - 1));
   }
@@ -532,6 +614,14 @@ export default function PostStudio({
     );
   }
   React.useImperativeHandle(ref, () => ({ leave }));
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 859px) and (min-height: 501px), (max-width: 579px)");
+    const reset = () => resizePanel("normal");
+    mq.addEventListener("change", reset);
+    return () => mq.removeEventListener("change", reset);
+  }, []);
+  const closed = panel === "closed";
+  const threads = useThreads(project, edit, tool === "Threads" && !closed);
   const tab = tool === "Edit" && !active ? "Layers" : tool;
   return (
     <div
@@ -581,7 +671,7 @@ export default function PostStudio({
           {busy ? "Working…" : count === 1 ? "Save PNG" : "Save ZIP"}
         </button>
       </StudioBar>
-      <div className="ps-main" inert={!loaded || busy || !!cut}>
+      <div className="ps-main" data-panel={panel} inert={!loaded || busy || !!cut}>
         <section className="ps-work">
           <div className="ps-row ps-format">
             <select
@@ -634,15 +724,6 @@ export default function PostStudio({
               <option>Independent</option>
             </select>
             <button
-              disabled={count >= 10}
-              onClick={() => {
-                edit({ count: count + 1 });
-                navigate(count);
-              }}
-            >
-              + Slide
-            </button>
-            <button
               aria-label="Zoom out post"
               disabled={zoom <= 0.4}
               onClick={() => magnify(Math.max(0.4, zoom - 0.2))}
@@ -678,7 +759,7 @@ export default function PostStudio({
               className="ps-track"
               ref={track}
               style={{
-                touchAction: pan ? "auto" : "none",
+                cursor: pan ? "grab" : undefined,
                 width: width * count,
                 height: (width * height) / 1080,
                 marginInline: Math.max(18, (size[0] - width) / 2),
@@ -727,6 +808,15 @@ export default function PostStudio({
                 {pan ? "Move layers" : "Pan"}
               </button>
             )}
+            <button
+              disabled={count >= 10}
+              onClick={() => {
+                edit({ count: count + 1 });
+                navigate(count);
+              }}
+            >
+              + Slide
+            </button>
             {pages(count).map((i) => (
               <button
                 key={i}
@@ -751,15 +841,18 @@ export default function PostStudio({
             )}
           </div>
         </section>
-        <nav className="ps-tools">
+        <nav className="ps-tools" aria-label="Post tools">
           {tools.map((t, i) => (
-            <button key={t} aria-pressed={t === tab} onClick={() => menus(t)}>
-              <b>{["▦", "▧", "Aa", "✦", "✎", "▤", "☷"][i]}</b>
+            <button key={t} aria-pressed={!closed && (t === tab || (t === "Layers" && tab === "Edit"))} onClick={() => menus(t)}>
+              <b>{["▦", "▧", "Aa", "✦", "✎", "⌁", "▤"][i]}</b>
               {t}
             </button>
           ))}
         </nav>
         <aside className="ps-panel" key={tab}>
+          <SheetGrip expanded={panel === "large"}
+            expand={v => resizePanel(v ? "large" : "normal")}
+            collapse={() => resizePanel("closed")} />
           <div className="ps-heading">
             <strong>{tab}</strong>
             <small>
@@ -802,6 +895,13 @@ export default function PostStudio({
               <button className="ps-cta" onClick={() => openFile("photos")}>
                 + Add photos
               </button>
+              <div className="ps-row" role="group" aria-label="Design options">
+                {["Paper", "Templates"].map(name => (
+                  <button key={name} aria-pressed={designTab === name}
+                    onClick={() => setDesignTab(name)}>{name}</button>
+                ))}
+              </div>
+              {designTab === "Paper" ? <>
               <div className="ps-row">
                 <button
                   onClick={() => {
@@ -826,8 +926,9 @@ export default function PostStudio({
                 strength={project.strength}
                 change={edit}
               />
+              </> : <>
               <div className="ps-row">
-                <b>Templates</b>
+                <b>Variation</b>
                 <div className="ps-space" />
                 {pages(3).map((v) => (
                   <button
@@ -857,6 +958,7 @@ export default function PostStudio({
                 Templates rebuild the layout from your photos. Tap a photo to
                 replace it. Undo restores your last design.
               </small>
+              </>}
             </>
           )}
           {tab === "Photos" && (
@@ -1019,6 +1121,9 @@ export default function PostStudio({
               </button>
             </>
           )}
+          {tab === "Threads" && <StudioThreads model={threads} />}
+          {tab === "Edit" && <small className="ps-gesture-hint">Drag to move · Pinch or scroll to resize · Twist or Shift+scroll to rotate</small>}
+          {tab === "Edit" && <button onClick={() => show("Layers")}>← All layers</button>}
           {tab === "Layers" && (
             <>
               {!layers.length && (
