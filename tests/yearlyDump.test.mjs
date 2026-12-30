@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   MONTHS,
   MONTH_SHORT,
+  YEARLY_STYLES,
   bucketByMonth,
   buildYearGridDump,
   buildYearlyDump,
@@ -110,4 +111,30 @@ test("buildYearGridDump puts all 12 labeled months on a single slide and preserv
   const rolled = randomizeYearlyDump(grid, { seed: 99, makeId: () => "gr-" + ++n });
   assert.equal(rolled.count, 1);
   assert.equal(rolled.layers.filter((l) => l.type === "photo")[3].src, "data:image/png;base64,APR");
+});
+
+test("all YEARLY_STYLES build valid grid and carousel dumps", () => {
+  assert.ok(YEARLY_STYLES.length >= 8);
+  for (const style of YEARLY_STYLES) {
+    let n = 0;
+    const grid = buildYearGridDump({
+      year: 2026,
+      style,
+      height: 1350,
+      seed: 12,
+      makeId: () => `${style}-g-${++n}`,
+    });
+    assert.equal(grid.count, 1);
+    assert.equal(grid.layers.filter((l) => l.type === "photo").length, 12);
+
+    const carousel = buildYearlyDump({
+      year: 2026,
+      style,
+      height: 1350,
+      seed: 12,
+      makeId: () => `${style}-c-${++n}`,
+    });
+    assert.equal(carousel.count, 14);
+    assert.ok(carousel.bg);
+  }
 });
