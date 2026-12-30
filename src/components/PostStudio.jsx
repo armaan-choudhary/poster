@@ -2187,7 +2187,7 @@ export default function PostStudio({
                   <span className="ps-rail-icon" aria-hidden="true">
                     <UiIcon
                       name={["design", "photos", "text", "stickers", "draw", "threads", "layers"][i]}
-                      size={18}
+                      size={22}
                     />
                   </span>
                   <span className="ps-rail-label">{t}</span>

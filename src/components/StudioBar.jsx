@@ -30,7 +30,7 @@ export default function StudioBar({
           aria-pressed={focus}
           onClick={() => setFocus(!focus)}
         >
-          <UiIcon name="fullscreen" size={16} />
+          <UiIcon name="fullscreen" size={19} />
         </button>
         {projectMenu || <strong>{title}</strong>}
       </div>

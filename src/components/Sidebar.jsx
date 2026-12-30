@@ -78,7 +78,7 @@ export default function Sidebar({
         onClick={() => onNavigate(id)}
       >
         <span className="sidebar-item-icon" aria-hidden="true">
-          <UiIcon name={icon} size={18} />
+          <UiIcon name={icon} size={22} />
         </span>
         <span className="sidebar-item-label">{label}</span>
         {badge !== undefined && badge !== null && (
@@ -207,7 +207,7 @@ export default function Sidebar({
               onClick={fullscreen.toggle}
             >
               <span className="sidebar-item-icon" aria-hidden="true">
-                <UiIcon name="fullscreen" size={18} />
+                <UiIcon name="fullscreen" size={22} />
               </span>
               <span className="sidebar-item-label">
                 {fullscreen.active ? "Exit full" : "Fullscreen"}
@@ -222,7 +222,7 @@ export default function Sidebar({
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={onToggleCollapse}
           >
-            <UiIcon name="collapse" size={18} className={collapsed ? "is-flipped" : ""} />
+            <UiIcon name="collapse" size={22} className={collapsed ? "is-flipped" : ""} />
           </button>
         </div>
       </div>

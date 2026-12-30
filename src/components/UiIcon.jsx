@@ -11,7 +11,7 @@ const ICON_NAMES = [
 
 const backgroundImage = `url("${sheet}")`;
 
-export default function UiIcon({ name, size = 18, className = "" }) {
+export default function UiIcon({ name, size = 22, className = "" }) {
   const index = ICON_NAMES.indexOf(name);
   if (index < 0) return null;
   const col = index % 4;

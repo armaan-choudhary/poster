@@ -275,7 +275,8 @@
 }
 
 .sidebar-item-icon {
-  width: 22px;
+  width: 24px;
+  height: 24px;
   flex: none;
   text-align: center;
   font-size: 18px;

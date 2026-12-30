@@ -669,9 +669,9 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   padding: 8px 8px;
-  min-height: 40px;
+  min-height: 42px;
   font-size: 15px;
   font-weight: 500;
   text-align: left;
@@ -716,7 +716,8 @@
 }
 
 .ps-rail-icon {
-  width: 20px;
+  width: 24px;
+  height: 24px;
   flex: none;
   text-align: center;
   font-size: 16px;
@@ -1386,7 +1387,8 @@
   }
 
   .ps-rail-icon {
-    width: auto;
+    width: 22px;
+    height: 22px;
     font-size: 15px;
   }
 

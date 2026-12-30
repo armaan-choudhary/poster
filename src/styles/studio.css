@@ -699,7 +699,7 @@ dialog.studio-root::backdrop {
 }
 @media (min-width: 860px) {
   .studio-root {
-    --studio-columns: clamp(168px, 12.5vw, 188px) minmax(0, 1fr) clamp(328px, 26vw, 404px);
+    --studio-columns: clamp(174px, 13vw, 194px) minmax(0, 1fr) clamp(326px, 26vw, 404px);
   }
   .studio-root .studio-focus {
     display: grid;

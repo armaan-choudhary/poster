@@ -3,14 +3,14 @@
   flex: none;
   background-size: 400% 400%;
   background-repeat: no-repeat;
-  image-rendering: pixelated;
+  image-rendering: auto;
   vertical-align: middle;
 }
 
 .sidebar-item .ui-icon,
 .sidebar-icon-btn .ui-icon,
 .ps-tools button .ui-icon {
-  opacity: 0.88;
+  opacity: 0.9;
 }
 
 .sidebar-item:hover .ui-icon,
