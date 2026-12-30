@@ -12,7 +12,7 @@ export default function YearlyDumpModal({
   const dialog = useRef(null);
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
-  const [format, setFormat] = useState("carousel");
+  const [format, setFormat] = useState("grid");
   const [style, setStyle] = useState("Scrapbook");
   const [includeCoverOutro, setIncludeCoverOutro] = useState(true);
   const [includeEmpty, setIncludeEmpty] = useState(true);

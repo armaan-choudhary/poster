@@ -209,99 +209,80 @@ export function bucketByMonth(posts = [], year = new Date().getFullYear()) {
   return buckets;
 }
 
-// Full-bleed edge-to-edge layout recipes (0..1080 x 0..height) with zero dead whitespace.
-function layoutOptions(n, height) {
-  const w = 1080;
-  const h = height;
-  const gap = 8;
+// Diverse layout recipes keyed by photo count so no two months feel identical.
+function layoutOptions(n, topY, bottomY) {
+  const h = bottomY - topY;
+  const cy = topY + h / 2;
   if (n <= 1) {
-    return [[[w / 2, h / 2, w, h]]];
+    return [
+      [[540, cy, 800, Math.min(820, h * 0.92)]],
+      [[540, cy - h * 0.03, 880, Math.min(620, h * 0.72)]],
+      [[540, cy, 640, Math.min(800, h * 0.9)]],
+      [[480, cy + h * 0.02, 720, Math.min(760, h * 0.86)]],
+    ];
   }
   if (n === 2) {
-    const hw = (w - gap) / 2;
-    const hh = (h - gap) / 2;
-    const w60 = Math.round(w * 0.58);
-    const w40 = w - gap - w60;
-    const h58 = Math.round(h * 0.58);
-    const h42 = h - gap - h58;
     return [
       [
-        [hw / 2, h / 2, hw, h],
-        [hw + gap + hw / 2, h / 2, hw, h],
+        [330, cy - h * 0.12, 480, h * 0.66],
+        [750, cy + h * 0.12, 460, h * 0.64],
       ],
       [
-        [w / 2, hh / 2, w, hh],
-        [w / 2, hh + gap + hh / 2, w, hh],
+        [520, topY + h * 0.27, 840, h * 0.45],
+        [560, topY + h * 0.74, 800, h * 0.43],
       ],
       [
-        [w60 / 2, h / 2, w60, h],
-        [w60 + gap + w40 / 2, h / 2, w40, h],
+        [305, cy, 445, h * 0.82],
+        [775, cy, 445, h * 0.82],
       ],
       [
-        [w / 2, h58 / 2, w, h58],
-        [w / 2, h58 + gap + h42 / 2, w, h42],
+        [450, cy - h * 0.04, 680, h * 0.82],
+        [800, topY + h * 0.72, 360, h * 0.44],
       ],
     ];
   }
   if (n === 3) {
-    const wL = Math.round(w * 0.56);
-    const wR = w - gap - wL;
-    const hh = (h - gap) / 2;
-    const hw = (w - gap) / 2;
-    const hTop = Math.round(h * 0.52);
-    const hBot = h - gap - hTop;
-    const tW = (w - gap * 2) / 3;
     return [
       [
-        [wL / 2, h / 2, wL, h],
-        [wL + gap + wR / 2, hh / 2, wR, hh],
-        [wL + gap + wR / 2, hh + gap + hh / 2, wR, hh],
+        [330, cy, 480, h * 0.86],
+        [785, topY + h * 0.27, 390, h * 0.44],
+        [785, topY + h * 0.74, 390, h * 0.44],
       ],
       [
-        [wR / 2, hh / 2, wR, hh],
-        [wR / 2, hh + gap + hh / 2, wR, hh],
-        [wR + gap + wL / 2, h / 2, wL, h],
+        [295, topY + h * 0.27, 390, h * 0.44],
+        [295, topY + h * 0.74, 390, h * 0.44],
+        [750, cy, 480, h * 0.86],
       ],
       [
-        [w / 2, hTop / 2, w, hTop],
-        [hw / 2, hTop + gap + hBot / 2, hw, hBot],
-        [hw + gap + hw / 2, hTop + gap + hBot / 2, hw, hBot],
+        [540, topY + h * 0.27, 860, h * 0.46],
+        [315, topY + h * 0.75, 420, h * 0.42],
+        [765, topY + h * 0.75, 420, h * 0.42],
       ],
       [
-        [tW / 2, h / 2, tW, h],
-        [tW + gap + tW / 2, h / 2, tW, h],
-        [(tW + gap) * 2 + tW / 2, h / 2, tW, h],
+        [220, cy, 285, h * 0.8],
+        [540, cy - h * 0.03, 295, h * 0.84],
+        [860, cy + h * 0.02, 285, h * 0.8],
       ],
     ];
   }
-  const hw = (w - gap) / 2;
-  const hh = (h - gap) / 2;
-  const wA = Math.round(w * 0.62);
-  const wB = w - gap - wA;
-  const hA = Math.round(h * 0.62);
-  const hB = h - gap - hA;
-  const hT = (h - gap * 2) / 3;
-  const hTopBand = Math.round(hA * 0.72);
-  const hBotBand = h - hTopBand - gap;
-  const bW = (w - gap * 2) / 3;
   return [
     [
-      [hw / 2, hh / 2, hw, hh],
-      [hw + gap + hw / 2, hh / 2, hw, hh],
-      [hw / 2, hh + gap + hh / 2, hw, hh],
-      [hw + gap + hw / 2, hh + gap + hh / 2, hw, hh],
+      [305, topY + h * 0.26, 430, h * 0.44],
+      [775, topY + h * 0.26, 430, h * 0.44],
+      [305, topY + h * 0.74, 430, h * 0.44],
+      [775, topY + h * 0.74, 430, h * 0.44],
     ],
     [
-      [wA / 2, hA / 2, wA, hA],
-      [wA + gap + wB / 2, hT / 2, wB, hT],
-      [wA + gap + wB / 2, hT + gap + (hA - hT - gap) / 2, wB, hA - hT - gap],
-      [w / 2, hA + gap + hB / 2, w, hB],
+      [365, topY + h * 0.34, 530, h * 0.6],
+      [810, topY + h * 0.23, 330, h * 0.38],
+      [810, topY + h * 0.65, 330, h * 0.42],
+      [365, topY + h * 0.81, 530, h * 0.28],
     ],
     [
-      [w / 2, hTopBand / 2, w, hTopBand],
-      [bW / 2, hTopBand + gap + hBotBand / 2, bW, hBotBand],
-      [bW + gap + bW / 2, hTopBand + gap + hBotBand / 2, bW, hBotBand],
-      [(bW + gap) * 2 + bW / 2, hTopBand + gap + hBotBand / 2, bW, hBotBand],
+      [285, topY + h * 0.22, 390, h * 0.38],
+      [760, topY + h * 0.3, 410, h * 0.4],
+      [320, topY + h * 0.72, 400, h * 0.4],
+      [795, topY + h * 0.78, 390, h * 0.38],
     ],
   ];
 }
@@ -535,30 +516,27 @@ export function buildYearlyDump({
       font: "monospace",
       bold: true,
       color: monthAccent,
-      box: "dark",
+      box: rng() > 0.45 ? "dark" : "none",
       align,
       x: page * 1080 + titleX,
-      w: 440,
-      h: 48,
+      w: 470,
+      h: 46,
       y: height * 0.068,
       letterSpacing: 3,
-      shadow: true,
     });
     add(page, {
       type: "text",
       text: style === "Editorial" && rng() > 0.4 ? monthName.toUpperCase() : monthName,
       font: titleFont,
-      color: "#faf3df",
-      outline: "#10121d",
-      outlineWidth: 7,
+      color: theme.ink,
       align,
       x: page * 1080 + titleX,
       bold: titleFont !== "cursive",
-      w: 920,
-      h: height * 0.11,
-      y: height * 0.142,
+      w: 840,
+      h: height * 0.098,
+      y: height * 0.135,
       angle: titleTilt,
-      shadow: true,
+      shadow: style === "Pixel" || style === "Film",
     });
 
     // Occasional cool curved seasonal arc label
@@ -578,7 +556,9 @@ export function buildYearlyDump({
       });
     }
 
-    // Pick a full-bleed photo count (1–4), honoring any already-dropped photos.
+    // Pick a varied photo count (1–4), honoring any already-dropped photos.
+    const topY = height * 0.21;
+    const bottomY = height * 0.81;
     const minNeeded = minPhotosBySlide?.get?.(page) || 0;
     let mediaCount = items.length
       ? Math.min(4, Math.max(items.length, minNeeded))
@@ -588,7 +568,7 @@ export function buildYearlyDump({
     if (!items.length && !minNeeded && mediaCount === prevCount) {
       mediaCount = (mediaCount % 4) + 1;
     }
-    const candidates = layoutOptions(mediaCount, height);
+    const candidates = layoutOptions(mediaCount, topY, bottomY);
     let layoutIdx = Math.floor(rng() * candidates.length);
     if (candidates.length > 1 && layoutIdx === prevLayoutIdx) {
       layoutIdx = (layoutIdx + 1) % candidates.length;
@@ -596,15 +576,19 @@ export function buildYearlyDump({
     prevLayoutIdx = layoutIdx;
     prevCount = mediaCount;
     const slotRects = candidates[layoutIdx];
+    const monthFrame = pick(theme.frames, rng);
     const monthFilter = pick(theme.filters, rng);
     const placedMediaIds = [];
 
-    // Full-bleed edge-to-edge photos placed FIRST (under header, pills & timeline)
-    const beforePhotoCount = layers.length;
     slotRects.forEach(([sx, sy, sw, sh], slotIdx) => {
       const mem = items[slotIdx];
-      const cx = page * 1080 + sx;
-      const cy = sy;
+      const jitterX = theme.tilt ? Math.round((rng() - 0.5) * 28) : 0;
+      const jitterY = theme.tilt ? Math.round((rng() - 0.5) * 22) : 0;
+      const tilt = theme.tilt ? Math.round((rng() - 0.5) * 10) : 0;
+      const frame = rng() > 0.7 ? pick(theme.frames, rng) : monthFrame;
+      const mask = slotIdx === 0 && rng() > 0.4 ? pick(theme.masks, rng) : "None";
+      const cx = page * 1080 + clamp(sx + jitterX, sw / 2 + 24, 1080 - sw / 2 - 24);
+      const cy = clamp(sy + jitterY, topY + sh / 2 - 12, bottomY - sh / 2 + 12);
 
       let mediaItem;
       if (!mem) {
@@ -615,13 +599,13 @@ export function buildYearlyDump({
           y: cy,
           w: sw,
           h: sh,
-          angle: 0,
-          frame: "None",
-          mask: "None",
+          angle: tilt,
+          frame,
+          mask,
           filter: monthFilter,
           grain: theme.grain,
-          vignette: style === "Film" ? 28 : 14,
-          shadow: false,
+          vignette: style === "Film" ? 28 : 0,
+          shadow: frame !== "None" || mask !== "None",
           zoom: 1,
           brightness: 100,
           contrast: 100,
@@ -631,9 +615,9 @@ export function buildYearlyDump({
           type: "cassette",
           x: cx,
           y: cy,
-          w: Math.min(sw - 36, 700),
-          h: Math.min(sh - 36, 350),
-          angle: theme.tilt ? Math.round((rng() - 0.5) * 6) : 0,
+          w: Math.min(sw, 620),
+          h: Math.min(sh, 310),
+          angle: tilt,
           shadow: true,
           title: (mem.text || "Voice memo").slice(0, 38),
           author: mem.author || "Anonymous",
@@ -648,13 +632,13 @@ export function buildYearlyDump({
           y: cy,
           w: sw,
           h: sh,
-          angle: 0,
-          frame: "None",
-          mask: "None",
+          angle: tilt,
+          frame,
+          mask,
           filter: monthFilter,
           grain: theme.grain,
-          vignette: style === "Film" ? 28 : 14,
-          shadow: false,
+          vignette: style === "Film" ? 28 : 0,
+          shadow: frame !== "None" || mask !== "None",
           zoom: 1,
           brightness: 100,
           contrast: 100,
@@ -665,30 +649,41 @@ export function buildYearlyDump({
           scrap: "Paper",
           color: mem.style?.paper || "#fffdf3",
           x: cx,
-          y: cy,
+          y: sy,
           w: sw,
-          h: sh,
-          angle: 0,
-          shadow: false,
+          h: Math.min(sh, 360),
+          angle: tilt,
+          shadow: true,
         });
         add(page, {
           type: "text",
-          text: (mem.text || mem.type).slice(0, 140),
+          text: (mem.text || mem.type).slice(0, 120),
           font: theme.font,
           color: mem.style?.ink || "#252033",
           x: cx,
-          y: cy,
-          w: sw - 72,
-          h: Math.min(sh - 80, 320),
+          y: sy,
+          w: sw - 56,
+          h: Math.min(sh, 260),
+          angle: tilt,
         });
       }
       if (mediaItem) placedMediaIds.push(mediaItem.id);
+
+      if (theme.tape && rng() > 0.3) {
+        add(page, {
+          type: "scrap",
+          scrap: "Tape",
+          pattern: pick(TAPE_PATTERNS, rng),
+          color: pick(TAPE_COLORS, rng),
+          x: cx + Math.round((rng() - 0.5) * 40),
+          y: cy - sh / 2 + 4,
+          w: Math.min(190, sw * (0.38 + rng() * 0.16)),
+          h: 40 + Math.round(rng() * 12),
+          angle: Math.round((rng() - 0.5) * 26),
+          opacity: 86,
+        });
+      }
     });
-    // Move the full-bleed photo layers behind the month heading, pill & progress bar on this slide!
-    const newlyAddedPhotos = layers.splice(beforePhotoCount);
-    const insertAt = layers.findIndex((l) => l.type === "text" && l.y === height * 0.068 && Math.floor(l.x / 1080) === page);
-    if (insertAt >= 0) layers.splice(insertAt, 0, ...newlyAddedPhotos);
-    else layers.push(...newlyAddedPhotos);
 
     // Connect two photos on select scrapbook/film slides with a cool thread!
     if (theme.threads && placedMediaIds.length >= 2 && rng() > 0.55) {
@@ -817,11 +812,10 @@ export function buildYearlyDump({
       text: caption,
       font: theme.font,
       italic: true,
-      color: "#faf3df",
-      box: "dark",
-      w: 620,
-      h: 46,
-      y: height * 0.85,
+      color: theme.muted,
+      w: 760,
+      h: 48,
+      y: height * 0.855,
     });
 
     // Active timeline dot & mini month strip
@@ -842,10 +836,9 @@ export function buildYearlyDump({
       text: `${prevLbl ? prevLbl + "    ·    " : ""}${shortName}${nextLbl ? "    ·    " + nextLbl : ""}`,
       font: "monospace",
       bold: true,
-      color: "#faf3df",
-      box: "dark",
-      w: 680,
-      h: 44,
+      color: theme.ink,
+      w: 840,
+      h: 42,
       y: height * 0.955,
       letterSpacing: 3,
     });
