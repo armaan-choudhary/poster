@@ -30,8 +30,8 @@
 .ps textarea,
 .ps input {
   border-radius: 7px;
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: 13.5px;
+  font-family: "Pixelify Sans", monospace;
+  font-size: 14px;
   box-shadow: none;
   min-height: 36px;
   border: 1px solid #42495f;
@@ -79,9 +79,9 @@
 }
 
 .ps small {
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: "Pixelify Sans", monospace;
   color: #b6b9cc;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -351,7 +351,7 @@
   white-space: nowrap;
   padding: 5px 12px;
   border-radius: 999px;
-  font: 700 12.5px monospace;
+  font: 700 13px "Pixelify Sans", monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -383,7 +383,7 @@
   background: #1a1f32e6;
   border: 1px solid #f6844999;
   color: #ffe0be;
-  font-family: system-ui, sans-serif;
+  font-family: "Pixelify Sans", monospace;
   font-weight: 600;
 }
 
@@ -412,7 +412,7 @@
   background: #101421eb;
   border: 2px solid #ffe9cb88;
   color: #ffe9cb;
-  font: 600 13px system-ui, sans-serif;
+  font: 600 13.5px "Pixelify Sans", monospace;
   pointer-events: none;
   transition: transform 140ms ease, background 140ms ease;
 }
@@ -535,8 +535,8 @@
 
 .ps .ps-choice {
   justify-content: space-between;
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: 13px;
+  font-family: "Pixelify Sans", monospace;
+  font-size: 13.5px;
 }
 
 .ps .ps-choice select,
@@ -554,8 +554,8 @@
 .ps .ps-range {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr) 48px;
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: 12.5px;
+  font-family: "Pixelify Sans", monospace;
+  font-size: 13px;
 }
 
 .ps .ps-range input {
@@ -865,7 +865,7 @@
 }
 
 .ps-mem-tile span {
-  font: 600 11px/1.25 system-ui, sans-serif;
+  font: 600 12px/1.25 "Pixelify Sans", monospace;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -873,7 +873,7 @@
 }
 
 .ps-mem-tile small {
-  font: 700 10px monospace;
+  font: 600 11px "Pixelify Sans", monospace;
   color: inherit;
   opacity: 0.72;
   white-space: nowrap;
@@ -992,7 +992,7 @@
   background: #ffe9cb;
   color: #101220;
   border-radius: 999px;
-  font: 600 13px system-ui, sans-serif;
+  font: 600 13.5px "Pixelify Sans", monospace;
   z-index: 25;
   width: max-content;
   max-width: 90%;
@@ -1272,7 +1272,7 @@ dialog.igp-dialog {
   background: #0d101c;
   color: #ffe9cb;
   padding: 16px;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: "Pixelify Sans", monospace;
 }
 
 dialog.igp-dialog::backdrop {
@@ -1543,8 +1543,8 @@ dialog.igp-dialog::backdrop {
   gap: 8px;
   padding: 9px 11px;
   cursor: pointer;
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: 13px;
+  font-family: "Pixelify Sans", monospace;
+  font-size: 13.5px;
   font-weight: 600;
   color: #e6d5bf;
   user-select: none;

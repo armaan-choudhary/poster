@@ -63,6 +63,7 @@ dialog.color-editor {
   overflow: auto;
   overscroll-behavior: contain;
   color: #ffe9cb;
+  font-family: "Pixelify Sans", monospace;
 }
 .color-editor[open] {
   display: grid;
