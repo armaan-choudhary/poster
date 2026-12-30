@@ -187,46 +187,93 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  min-width: 0;
+  margin-left: 2px;
 }
 
-.ps-project-btn {
-  max-width: 240px;
+.studio-root .studio-bar .ps-project-btn {
+  width: auto;
+  min-width: 0;
+  max-width: clamp(130px, 28vw, 280px);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  padding: 0 12px;
+  font: 600 15px/1.2 "Pixelify Sans", monospace;
+}
+
+.ps-project-title {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ps-project-caret {
+  flex: none;
+  opacity: 0.78;
+  font-size: 12px;
 }
 
 .ps-project-pop {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  min-width: 220px;
+  min-width: 224px;
   background: #101421;
   border: 2px solid var(--edge);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 6px;
   display: grid;
-  gap: 4px;
-  box-shadow: 4px 6px #050811dd;
+  gap: 3px;
+  box-shadow: 4px 8px #050811dd;
   z-index: 80;
 }
 
-.ps-project-pop button {
+.studio-root .studio-bar .ps-project-pop button {
   width: 100%;
+  height: auto;
+  display: flex;
+  align-items: center;
   justify-content: flex-start;
   text-align: left;
-  padding: 8px 10px;
+  padding: 9px 11px;
   min-height: 38px;
+  font: 600 14.5px/1.25 "Pixelify Sans", monospace;
   background: transparent;
   border: 1px solid transparent;
+  border-radius: 5px;
   box-shadow: none;
+  color: #ffe9cb;
 }
 
-.ps-project-pop button:hover:not(:disabled) {
+.studio-root .studio-bar .ps-project-pop button:hover:not(:disabled) {
   background: #1e253b;
+  filter: none;
+}
+
+.studio-root .studio-bar .ps-project-pop button:disabled {
+  opacity: 0.42;
+}
+
+.studio-root .studio-bar .ps-project-pop button.is-danger {
+  color: #ff9f88;
+  border-top: 1px solid #2d354d;
+  border-radius: 0 0 5px 5px;
+  margin-top: 3px;
+  padding-top: 10px;
+}
+
+.studio-root .studio-bar .ps-project-pop button.is-danger:hover:not(:disabled) {
+  background: #311a1f;
+}
+
+@media (max-width: 859px) {
+  .studio-root .studio-bar .ps-project-btn {
+    max-width: min(170px, 38vw);
+    padding: 0 9px;
+    font-size: 13.5px;
+  }
 }
 
 .ps-ratio-quick {

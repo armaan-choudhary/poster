@@ -850,10 +850,10 @@ dialog.studio-root::backdrop {
 
 .studio-root .studio-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   flex: none;
-  gap: 6px;
+  gap: 8px;
   color: #ffe9cb;
 }
 .studio-history,
@@ -862,9 +862,11 @@ dialog.studio-root::backdrop {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 .studio-actions {
   justify-content: flex-end;
+  flex: none;
 }
 .studio-history strong {
   font-size: 20px;
@@ -884,8 +886,9 @@ dialog.studio-root::backdrop {
   box-shadow: none;
   white-space: nowrap;
 }
-.studio-root .studio-history button {
+.studio-root .studio-history > button {
   width: 38px;
+  flex: none;
   font:
     20px/1 system-ui,
     sans-serif;
@@ -919,9 +922,9 @@ dialog.studio-root::backdrop {
 @media (max-width: 859px) {
   .studio-root .studio-bar {
     padding: 2px 0;
-    gap: 3px;
+    gap: 4px;
   }
-  .studio-history strong,
+  .studio-history > strong,
   .studio-actions .igs-pill-top span {
     display: none;
   }
@@ -932,9 +935,9 @@ dialog.studio-root::backdrop {
   .studio-root .studio-bar button {
     height: 35px;
     font-size: 13px;
-    padding: 0 6px;
+    padding: 0 8px;
   }
-  .studio-root .studio-history button {
+  .studio-root .studio-history > button {
     width: 32px;
     font-size: 17px;
     padding: 0;
@@ -947,9 +950,9 @@ dialog.studio-root::backdrop {
 @media (max-width: 370px) {
   .studio-root .studio-bar button {
     font-size: 12px;
-    padding: 0 4px;
+    padding: 0 6px;
   }
-  .studio-root .studio-history button {
+  .studio-root .studio-history > button {
     width: 27px;
     padding: 0;
   }

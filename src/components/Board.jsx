@@ -701,7 +701,7 @@ export default function Board({
             onClick={tidyGrid}
             title="Arrange cards into a neat grid (undoable)"
           >
-            Tidy
+            Tidy grid
           </button>
         )}
         {(history.past.length > 0 || history.future.length > 0) && (

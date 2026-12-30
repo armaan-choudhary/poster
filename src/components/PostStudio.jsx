@@ -1513,10 +1513,10 @@ export default function PostStudio({
               aria-haspopup="menu"
               onClick={() => setProjectMenuOpen((v) => !v)}
             >
-              <strong>
+              <span className="ps-project-title">
                 {project.name || (height === 1920 ? "Untitled story" : "Untitled post")}
-              </strong>
-              <span aria-hidden="true"> ▾</span>
+              </span>
+              <span className="ps-project-caret" aria-hidden="true">▾</span>
             </button>
             {projectMenuOpen && (
               <div
@@ -1593,6 +1593,7 @@ export default function PostStudio({
                 <button
                   type="button"
                   role="menuitem"
+                  className="is-danger"
                   disabled={
                     busy ||
                     (!layers.length &&
@@ -2829,7 +2830,7 @@ export default function PostStudio({
                     ? posts.length
                       ? `No ${inboxFilter.toLowerCase()} memories.`
                       : "Your wall has no memories yet."
-                    : "Open Post from your wall’s Studio to add private inbox cards."}
+                    : "Open Studio from your wall to add your saved memories."}
                 </small>
               )}
               <div className="ps-mem-grid">
