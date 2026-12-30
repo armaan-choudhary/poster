@@ -66,6 +66,7 @@ import {
   ratios,
   removeSlide,
   resizePost,
+  safeInsets,
   samePreview,
   slideBgOf,
   snapAngle,
@@ -1012,6 +1013,25 @@ export default function PostStudio({
           if (snapX == null && sibling.snapX != null) snapX = sibling.snapX;
           if (snapY == null && sibling.snapY != null) snapY = sibling.snapY;
         }
+        // Snap rotated layer edges cleanly to safe-zone margins when enabled.
+        if (safeZone) {
+          const ins = safeInsets(height, true);
+          const rad = ((l.angle || 0) * Math.PI) / 180;
+          const hw = (Math.abs(Math.cos(rad)) * l.w + Math.abs(Math.sin(rad)) * l.h) / 2;
+          const hh = (Math.abs(Math.sin(rad)) * l.w + Math.abs(Math.cos(rad)) * l.h) / 2;
+          const sLeft = slideIndex * 1080 + ins.left + hw;
+          const sRight = slideIndex * 1080 + 1080 - ins.right - hw;
+          const sTop = ins.top + hh;
+          const sBot = height - ins.bottom - hh;
+          if (snapX == null) {
+            if (Math.abs(nx - sLeft) < 16) snapX = sLeft;
+            else if (Math.abs(nx - sRight) < 16) snapX = sRight;
+          }
+          if (snapY == null) {
+            if (Math.abs(ny - sTop) < 16) snapY = sTop;
+            else if (Math.abs(ny - sBot) < 16) snapY = sBot;
+          }
+        }
         if (snapX != null) nx = snapX;
         if (snapY != null) ny = snapY;
         setSnapGuide({ x: snapX, y: snapY, angle: null });
@@ -1778,6 +1798,20 @@ export default function PostStudio({
                   }}
                   aria-hidden="true"
                 />
+              )}
+
+              {snapGuide.angle != null && active && (
+                <div
+                  className="ps-guide-angle"
+                  style={{
+                    left: active.x * factor,
+                    top: active.y * factor,
+                    transform: `translate(-50%, -50%) rotate(${snapGuide.angle}deg)`,
+                  }}
+                  aria-hidden="true"
+                >
+                  <i className="ps-guide-angle-perp" />
+                </div>
               )}
 
               {inlineEdit && active && active.type === "text" && (
@@ -3454,7 +3488,7 @@ export default function PostStudio({
 
               {activeEditTab === "Arrange" && (
                 <>
-                  <div className="ps-row" role="group" aria-label="Align to slide">
+                  <div className="ps-row" role="group" aria-label="Align edges and center">
                     {[
                       ["left", "⇤", "Align left"],
                       ["centerX", "↔", "Center horizontally"],
@@ -3466,12 +3500,42 @@ export default function PostStudio({
                       <button
                         key={mode}
                         aria-label={lbl}
-                        title={lbl}
-                        onClick={() => patch(alignLayer(active, mode, height, count))}
+                        title={safeZone ? `${lbl} (inside safe zone)` : lbl}
+                        onClick={() =>
+                          patch(alignLayer(active, mode, height, count, safeInsets(height, safeZone)))
+                        }
                       >
                         {icon}
                       </button>
                     ))}
+                  </div>
+                  <div className="ps-row" role="group" aria-label="Align to corners">
+                    {[
+                      ["topLeft", "↖", "Top left corner"],
+                      ["topRight", "↗", "Top right corner"],
+                      ["center", "✛", "Center of slide"],
+                      ["bottomLeft", "↙", "Bottom left corner"],
+                      ["bottomRight", "↘", "Bottom right corner"],
+                    ].map(([mode, icon, lbl]) => (
+                      <button
+                        key={mode}
+                        aria-label={lbl}
+                        title={safeZone ? `${lbl} (inside safe zone)` : lbl}
+                        onClick={() =>
+                          patch(alignLayer(active, mode, height, count, safeInsets(height, safeZone)))
+                        }
+                      >
+                        {icon}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="ps-row">
+                    <button
+                      aria-pressed={safeZone}
+                      onClick={() => setSafeZone((v) => !v)}
+                    >
+                      {safeZone ? "Safe zone snapping: ON" : "Align to safe zone"}
+                    </button>
                   </div>
                   <div className="ps-row">
                     <button disabled={activeIdx <= 0} onClick={() => sendTo("back")}>
@@ -3502,6 +3566,21 @@ export default function PostStudio({
                     change={(w) => patch({ w, h: (w * active.h) / active.w }, "size")}
                   />
                   {slider("Rotate", "angle", 0, -180, 180, 1, "°")}
+                  <div className="ps-row" role="group" aria-label="Quick rotations">
+                    {[-90, -45, 0, 45, 90, 180].map((deg) => (
+                      <button
+                        key={deg}
+                        aria-pressed={Math.round(active.angle || 0) === deg}
+                        onClick={() => {
+                          patch({ angle: deg });
+                          setSnapGuide({ x: false, y: false, angle: deg });
+                          flashHud(`${deg}°`);
+                        }}
+                      >
+                        {deg}°
+                      </button>
+                    ))}
+                  </div>
                   {slider("Opacity", "opacity", 100, 0, 100, 1, "%")}
                   {choice("Blend", "blend", [
                     "source-over",

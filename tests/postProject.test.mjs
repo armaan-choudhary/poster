@@ -59,6 +59,7 @@ import {
   duplicateSlide,
   toSingleMode,
   alignLayer,
+  safeInsets,
   slugName,
   contrastInk,
   isDarkColor,
@@ -110,6 +111,20 @@ test("alignLayer, slugName, contrastInk, and snapAngle behave accurately", () =>
   assert.equal(alignLayer(layer, "bottom", 1080, 1, 40).y, 990);
   assert.equal(alignLayer(layer, "centerX", 1080, 1).x, 540);
   assert.equal(alignLayer(layer, "centerY", 1080, 1).y, 540);
+
+  // Corner alignments & safe-zone insets on 9:16 Story
+  const storyInsets = safeInsets(1920, true);
+  assert.equal(storyInsets.top, 220);
+  assert.equal(storyInsets.bottom, 300);
+  const tl = alignLayer(layer, "topLeft", 1920, 1, storyInsets);
+  assert.equal(tl.x, 56 + 100);
+  assert.equal(tl.y, 220 + 50);
+  const br = alignLayer(layer, "bottomRight", 1920, 1, storyInsets);
+  assert.equal(br.x, 1080 - 56 - 100);
+  assert.equal(br.y, 1920 - 300 - 50);
+  const c = alignLayer(layer, "center", 1920, 1, storyInsets);
+  assert.equal(c.x, 540);
+  assert.equal(c.y, (220 + (1920 - 300)) / 2);
 
   assert.equal(slugName("Summer Trip! 2026"), "summer-trip-2026");
   assert.equal(slugName("!!!"), "poster");

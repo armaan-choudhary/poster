@@ -1827,3 +1827,23 @@ dialog.yd-dialog::backdrop {
     gap: 12px;
   }
 }
+
+/* Rotational 45°/90° snap guide crosshairs */
+.ps-guide-angle {
+  position: absolute;
+  width: 240%;
+  height: 0;
+  border-top: 2px dashed #8de5bde6;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ps-guide-angle-perp {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 2400px;
+  transform: translate(-50%, -50%);
+  border-left: 1.5px dashed #8de5bd77;
+}

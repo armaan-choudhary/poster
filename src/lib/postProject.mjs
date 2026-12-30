@@ -183,25 +183,53 @@ export function duplicateSlide(p, index, makeId = () => crypto.randomUUID()) {
   return { ...shifted, layers: [...shifted.layers, ...copies], slideBg };
 }
 
+export function safeInsets(height, useSafeZone = false) {
+  if (useSafeZone && height === 1920) {
+    return { top: 220, bottom: 300, left: 56, right: 56 };
+  }
+  const m = useSafeZone ? Math.round(Math.min(1080, height) * 0.045) : 48;
+  return { top: m, bottom: m, left: m, right: m };
+}
+
 export function alignLayer(layer, mode, height, count = 1, margin = 48) {
   const page = layer.page ?? pageOf(layer.x, count);
   const left = page * 1080;
   const rad = ((layer.angle || 0) * Math.PI) / 180;
   const halfW = (Math.abs(Math.cos(rad)) * layer.w + Math.abs(Math.sin(rad)) * layer.h) / 2;
   const halfH = (Math.abs(Math.sin(rad)) * layer.w + Math.abs(Math.cos(rad)) * layer.h) / 2;
+  const insets =
+    typeof margin === "object" && margin !== null
+      ? margin
+      : { top: margin, bottom: margin, left: margin, right: margin };
+  const xL = left + insets.left + halfW;
+  const xC = left + 540;
+  const xR = left + 1080 - insets.right - halfW;
+  const yT = insets.top + halfH;
+  const yC = (insets.top + (height - insets.bottom)) / 2;
+  const yB = height - insets.bottom - halfH;
   switch (mode) {
     case "left":
-      return { ...layer, x: left + margin + halfW };
+      return { ...layer, x: xL };
     case "centerX":
-      return { ...layer, x: left + 540 };
+      return { ...layer, x: xC };
     case "right":
-      return { ...layer, x: left + 1080 - margin - halfW };
+      return { ...layer, x: xR };
     case "top":
-      return { ...layer, y: margin + halfH };
+      return { ...layer, y: yT };
     case "centerY":
       return { ...layer, y: height / 2 };
     case "bottom":
-      return { ...layer, y: height - margin - halfH };
+      return { ...layer, y: yB };
+    case "center":
+      return { ...layer, x: xC, y: yC };
+    case "topLeft":
+      return { ...layer, x: xL, y: yT };
+    case "topRight":
+      return { ...layer, x: xR, y: yT };
+    case "bottomLeft":
+      return { ...layer, x: xL, y: yB };
+    case "bottomRight":
+      return { ...layer, x: xR, y: yB };
     default:
       return layer;
   }
