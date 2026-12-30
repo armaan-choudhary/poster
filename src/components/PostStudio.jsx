@@ -1376,6 +1376,51 @@ export default function PostStudio({
           aria-hidden="true"
         />
         <button
+          disabled={
+            busy ||
+            (!layers.length &&
+              count === 1 &&
+              !stack.length &&
+              !project.slideBg &&
+              !project.overlays?.leak &&
+              !project.overlays?.dust &&
+              !project.overlays?.halftone &&
+              (!project.texture || project.texture === "Plain"))
+          }
+          onClick={() => {
+            if (
+              layers.length > 0 &&
+              !project.demo &&
+              !window.confirm("Reset this post to a blank single slide? (You can Undo afterward.)")
+            )
+              return;
+            edit({
+              bg: "#f6ead6",
+              slideBg: undefined,
+              height: 1080,
+              count: 1,
+              independent: false,
+              layers: [],
+              threads: [],
+              threadsFront: false,
+              texture: "Plain",
+              strength: 55,
+              backdrop: null,
+              backdrops: [],
+              overlays: {},
+            });
+            setMultiIds([]);
+            setInlineEdit(false);
+            setExtractedPalette([]);
+            navigate(0);
+            show("Design");
+            magnify(1);
+            note("Post reset. Undo restores it.");
+          }}
+        >
+          Reset
+        </button>
+        <button
           onClick={async () => {
             if (await persist()) {
               await refreshDrafts();
