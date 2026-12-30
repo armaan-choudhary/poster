@@ -1381,6 +1381,15 @@
       color 140ms ease;
   }
 
+  .ps .ps-tools button[aria-selected="true"]::before {
+    animation: poster-indicator-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: center;
+  }
+
+  .ps-panel > :not(.sheet-grip) {
+    animation: poster-tab-enter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   .ps-project-pop,
   .ps-export-pop {
     animation: poster-pop-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -1392,7 +1401,7 @@
   }
 
   .ps-chooser {
-    animation: poster-pop-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: poster-modal-in 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 

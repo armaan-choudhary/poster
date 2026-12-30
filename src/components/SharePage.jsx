@@ -160,8 +160,9 @@ export default function SharePage({
           ))}
         </div>
 
+        <div key={section} className="page-tab-stage" role="tabpanel">
         {section === "invite" && (
-          <section className="page-card" role="tabpanel">
+          <section className="page-card">
             <h2>Guest invite link</h2>
             <GuestInviteLink
               publicLink={publicLink}
@@ -174,7 +175,7 @@ export default function SharePage({
 
         {section === "guest" && (
           <>
-            <section className="page-card" role="tabpanel">
+            <section className="page-card">
               <div className="page-actions-row" style={{ justifyContent: "space-between" }}>
                 <div>
                   <h2>Guest form access</h2>
@@ -385,7 +386,7 @@ export default function SharePage({
         )}
 
         {section === "public" && (
-          <section className="page-card" role="tabpanel">
+          <section className="page-card">
             <div className="page-actions-row" style={{ justifyContent: "space-between" }}>
               <div>
                 <h2>Public gallery</h2>
@@ -441,6 +442,7 @@ export default function SharePage({
             </div>
           </section>
         )}
+        </div>
       </div>
     </main>
   );

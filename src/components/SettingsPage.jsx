@@ -46,9 +46,10 @@ export default function SettingsPage({
           ))}
         </div>
 
+        <div key={section} className="page-tab-stage" role="tabpanel">
         {section === "access" && (
           <>
-            <section className="page-card" role="tabpanel">
+            <section className="page-card">
               <h2>Owner link</h2>
               <OwnerLinkSection
                 publicLink={publicLink}
@@ -86,7 +87,7 @@ export default function SettingsPage({
         )}
 
         {section === "instagram" && (
-          <section className="page-card" role="tabpanel">
+          <section className="page-card">
             <h2>Instagram verification</h2>
             <Verify
               wall={wall}
@@ -96,6 +97,7 @@ export default function SettingsPage({
             />
           </section>
         )}
+        </div>
       </div>
     </main>
   );

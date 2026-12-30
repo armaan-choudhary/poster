@@ -50,12 +50,51 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  view-transition-name: page-stage;
+}
+
+.page-tab-stage {
+  display: grid;
+  gap: 16px;
 }
 
 @keyframes poster-page-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(calc(var(--page-dir, 1) * 18px)) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes poster-page-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--page-dir, 1) * -12px)) scale(0.994);
+  }
+}
+
+@keyframes poster-page-fade {
+  from {
+    opacity: 0;
+    transform: scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes poster-tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -63,11 +102,13 @@
   }
 }
 
-@keyframes poster-page-fade {
+@keyframes poster-indicator-in {
   from {
-    opacity: 0;
+    transform: scaleY(0.25);
+    opacity: 0.4;
   }
   to {
+    transform: scaleY(1);
     opacity: 1;
   }
 }
@@ -75,7 +116,7 @@
 @keyframes poster-pop-in {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(-5px) scale(0.975);
   }
   to {
     opacity: 1;
@@ -86,7 +127,7 @@
 @keyframes poster-drawer-in {
   from {
     opacity: 0.4;
-    transform: translateX(28px);
+    transform: translateX(32px);
   }
   to {
     opacity: 1;
@@ -94,21 +135,65 @@
   }
 }
 
+@keyframes poster-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes poster-studio-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes poster-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 180ms;
+  }
+
+  ::view-transition-old(page-stage) {
+    animation: poster-page-exit 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+
+  ::view-transition-new(page-stage) {
+    animation: poster-page-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   .owner-shell {
     transition: grid-template-columns 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .page-stage {
-    animation: poster-page-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: poster-page-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .page-stage.is-canvas {
-    animation: poster-page-fade 180ms ease-out both;
+    animation: poster-page-fade 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .page-card[role="tabpanel"] {
-    animation: poster-page-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  .page-tab-stage {
+    animation: poster-tab-enter 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .sidebar-item,
@@ -119,13 +204,30 @@
       color 140ms ease;
   }
 
+  .sidebar-item[aria-current="page"]::before {
+    animation: poster-indicator-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: center;
+  }
+
   .pb-export-menu {
     animation: poster-pop-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
     transform-origin: top right;
   }
 
+  dialog.menu[open]:not(.memory-drawer) {
+    animation: poster-modal-in 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   dialog.memory-drawer[open] {
-    animation: poster-drawer-in 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: poster-drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  dialog.studio-root[open] {
+    animation: poster-studio-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  dialog::backdrop {
+    animation: poster-backdrop-in 200ms ease-out both;
   }
 }
 

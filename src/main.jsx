@@ -1,10 +1,11 @@
 import "./styles/tokens.css";
 import { inviteLink, wallAccess } from "./lib/links.mjs";
 import { sameFeed, watchFeed } from "./lib/live.mjs";
-import { parseOwnerRoute, buildOwnerUrl, ownerPageTitle } from "./lib/nav.mjs";
+import { parseOwnerRoute, buildOwnerUrl, ownerPageTitle, OWNER_PAGES } from "./lib/nav.mjs";
 import { mergeThemePayload } from "./lib/themeSettings.mjs";
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { downloadBoard } from "./lib/downloadBoard";
 import { paint, download, formatDate } from "./lib/art";
 import { soundtrack, renderScore } from "./lib/soundscape.mjs";
@@ -399,6 +400,7 @@ function App() {
   const [pending, showPending] = useState(false);
   const [wall, set] = useState(null),
     [route, setRoute] = useState(() => parseOwnerRoute(location.search)),
+    [pageDir, setPageDir] = useState(1),
     [studioIntent, setStudioIntent] = useState(null),
     [memory, setMemory] = useState(null),
     [overlay, setOverlay] = useState(null),
@@ -483,9 +485,32 @@ function App() {
     } else if (next.page !== "studio") {
       lastNonStudioRef.current = next;
     }
+    const prevIdx = OWNER_PAGES.indexOf(current.page);
+    const nextIdx = OWNER_PAGES.indexOf(next.page);
+    const dir = nextIdx >= prevIdx ? 1 : -1;
     routeRef.current = next;
-    setStudioIntent(next.page === "studio" ? intent : null);
-    setRoute(next);
+    const apply = () => {
+      setPageDir(dir);
+      setStudioIntent(next.page === "studio" ? intent : null);
+      setRoute(next);
+    };
+    const isPageChange = next.page !== current.page;
+    const involvesStudio = current.page === "studio" || next.page === "studio";
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (
+      isPageChange &&
+      !involvesStudio &&
+      !reduced &&
+      typeof document.startViewTransition === "function"
+    ) {
+      document.startViewTransition(() => {
+        flushSync(apply);
+      });
+    } else {
+      apply();
+    }
     const url = buildOwnerUrl(location.pathname, next, location.search);
     if (url !== location.pathname + location.search) {
       if (replace) history.replaceState(null, "", url);
@@ -504,8 +529,12 @@ function App() {
   useEffect(() => {
     if (!handle || viewing) return;
     function onPopState() {
+      const prev = routeRef.current;
       const next = parseOwnerRoute(location.search);
+      const dir =
+        OWNER_PAGES.indexOf(next.page) >= OWNER_PAGES.indexOf(prev.page) ? 1 : -1;
       routeRef.current = next;
+      setPageDir(dir);
       setDirty(false);
       setStudioIntent(null);
       setRoute(next);
@@ -942,6 +971,7 @@ function App() {
       <div
         key={route.page}
         className={"page-stage" + (route.page === "wall" ? " is-canvas" : "")}
+        style={{ "--page-dir": pageDir }}
       >
       {route.page === "memories" ? (
         <Inbox
