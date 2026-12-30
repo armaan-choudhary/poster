@@ -1,12 +1,18 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { loadImage } from "../../lib/art";
 import { photoFilters } from "../../lib/postRender";
 import {
+  CROP_ROTATE_MAX,
+  CROP_ROTATE_MIN,
   CROP_ZOOM_MAX,
+  clampCropRotate,
   clampCropZoom,
   computeCropPan,
+  cropRotateFromDrag,
   cropZoomFromDrag,
-  photoFrameMetrics,
+  normalizeCropRotate,
+  photoContentLayout,
   worldToLocalDelta,
 } from "../../lib/studioPhoto.mjs";
 import { pair } from "../../lib/studioGestures.mjs";
@@ -52,24 +58,19 @@ function CropGhost({ layer, factor, style }) {
       canvas.height = 0;
       return;
     }
-    const metrics = photoFrameMetrics(layer);
-    if (metrics.width <= 0 || metrics.height <= 0) return;
-    const iw = image.naturalWidth || image.width || 1;
-    const ih = image.naturalHeight || image.height || 1;
-    const fit = layer.fit === "contain" ? "contain" : "cover";
-    const baseScale =
-      fit === "contain"
-        ? Math.min(metrics.width / iw, metrics.height / ih)
-        : Math.max(metrics.width / iw, metrics.height / ih);
-    const scale = (layer.zoom ?? 1) * baseScale;
-    const dw = iw * scale;
-    const dh = ih * scale;
-    const panX = layer.panX ?? 0;
-    const panY = layer.panY ?? 0;
-    const imgX = -dw / 2 + ((dw - metrics.width) * panX) / 200;
-    const imgY = -metrics.extra / 2 - dh / 2 + ((dh - metrics.height) * panY) / 200;
-    const cssW = Math.max(1, dw * factor);
-    const cssH = Math.max(1, dh * factor);
+    const layout = photoContentLayout(
+      layer,
+      image.naturalWidth || image.width || 1,
+      image.naturalHeight || image.height || 1,
+    );
+    if (layout.width <= 0 || layout.height <= 0) return;
+    const { dw, dh, offsetX, offsetY, rad, extra } = layout;
+    const centerX = (layer.w / 2 + offsetX) * factor;
+    const centerY = (layer.h / 2 - extra / 2 + offsetY) * factor;
+    const cos = Math.abs(Math.cos(rad));
+    const sin = Math.abs(Math.sin(rad));
+    const cssW = Math.max(1, (dw * cos + dh * sin) * factor);
+    const cssH = Math.max(1, (dw * sin + dh * cos) * factor);
     const maxSide = 1800;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const pxScale = Math.min(dpr, maxSide / cssW, maxSide / cssH);
@@ -77,8 +78,8 @@ function CropGhost({ layer, factor, style }) {
     const ch = Math.max(1, Math.round(cssH * pxScale));
     if (canvas.width !== cw) canvas.width = cw;
     if (canvas.height !== ch) canvas.height = ch;
-    const left = (layer.w / 2 + imgX) * factor;
-    const top = (layer.h / 2 + imgY) * factor;
+    const left = centerX - cssW / 2;
+    const top = centerY - cssH / 2;
     canvas.style.width = `${cssW}px`;
     canvas.style.height = `${cssH}px`;
     canvas.style.left = `${left}px`;
@@ -86,7 +87,13 @@ function CropGhost({ layer, factor, style }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, cw, ch);
-    ctx.drawImage(image, 0, 0, cw, ch);
+    const drawW = dw * factor * pxScale;
+    const drawH = dh * factor * pxScale;
+    ctx.save();
+    ctx.translate(cw / 2, ch / 2);
+    ctx.rotate(rad);
+    ctx.drawImage(image, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
     // Cut out the live frame area so only the overflow is shown as a faded ghost.
     ctx.globalCompositeOperation = "destination-out";
     ctx.fillRect(
@@ -113,13 +120,26 @@ export default function CropOverlay({
   onCancel,
 }) {
   const frameRef = useRef(null);
+  const [portalTarget, setPortalTarget] = useState(null);
   const layerRef = useRef(layer);
   const pointers = useRef(new Map());
   const gesture = useRef(null);
   layerRef.current = layer;
 
+  useLayoutEffect(() => {
+    setPortalTarget(frameRef.current?.closest?.(".ps") || document.body);
+  }, []);
+
   function applyZoom(zoom) {
     onChange({ zoom: clampCropZoom(Math.round(zoom * 100) / 100) });
+  }
+
+  function applyRotate(angle) {
+    onChange({ cropRotate: normalizeCropRotate(angle) });
+  }
+
+  function rotateBy(delta) {
+    applyRotate((layerRef.current.cropRotate || 0) + delta);
   }
 
   function frameCenter() {
@@ -136,16 +156,33 @@ export default function CropOverlay({
 
     if (pointers.current.size === 2) {
       const pts = [...pointers.current.values()];
+      const pairInfo = pair(pts);
       gesture.current = {
         mode: "pinch",
         baseZoom: layerRef.current.zoom ?? 1,
-        startDist: pair(pts).distance,
+        baseRotate: layerRef.current.cropRotate ?? 0,
+        startDist: pairInfo.distance,
+        startPairAngle: pairInfo.angle,
       };
       return;
     }
 
     const base = { ...layerRef.current };
-    const handle = e.target.dataset?.cropHandle || null;
+    const handle =
+      e.target.closest?.("[data-crop-handle]")?.dataset?.cropHandle || null;
+    if (handle === "rotate") {
+      const center = frameCenter();
+      gesture.current = {
+        mode: "rotate",
+        baseRotate: base.cropRotate ?? 0,
+        center,
+        startVec: {
+          x: e.clientX - center.x,
+          y: e.clientY - center.y,
+        },
+      };
+      return;
+    }
     if (handle) {
       const center = frameCenter();
       gesture.current = {
@@ -176,8 +213,23 @@ export default function CropOverlay({
     const g = gesture.current;
 
     if (g.mode === "pinch" && pointers.current.size >= 2) {
-      const nextDist = pair([...pointers.current.values()]).distance;
-      applyZoom(g.baseZoom * (nextDist / Math.max(1, g.startDist)));
+      const info = pair([...pointers.current.values()]);
+      const zoom = clampCropZoom(g.baseZoom * (info.distance / Math.max(1, g.startDist)));
+      const turn = normalizeCropRotate(info.angle - g.startPairAngle);
+      onChange({
+        zoom: Math.round(zoom * 100) / 100,
+        cropRotate: normalizeCropRotate(g.baseRotate + turn),
+      });
+      return;
+    }
+
+    if (g.mode === "rotate") {
+      let next = cropRotateFromDrag(g.baseRotate, g.startVec, {
+        x: e.clientX - g.center.x,
+        y: e.clientY - g.center.y,
+      });
+      if (e.shiftKey) next = normalizeCropRotate(Math.round(next / 15) * 15);
+      onChange({ cropRotate: next });
       return;
     }
 
@@ -223,8 +275,86 @@ export default function CropOverlay({
     transform: `translate(-50%, -50%) rotate(${layer.angle || 0}deg)`,
   };
   const zoom = layer.zoom ?? 1;
+  const rotate = layer.cropRotate ?? 0;
   const canZoomOut = zoom > 1.001;
   const canZoomIn = zoom < CROP_ZOOM_MAX - 0.001;
+
+  const cropBar = (
+    <div
+      className="ps-crop-bar"
+      role="toolbar"
+      aria-label="In-frame crop controls"
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <div className="ps-row">
+        <span className="ps-crop-title">Crop in frame</span>
+        <div className="ps-space" />
+        <button
+          type="button"
+          aria-label="Zoom out photo"
+          disabled={!canZoomOut}
+          onClick={() => applyZoom(zoom - 0.15)}
+        >
+          −
+        </button>
+        <small>{Math.round(zoom * 100)}%</small>
+        <button
+          type="button"
+          aria-label="Zoom in photo"
+          disabled={!canZoomIn}
+          onClick={() => applyZoom(zoom + 0.15)}
+        >
+          +
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange({ zoom: 1, panX: 0, panY: 0, cropRotate: 0 })}
+        >
+          Reset
+        </button>
+        <div className="ps-space" />
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="ps-cta" onClick={onDone}>
+          Done
+        </button>
+      </div>
+      <div className="ps-row ps-crop-rotate-row">
+        <button
+          type="button"
+          aria-label="Rotate photo 90 degrees left"
+          title="Rotate 90° left"
+          onClick={() => rotateBy(-90)}
+        >
+          ↺ 90°
+        </button>
+        <input
+          type="range"
+          min={CROP_ROTATE_MIN}
+          max={CROP_ROTATE_MAX}
+          step="1"
+          value={Math.round(rotate)}
+          aria-label="Rotate photo in frame"
+          onChange={(e) =>
+            onChange({ cropRotate: clampCropRotate(Number(e.target.value)) })
+          }
+        />
+        <small className="ps-crop-degrees">{Math.round(rotate)}°</small>
+        <button
+          type="button"
+          aria-label="Rotate photo 90 degrees right"
+          title="Rotate 90° right"
+          onClick={() => rotateBy(90)}
+        >
+          ↻ 90°
+        </button>
+      </div>
+      <small className="ps-crop-hint">
+        Drag to reposition · Corner handles or pinch to zoom &amp; rotate · ↻ handle to turn
+      </small>
+    </div>
+  );
 
   return (
     <>
@@ -255,52 +385,17 @@ export default function CropOverlay({
             aria-hidden="true"
           />
         ))}
+        <span
+          className="ps-crop-handle ps-crop-rotate"
+          data-crop-handle="rotate"
+          title="Drag to rotate photo"
+          aria-hidden="true"
+        >
+          ↻
+        </span>
       </div>
 
-      <div
-        className="ps-crop-bar"
-        role="toolbar"
-        aria-label="In-frame crop controls"
-        onPointerDown={(e) => e.stopPropagation()}
-      >
-        <div className="ps-row">
-          <span className="ps-crop-title">Crop in frame</span>
-          <div className="ps-space" />
-          <button
-            type="button"
-            aria-label="Zoom out photo"
-            disabled={!canZoomOut}
-            onClick={() => applyZoom(zoom - 0.15)}
-          >
-            −
-          </button>
-          <small>{Math.round(zoom * 100)}%</small>
-          <button
-            type="button"
-            aria-label="Zoom in photo"
-            disabled={!canZoomIn}
-            onClick={() => applyZoom(zoom + 0.15)}
-          >
-            +
-          </button>
-          <button
-            type="button"
-            onClick={() => onChange({ zoom: 1, panX: 0, panY: 0 })}
-          >
-            Reset
-          </button>
-          <div className="ps-space" />
-          <button type="button" onClick={onCancel}>
-            Cancel
-          </button>
-          <button type="button" className="ps-cta" onClick={onDone}>
-            Done
-          </button>
-        </div>
-        <small className="ps-crop-hint">
-          Drag to reposition · Corner handles or pinch to zoom
-        </small>
-      </div>
+      {portalTarget ? createPortal(cropBar, portalTarget) : cropBar}
     </>
   );
 }

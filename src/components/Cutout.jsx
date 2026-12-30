@@ -1,5 +1,11 @@
 import ColorButton from "./ColorButton";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  SHAPE_MODES,
+  isShapeMode,
+  normalizeSelectionBox,
+  traceShapePath,
+} from "../lib/cutoutShapes.mjs";
 import "../styles/cutout.css";
 
 const pad = 26;
@@ -72,6 +78,8 @@ export default function Cutout({ src, onAdd, onClose }) {
   const [image, setImage] = useState(null);
   const [mode, setMode] = useState("Auto");
   const [path, setPath] = useState(null);
+  const [shapeBox, setShapeBox] = useState(null);
+  const [cornerRadius, setCornerRadius] = useState(0);
   const [wandPoints, setWandPoints] = useState([]);
   const [tolerance, setTolerance] = useState(32);
   const [width, setWidth] = useState(9);
@@ -96,15 +104,29 @@ export default function Cutout({ src, onAdd, onClose }) {
     };
   }, [src]);
 
-  const mask = useMemo(() => {
+  const imgDims = useMemo(() => {
     if (!image) return null;
     // Never upscale tiny images beyond their native resolution.
     const scale = Math.min(1, 768 / Math.max(image.naturalWidth, image.naturalHeight));
-    const w = Math.max(1, Math.round(image.naturalWidth * scale));
-    const h = Math.max(1, Math.round(image.naturalHeight * scale));
+    return {
+      w: Math.max(1, Math.round(image.naturalWidth * scale)),
+      h: Math.max(1, Math.round(image.naturalHeight * scale)),
+    };
+  }, [image]);
+
+  const activeShape = isShapeMode(mode);
+  const mask = useMemo(() => {
+    if (!image || !imgDims) return null;
+    const { w, h } = imgDims;
     const c = surface(w, h);
     const ctx = c.getContext("2d");
-    if (mode === "Lasso" && path) ctx.clip(path);
+    if (mode === "Lasso" && path) {
+      ctx.clip(path);
+    } else if (activeShape && shapeBox && shapeBox.w > 4 && shapeBox.h > 4) {
+      const clipPath = new Path2D();
+      traceShapePath(clipPath, mode, shapeBox, cornerRadius);
+      ctx.clip(clipPath);
+    }
     ctx.drawImage(image, 0, 0, w, h);
     if (mode === "Auto") {
       floodFill(ctx, w, h, tolerance, [0, w - 1, w * (h - 1), w * h - 1]);
@@ -117,9 +139,9 @@ export default function Cutout({ src, onAdd, onClose }) {
       floodFill(ctx, w, h, tolerance, seeds);
     }
     return c;
-  }, [image, mode, path, tolerance, wandPoints]);
+  }, [image, imgDims, mode, path, activeShape, shapeBox, cornerRadius, tolerance, wandPoints]);
 
-  const drawing = mode === "Lasso" && !path;
+  const drawing = (mode === "Lasso" && !path) || (activeShape && !shapeBox);
   const result = useMemo(() => {
     if (!mask) return null;
     const c = surface(mask.width + 2 * pad, mask.height + 2 * pad);
@@ -169,18 +191,47 @@ export default function Cutout({ src, onAdd, onClose }) {
       setWandPoints((prev) => [...prev, pt]);
       return;
     }
-    if (!drawing || drag.current || e.button !== 0) return;
+    if (drag.current || e.button !== 0) return;
+    if (activeShape && imgDims) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const pt = point(e);
+      drag.current = { id: e.pointerId, kind: "shape", start: pt, box: null };
+      return;
+    }
+    if (!drawing) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const line = new Path2D();
     line.moveTo(...point(e));
-    drag.current = { id: e.pointerId, line, count: 0 };
+    drag.current = { id: e.pointerId, kind: "lasso", line, count: 0 };
   }
   function move(e) {
-    if (drag.current?.id !== e.pointerId) return;
+    if (drag.current?.id !== e.pointerId || !result) return;
+    const ctx = e.currentTarget.getContext("2d");
+    if (drag.current.kind === "shape" && imgDims) {
+      const pt = point(e);
+      const box = normalizeSelectionBox(drag.current.start, pt, imgDims, e.shiftKey);
+      drag.current.box = box;
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.drawImage(result.canvas, 0, 0);
+      if (box.w > 2 && box.h > 2) {
+        const previewPath = new Path2D();
+        traceShapePath(previewPath, mode, box, cornerRadius);
+        ctx.save();
+        ctx.translate(pad, pad);
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = "#14171f";
+        ctx.stroke(previewPath);
+        ctx.strokeStyle = "#ffa04a";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([12, 8]);
+        ctx.stroke(previewPath);
+        ctx.restore();
+      }
+      return;
+    }
     const { line } = drag.current;
     line.lineTo(...point(e));
     drag.current.count++;
-    const ctx = e.currentTarget.getContext("2d");
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.drawImage(result.canvas, 0, 0);
     ctx.save();
@@ -195,23 +246,35 @@ export default function Cutout({ src, onAdd, onClose }) {
   }
   function finish(e) {
     if (drag.current?.id !== e.pointerId) return;
-    const { line, count } = drag.current;
+    const d = drag.current;
     drag.current = null;
     redraw();
-    if (count > 1 && e.type === "pointerup") {
-      line.closePath();
-      setPath(line);
+    if (d.kind === "shape") {
+      if (e.type === "pointerup" && d.box && d.box.w > 6 && d.box.h > 6) {
+        setShapeBox(d.box);
+      }
+      return;
+    }
+    if (d.count > 1 && e.type === "pointerup") {
+      d.line.closePath();
+      setPath(d.line);
     }
   }
   function select(next) {
     drag.current = null;
+    const switchingShapes = isShapeMode(mode) && isShapeMode(next);
     setMode(next);
     setPath(null);
+    if (!isShapeMode(next) || !switchingShapes) {
+      if (!isShapeMode(next)) setShapeBox(null);
+    }
     if (next !== "Tap") setWandPoints([]);
     redraw();
   }
   function reset() {
     select("Original");
+    setShapeBox(null);
+    setCornerRadius(0);
     setWandPoints([]);
     setWidth(0);
     setFeather(0);
@@ -241,7 +304,7 @@ export default function Cutout({ src, onAdd, onClose }) {
           <canvas
             ref={preview}
             aria-label="Sticker preview"
-            style={{ cursor: drawing || mode === "Tap" ? "crosshair" : "default" }}
+            style={{ cursor: drawing || activeShape || mode === "Tap" ? "crosshair" : "default" }}
             onPointerDown={start}
             onPointerMove={move}
             onPointerUp={finish}
@@ -265,6 +328,41 @@ export default function Cutout({ src, onAdd, onClose }) {
           </button>
         ))}
       </div>
+      <div className="cutout-tools cutout-shapes" role="group" aria-label="Shape select tools">
+        {SHAPE_MODES.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={mode === name}
+            onClick={() => select(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {mode === "Rect" && shapeBox && (
+        <label>
+          Corners
+          <input
+            type="range"
+            min="0"
+            max={Math.max(1, Math.round(Math.min(shapeBox.w, shapeBox.h) / 2))}
+            value={Math.min(cornerRadius, Math.round(Math.min(shapeBox.w, shapeBox.h) / 2))}
+            onChange={(e) => setCornerRadius(+e.target.value)}
+          />
+          <output>{cornerRadius}</output>
+        </label>
+      )}
+      {activeShape && shapeBox && (
+        <div className="cutout-tools">
+          <span className="cutout-hint">
+            Drag to redraw · Hold Shift for {mode === "Oval" ? "circle" : "square"}.
+          </span>
+          <button type="button" onClick={() => setShapeBox(null)}>
+            Clear
+          </button>
+        </div>
+      )}
       {(mode === "Auto" || mode === "Tap") && (
         <label>
           Tolerance
@@ -295,7 +393,11 @@ export default function Cutout({ src, onAdd, onClose }) {
         </div>
       )}
       {drawing ? (
-        <span>Trace around your subject and release to close.</span>
+        <span>
+          {activeShape
+            ? `Drag a ${mode.toLowerCase()} around your subject (Shift for ${mode === "Oval" ? "circle" : "square"}).`
+            : "Trace around your subject and release to close."}
+        </span>
       ) : (
         <div className="cutout-tools">
           <label>

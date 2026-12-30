@@ -1,14 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  CROP_ROTATE_MAX,
   CROP_ZOOM_MAX,
   applyPaletteTarget,
   clampCornerRadius,
+  clampCropRotate,
   clampCropZoom,
   computeCropPan,
   computeCropResize,
+  cropRotateFromDrag,
   cropZoomFromDrag,
+  normalizeCropRotate,
   paletteRoles,
+  photoContentLayout,
   photoFrameMetrics,
   replacePhotoLayer,
   resolveCornerPreset,
@@ -30,6 +35,7 @@ test("replacePhotoLayer preserves styling/geometry and resets crop only", () => 
     zoom: 2.1,
     panX: 40,
     panY: -25,
+    cropRotate: 33,
     example: true,
   };
   const next = replacePhotoLayer(layer, "new");
@@ -40,6 +46,7 @@ test("replacePhotoLayer preserves styling/geometry and resets crop only", () => 
   assert.equal(next.zoom, 1);
   assert.equal(next.panX, 0);
   assert.equal(next.panY, 0);
+  assert.equal(next.cropRotate, 0);
   assert.equal(next.example, false);
 });
 
@@ -102,4 +109,44 @@ test("photoFrameMetrics matches Polaroid inner content viewport", () => {
   assert.equal(plain.border, 0);
   assert.equal(plain.width, 500);
   assert.equal(plain.height, 600);
+});
+
+test("crop rotation clamps, normalizes, and follows pointer drags", () => {
+  assert.equal(clampCropRotate(-270), -180);
+  assert.equal(clampCropRotate(270), 180);
+  assert.equal(clampCropRotate(12.345), 12.3);
+  assert.equal(normalizeCropRotate(0), 0);
+  assert.equal(normalizeCropRotate(360), 0);
+  assert.equal(normalizeCropRotate(190), -170);
+  assert.equal(normalizeCropRotate(-180), 180);
+  assert.equal(
+    cropRotateFromDrag(10, { x: 100, y: 0 }, { x: 0, y: 100 }),
+    100,
+  );
+  assert.equal(
+    cropRotateFromDrag(170, { x: 100, y: 0 }, { x: 0, y: 100 }),
+    -100,
+  );
+  assert.equal(cropRotateFromDrag(25, { x: 0, y: 0 }, { x: 1, y: 0 }), 25);
+});
+
+test("photoContentLayout shares zoom, pan, and rotated crop geometry", () => {
+  const layer = {
+    w: 200,
+    h: 100,
+    frame: "None",
+    fit: "cover",
+    zoom: 2,
+    panX: 50,
+    panY: -50,
+    cropRotate: 90,
+  };
+  const layout = photoContentLayout(layer, 200, 100);
+  assert.equal(layout.dw, 400);
+  assert.equal(layout.dh, 200);
+  assert.equal(layout.offsetX, 50);
+  assert.equal(layout.offsetY, -25);
+  assert.equal(layout.rotate, 90);
+  assert.ok(Math.abs(layout.rad - Math.PI / 2) < 1e-9);
+  assert.equal(CROP_ROTATE_MAX, 180);
 });

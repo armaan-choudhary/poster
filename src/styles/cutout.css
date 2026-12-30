@@ -92,3 +92,16 @@ dialog.cutout button:disabled {
   background: #1b2031;
   cursor: pointer;
 }
+
+.cutout-shapes {
+  flex-wrap: wrap;
+}
+.cutout-shapes button {
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 14px;
+}
+.cutout-hint {
+  font-size: 13px;
+  opacity: 0.78;
+}

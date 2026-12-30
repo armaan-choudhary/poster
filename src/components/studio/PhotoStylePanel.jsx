@@ -33,7 +33,7 @@ export default function PhotoStylePanel({
 
   return (
     <>
-      <div className="ps-row ps-wrap">
+      <div className="ps-row ps-wrap ps-photo-actions">
         <button type="button" className="ps-cta" onClick={() => openFile("replace")}>
           Replace photo
         </button>

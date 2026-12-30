@@ -3,7 +3,7 @@ import Icon from "../Icon";
 import { Fold, Slider } from "./StudioControls";
 import { makeLayerControls } from "./layerControls";
 import { photoFilters } from "../../lib/postRender";
-import { CROP_ZOOM_MAX } from "../../lib/studioPhoto.mjs";
+import { CROP_ROTATE_MAX, CROP_ROTATE_MIN, CROP_ZOOM_MAX } from "../../lib/studioPhoto.mjs";
 
 export default function PhotoAdjustPanel({
   active,
@@ -82,7 +82,15 @@ export default function PhotoAdjustPanel({
           </button>
           <button
             type="button"
-            onClick={() => patch({ zoom: 1, panX: 0, panY: 0, fit: "cover" })}
+            onClick={() =>
+              patch({
+                zoom: 1,
+                panX: 0,
+                panY: 0,
+                cropRotate: 0,
+                fit: "cover",
+              })
+            }
           >
             Reset crop
           </button>
@@ -96,6 +104,14 @@ export default function PhotoAdjustPanel({
           unit="%"
           value={(active.zoom ?? 1) * 100}
           change={(v) => patch({ zoom: v / 100 }, "zoom")}
+        />
+        <Slider
+          label="Rotation"
+          min={CROP_ROTATE_MIN}
+          max={CROP_ROTATE_MAX}
+          unit="°"
+          value={active.cropRotate ?? 0}
+          change={(v) => patch({ cropRotate: v }, "cropRotate")}
         />
         {slider("Pan X", "panX", 0, -100, 100, 1, "%")}
         {slider("Pan Y", "panY", 0, -100, 100, 1, "%")}

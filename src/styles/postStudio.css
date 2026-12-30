@@ -2760,25 +2760,114 @@ dialog.yd-dialog::backdrop {
 .ps-crop-w { top: 50%; left: -7px; margin-top: -7px; cursor: ew-resize; }
 .ps-crop-e { top: 50%; right: -7px; margin-top: -7px; cursor: ew-resize; }
 
+.ps-crop-rotate {
+  top: -42px;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #141724;
+  font-size: 16px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.ps-crop-rotate::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  background: #faf3df;
+  box-shadow: 0 0 0 1px #00000040;
+  pointer-events: none;
+}
+
+.ps-crop-rotate:active {
+  cursor: grabbing;
+}
+
 .ps-crop-bar {
   position: fixed;
   left: 50%;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  z-index: 40;
+  z-index: 60;
   width: min(520px, calc(100vw - 24px));
-  background: #141826f2;
-  border: 1px solid #2e354d;
+  background: #141826;
+  border: 1px solid #353d58;
   border-radius: 14px;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  box-shadow: 0 18px 40px #00000090;
+  box-shadow: 0 18px 40px #000000b8;
+}
+
+.ps-panel .ps-row.ps-photo-actions > button {
+  flex: 1 1 auto;
+  min-width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+}
+
+@media (max-width: 767px) {
+  .ps-crop-bar {
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 16px);
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .ps-crop-bar button {
+    min-height: 30px;
+    height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .ps-crop-hint {
+    font-size: 10.5px;
+  }
 }
 
 .ps-crop-bar .ps-row {
   flex-wrap: wrap;
+}
+
+.ps-crop-bar .ps-row.ps-crop-rotate-row {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.ps-crop-bar input[type="range"] {
+  flex: 1 1 140px;
+  min-width: 80px;
+  min-height: 28px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  accent-color: #ff8249;
+}
+
+.ps-crop-degrees {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text, #faf3df);
 }
 
 .ps-crop-bar button {

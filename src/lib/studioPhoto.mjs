@@ -23,7 +23,7 @@ export function resolveCornerPreset(presetValue, w, h) {
 /**
  * Replace a photo layer's source in place:
  * preserves geometry, frame, mask, radius, fit, filters, adjustments, shadow, opacity;
- * resets only crop (zoom, panX, panY) and example.
+ * resets only crop (zoom, panX, panY, cropRotate) and example.
  */
 export function replacePhotoLayer(layer, src) {
   if (!layer || layer.type !== "photo") return layer;
@@ -33,6 +33,7 @@ export function replacePhotoLayer(layer, src) {
     zoom: 1,
     panX: 0,
     panY: 0,
+    cropRotate: 0,
     example: false,
   };
 }
@@ -216,6 +217,8 @@ export function computeCropPan(baseLayer, dxWorld, dyWorld) {
 
 export const CROP_ZOOM_MIN = 1;
 export const CROP_ZOOM_MAX = 5;
+export const CROP_ROTATE_MIN = -180;
+export const CROP_ROTATE_MAX = 180;
 
 /**
  * Compute the photo content viewport inside a photo layer's decorative frame.
@@ -240,6 +243,79 @@ export function photoFrameMetrics(layer) {
 
 export function clampCropZoom(zoom) {
   return clamp(Number(zoom) || CROP_ZOOM_MIN, CROP_ZOOM_MIN, CROP_ZOOM_MAX);
+}
+
+/**
+ * Clamp a crop rotation to the slider range (-180..180).
+ */
+export function clampCropRotate(angle) {
+  const n = Number(angle);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(clamp(n, CROP_ROTATE_MIN, CROP_ROTATE_MAX) * 10) / 10;
+}
+
+/**
+ * Normalize a crop rotation into (-180, 180].
+ */
+export function normalizeCropRotate(angle) {
+  const n = Number(angle);
+  if (!Number.isFinite(n)) return 0;
+  let a = ((n % 360) + 360) % 360;
+  if (a > 180) a -= 360;
+  const rounded = Math.round(a * 10) / 10;
+  return rounded <= -180 ? 180 : rounded;
+}
+
+/**
+ * Compute a photo's crop rotation from a pointer drag around the frame center.
+ */
+export function cropRotateFromDrag(baseRotate, startVec, currentVec) {
+  const sx = startVec?.x || 0;
+  const sy = startVec?.y || 0;
+  const cx = currentVec?.x || 0;
+  const cy = currentVec?.y || 0;
+  if ((!sx && !sy) || (!cx && !cy)) return normalizeCropRotate(baseRotate);
+  const cross = sx * cy - sy * cx;
+  const dot = sx * cx + sy * cy;
+  const delta = (Math.atan2(cross, dot) * 180) / Math.PI;
+  return normalizeCropRotate((Number(baseRotate) || 0) + delta);
+}
+
+/**
+ * Shared photo layout math for canvas rendering and the crop overlay preview.
+ * Offsets are relative to the center of the frame's inner photo viewport.
+ */
+export function photoContentLayout(layer, imageWidth, imageHeight, metrics = photoFrameMetrics(layer)) {
+  const iw = Math.max(1, Number(imageWidth) || 1);
+  const ih = Math.max(1, Number(imageHeight) || 1);
+  const fit = layer?.fit === "contain" ? "contain" : "cover";
+  const baseScale =
+    fit === "contain"
+      ? Math.min(metrics.width / iw, metrics.height / ih)
+      : Math.max(metrics.width / iw, metrics.height / ih);
+  const rawZoom = Number(layer?.zoom ?? 1);
+  const zoom = Number.isFinite(rawZoom) ? rawZoom : 1;
+  const scale = zoom * baseScale;
+  const dw = iw * scale;
+  const dh = ih * scale;
+  const panX = Number(layer?.panX) || 0;
+  const panY = Number(layer?.panY) || 0;
+  const offsetX = ((dw - metrics.width) * panX) / 200;
+  const offsetY = ((dh - metrics.height) * panY) / 200;
+  const rotate = normalizeCropRotate(layer?.cropRotate ?? 0);
+  return {
+    ...metrics,
+    fit,
+    baseScale,
+    zoom,
+    scale,
+    dw,
+    dh,
+    offsetX,
+    offsetY,
+    rotate,
+    rad: (rotate * Math.PI) / 180,
+  };
 }
 
 /**

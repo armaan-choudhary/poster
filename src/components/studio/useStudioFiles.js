@@ -114,7 +114,7 @@ export default function useStudioFiles({
           edit({
             layers: layers.map((o) =>
               o.id === emptySlot.id
-                ? { ...o, src: images[0], example: false, zoom: 1, panX: 0, panY: 0 }
+                ? { ...o, src: images[0], example: false, zoom: 1, panX: 0, panY: 0, cropRotate: 0 }
                 : o,
             ),
           });

@@ -6,7 +6,7 @@ import { materials, paintTexture, sheetURL } from "./postTexture.mjs";
 import { loadStickers, drawSticker } from "./stickers.js";
 import { getQrCanvas } from "./qr.js";
 import { renderScore } from "./soundscape.mjs";
-import { photoFrameMetrics } from "./studioPhoto.mjs";
+import { photoContentLayout, photoFrameMetrics } from "./studioPhoto.mjs";
 
 const images = new Map();
 const requests = new WeakMap();
@@ -214,10 +214,11 @@ function paintBackground(g, bg, width, height) {
 }
 
 function photo(g, l, image, failed = false) {
-  const { w, h, frame, mask, zoom = 1, panX = 0, panY = 0, fit = "cover" } = l;
+  const { w, h, frame, mask } = l;
   const radius = Math.max(0, Math.min(l.radius || 0, Math.min(w, h) / 2));
   const film = frame === "Film";
-  const { border, extra, width, height } = photoFrameMetrics(l);
+  const metrics = photoFrameMetrics(l);
+  const { border, extra, width, height } = metrics;
   if (border) {
     shape(g, mask, w, h, radius);
     g.fillStyle = film ? "#181716" : "#fffdf6";
@@ -248,16 +249,17 @@ function photo(g, l, image, failed = false) {
     g.fillText(failed ? "MISSING IMAGE" : "+ PHOTO", 0, 0);
     return;
   }
-  if (fit === "contain") {
+  const layout = photoContentLayout(
+    l,
+    image.naturalWidth || image.width || 1,
+    image.naturalHeight || image.height || 1,
+    metrics,
+  );
+  if (layout.fit === "contain") {
     g.fillStyle = "#17161a";
     g.fillRect(-width / 2, -height / 2, width, height);
   }
-  const baseScale = fit === "contain"
-    ? Math.min(width / image.naturalWidth, height / image.naturalHeight)
-    : Math.max(width / image.naturalWidth, height / image.naturalHeight);
-  const scale = zoom * baseScale;
-  const dw = image.naturalWidth * scale,
-    dh = image.naturalHeight * scale;
+  const { dw, dh, offsetX, offsetY, rad } = layout;
   const skipAdj = Boolean(l.compareOriginal);
   const sat = skipAdj ? 100 : (l.saturation ?? 100);
   const warm = skipAdj ? 0 : (l.warmth ?? 0);
@@ -269,13 +271,11 @@ function photo(g, l, image, failed = false) {
   g.filter = skipAdj
     ? "none"
     : `brightness(${l.brightness ?? 100}%) contrast(${l.contrast ?? 100}%) saturate(${sat}%) ${photoFilters[l.filter] || ""} ${warmFilter}`.trim();
-  g.drawImage(
-    image,
-    -dw / 2 + ((dw - width) * panX) / 200,
-    -dh / 2 + ((dh - height) * panY) / 200,
-    dw,
-    dh,
-  );
+  g.save();
+  g.translate(offsetX, offsetY);
+  if (rad) g.rotate(rad);
+  g.drawImage(image, -dw / 2, -dh / 2, dw, dh);
+  g.restore();
   g.filter = "none";
   if (!skipAdj && l.fade) {
     g.fillStyle = `rgba(246, 238, 224, ${(l.fade / 100) * 0.34})`;
