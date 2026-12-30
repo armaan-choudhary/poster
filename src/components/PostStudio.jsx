@@ -1,3 +1,5 @@
+import ColorButton from "./ColorButton";
+import { tiles } from "../lib/wallpaper";
 import StudioThreads, { useThreads } from "./StudioThreads";
 import { pruneThreads } from "../lib/studioThreads.mjs";
 import SheetGrip from "./SheetGrip";
@@ -603,14 +605,11 @@ export default function PostStudio({
   }
   function color(label, key) {
     return (
-      <label className="ps-choice">
+      <div className="ps-choice">
         {label}
-        <input
-          type="color"
-          value={active[key] || "#ffffff"}
-          onChange={(e) => patch({ [key]: e.target.value })}
-        />
-      </label>
+        <ColorButton label={label} value={active[key] || "#ffffff"}
+          onChange={value => patch({ [key]: value })} />
+      </div>
     );
   }
   React.useImperativeHandle(ref, () => ({ leave }));
@@ -896,7 +895,7 @@ export default function PostStudio({
                 + Add photos
               </button>
               <div className="ps-row" role="group" aria-label="Design options">
-                {["Paper", "Templates"].map(name => (
+                {["Paper", "Backdrops", "Templates"].map(name => (
                   <button key={name} aria-pressed={designTab === name}
                     onClick={() => setDesignTab(name)}>{name}</button>
                 ))}
@@ -905,20 +904,16 @@ export default function PostStudio({
               <div className="ps-row">
                 <button
                   onClick={() => {
-                    edit({ layers: [], bg: "#fff8ed", texture: "Plain" });
+                    edit({ layers: [], bg: "#fff8ed", texture: "Plain", backdrop: null });
                     select(null);
                   }}
                 >
                   Blank canvas
                 </button>
-                <label className="ps-choice">
+                <div className="ps-choice">
                   Paper
-                  <input
-                    type="color"
-                    value={bg}
-                    onChange={(e) => edit({ bg: e.target.value })}
-                  />
-                </label>
+                  <ColorButton label="Paper colour" value={bg} onChange={bg => edit({ bg })} />
+                </div>
               </div>
               <PaperPicker
                 bg={bg}
@@ -926,6 +921,32 @@ export default function PostStudio({
                 strength={project.strength}
                 change={edit}
               />
+              </> : designTab === "Backdrops" ? <>
+                <div className="ps-row">
+                  <button aria-pressed={!project.backdrop} onClick={() => edit({backdrop: null})}>None</button>
+                  {["Film", "Scrapbook"].map(name => (
+                    <button key={name} aria-pressed={project.backdrop === name}
+                      onClick={() => edit({backdrop: name})}>{name}</button>
+                  ))}
+                </div>
+                {project.backdrop && <Slider label="Opacity" value={project.backdropOpacity ?? 100}
+                  change={backdropOpacity => edit({backdropOpacity})} />}
+                {[["Wall", tiles], ["Scene", sceneUrls]].map(([group, images]) => (
+                  <React.Fragment key={group}>
+                    <b>{group === "Wall" ? "Wall tiles" : "Pixel scenes"}</b>
+                    <div className="ps-scenes ps-backdrops">
+                      {Object.entries(images).map(([name, src]) => {
+                        const id = group + ":" + name;
+                        return <button key={id} aria-label={group + " " + name}
+                          aria-pressed={project.backdrop === id}
+                          onClick={() => edit({backdrop: id})}>
+                          <img alt="" src={src} loading="lazy" />{name}
+                        </button>;
+                      })}
+                    </div>
+                  </React.Fragment>
+                ))}
+                <small>Applies behind all layers on every slide. Adjust the paper colour and texture under Paper.</small>
               </> : <>
               <div className="ps-row">
                 <b>Variation</b>

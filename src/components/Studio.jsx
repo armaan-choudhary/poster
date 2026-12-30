@@ -1,3 +1,4 @@
+import { hexToHsl, hslToHex } from "./ColorButton";
 import StudioThreads, { useThreads } from "./StudioThreads";
 import { pruneThreads } from "../lib/studioThreads.mjs";
 import { paintThreads } from "../lib/studioThreads.mjs";
@@ -115,43 +116,6 @@ const quickColors = [...new Set([
 ])];
 const backdropNames = [...Object.keys(sceneUrls), "Film", "Scrapbook"];
 
-function hexToHsl(hex) {
-  const m = /^#?([a-f0-9]{6})$/i.exec(hex);
-  if (!m) return [24, 80, 60];
-  const n = parseInt(m[1], 16);
-  const r = ((n >> 16) & 255) / 255;
-  const g = ((n >> 8) & 255) / 255;
-  const b = (n & 255) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  const l = (max + min) / 2;
-  let h = 0,
-    s = 0;
-  if (d) {
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    h =
-      max === r
-        ? ((g - b) / d + (g < b ? 6 : 0)) / 6
-        : max === g
-          ? ((b - r) / d + 2) / 6
-          : ((r - g) / d + 4) / 6;
-  }
-  return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
-}
-function hslToHex(h, s, l) {
-  s /= 100;
-  l /= 100;
-  const k = (n) => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = (n) =>
-    Math.round(
-      255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))),
-    )
-      .toString(16)
-      .padStart(2, "0");
-  return "#" + f(0) + f(8) + f(4);
-}
 function isDark(hex) {
   const m = /^#?([a-f0-9]{6})$/i.exec(hex);
   if (!m) return true;

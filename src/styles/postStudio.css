@@ -236,7 +236,7 @@
 .ps .ps-choice {
   justify-content: space-between;
 }
-.ps .ps-choice input[type="color"] {
+.ps .ps-choice button.color-chip {
   padding: 2px;
   width: 52px;
 }
@@ -399,9 +399,6 @@
 .ps .ps-panel button {
   overflow-wrap: anywhere;
 }
-.ps .ps-guest .pc-custom input {
-  min-height: 0;
-}
 .ps-track {
   isolation: isolate;
 }
@@ -547,9 +544,6 @@
 .ps .ps-pages button {
   white-space: nowrap;
 }
-.ps .ps-panel .studio-threads .pc-custom input {
-  min-height: 0;
-}
 @media (max-width: 859px) and (min-height: 501px), (max-width: 579px) {
   .ps-main[data-panel="large"] {
     grid-template-rows: minmax(0, 1fr) 56dvh auto;
@@ -571,3 +565,12 @@
 @media (min-width: 580px) and (max-height: 500px) {
   .studio-root .ps-panel .sheet-grip { display: none; }
 }
+.ps .ps-backdrops button { font-size: 12px; min-width: 0; }
+.ps-backdrops img {
+  width: 100%;
+  object-fit: cover;
+  object-position: center 70%;
+  image-rendering: pixelated;
+  border-radius: 4px;
+}
+.ps .ps-backdrops { grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); }

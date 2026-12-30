@@ -1,3 +1,5 @@
+import { tiles } from "./wallpaper";
+import { backdrop, loadBackdrop } from "./city";
 import { paintThreads } from "./studioThreads.mjs";
 import { slideLayers } from "./postProject.mjs";
 import { materials, paintTexture, sheetURL } from "./postTexture.mjs";
@@ -332,9 +334,12 @@ export async function renderSlide(canvas, project, index, width = 1080, signal) 
   requests.set(canvas, request);
   const start = index * 1080;
   const layers = slideLayers(project, index);
-  const [assets, sheet] = await Promise.all([
+  const [kind, name] = (project.backdrop || "").split(":");
+  const [assets, sheet, tile] = await Promise.all([
     Promise.all(layers.map(load)),
     materials.includes(project.texture) ? load({ src: sheetURL }) : null,
+    kind === "Wall" ? load({src: tiles[name]}) : null,
+    kind === "Scene" ? loadBackdrop(name) : null,
   ]);
   if (signal?.aborted || requests.get(canvas) !== request) return;
   const height = Math.round((width * project.height) / 1080);
@@ -343,6 +348,26 @@ export async function renderSlide(canvas, project, index, width = 1080, signal) 
   const g = canvas.getContext("2d");
   g.fillStyle = project.bg;
   g.fillRect(0, 0, width, canvas.height);
+  if (kind) {
+    g.save();
+    g.globalAlpha = (project.backdropOpacity ?? 100) / 100;
+    g.scale(width / 1080, width / 1080);
+    if (tile?.naturalWidth && tile.naturalHeight) {
+      g.imageSmoothingEnabled = false;
+      const tileHeight = 360 * tile.naturalHeight / tile.naturalWidth;
+      for (let y = 0; y < project.height; y += tileHeight)
+        for (let x = 0; x < 1080; x += 360)
+          g.drawImage(tile, x, y, 360, tileHeight);
+    } else {
+      // Mirror alternate scenes at shared edges of a continuous carousel.
+      if (kind === "Scene" && !project.independent && index % 2) {
+        g.translate(1080, 0);
+        g.scale(-1, 1);
+      }
+      backdrop(g, project.height, name || kind);
+    }
+    g.restore();
+  }
   paintTexture(g, project, index, width, sheet);
   paintThreads(g, project, index, width / 1080);
   // Leave room for shadows from neighboring slides.

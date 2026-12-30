@@ -1,3 +1,4 @@
+import ColorButton from "./ColorButton";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import "../styles/cutout.css";
 
@@ -268,12 +269,7 @@ export default function Cutout({ src, onAdd, onClose }) {
             />
             <output>{width}</output>
           </label>
-          <input
-            type="color"
-            aria-label="Outline color"
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
-          />
+          <ColorButton label="Outline color" value={color} onChange={setColor} />
         </div>
       )}
       {result && !result.cropped && (

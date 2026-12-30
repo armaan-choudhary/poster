@@ -43,3 +43,11 @@ test("independent slides respect clipping and refresh for global paper edits", (
     assert.ok(!samePreview(preview(a), preview({...a,...patch})));
   assert.ok(!samePreview(preview(a), {...preview(a), width: 1080}));
 });
+
+test("changing wall tiles, scene opacity or carousel mode refreshes all previews", () => {
+  const before = { ...project, backdrop:"Wall:Brick" };
+  for (const patch of [{backdrop:"Scene:Orbit"}, {backdrop:null}, {backdropOpacity:50}, {independent:true}]) {
+    const after = {...before, ...patch};
+    assert.equal(samePreview({project:before,index:1}, {project:after,index:1}), false);
+  }
+});

@@ -1,3 +1,4 @@
+import ColorButton from "./ColorButton";
 import React from "react";
 import { lettering } from "../lib/colors.mjs";
 import "../styles/colors.css";
@@ -21,21 +22,11 @@ export default function Colors({ label, colors, value, onChange }) {
           </button>
         ))}
       </div>
-      <label
-        className="pc-custom"
-        title={"Custom " + label.toLowerCase() + " color"}
-        style={
-          custom ? { background: value, color: lettering(value) } : undefined
-        }
-      >
+      <ColorButton className="pc-custom" label={"Custom " + label.toLowerCase() + " color"}
+        value={value} onChange={onChange}
+        style={custom ? { background: value, color: lettering(value) } : {}}>
         {custom ? "✓" : "+"}
-        <input
-          type="color"
-          aria-label={"Custom " + label.toLowerCase() + " color"}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      </label>
+      </ColorButton>
     </div>
   );
 }

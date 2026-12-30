@@ -60,7 +60,8 @@ export function samePreview(a, b) {
   const p = a.project, q = b.project;
   if (p === q) return true;
   if (p.bg !== q.bg || p.height !== q.height ||
-      p.texture !== q.texture || p.strength !== q.strength) return false;
+      p.backdrop !== q.backdrop || p.backdropOpacity !== q.backdropOpacity ||
+      p.independent !== q.independent || p.texture !== q.texture || p.strength !== q.strength) return false;
   if (p.threads !== q.threads) return false;
   // A moved endpoint may change a curve crossing slides with no local layers.
   if (p.threads?.length && p.layers !== q.layers) {
