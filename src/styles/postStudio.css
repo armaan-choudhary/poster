@@ -1228,10 +1228,21 @@
   margin: 0;
 }
 
-.ps .ps-guest .doodle-pad button {
+.ps .ps-guest .doodle-pad button:not(.pc-strip button, .pc-custom) {
   font-size: 12px;
-  padding: 2px 0;
+  padding: 4px 2px;
   min-width: 0;
+}
+
+.ps .ps-guest .dp-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.ps .ps-guest .dp-tools button {
+  min-height: 42px;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: no-preference) {
