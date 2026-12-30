@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import Sidebar from "./Sidebar";
 import Icon from "./Icon";
 import { ownerPageTitle } from "../lib/nav.mjs";
+import { hasOpenDialog } from "../lib/shortcuts.mjs";
 import "../styles/shell.css";
 
 export default function AppShell({
@@ -16,6 +17,7 @@ export default function AppShell({
   studioOpen,
   onNavigate,
   onAddMemory,
+  onOpenShortcuts,
   collapsed,
   onToggleCollapse,
   drawerOpen,
@@ -48,8 +50,8 @@ export default function AppShell({
   // Close drawer/tablet overlay on Escape if no dialog is open above it.
   useEffect(() => {
     function onKey(e) {
-      if (e.key !== "Escape") return;
-      if (document.querySelector("dialog[open]")) return;
+      if (e.defaultPrevented || e.key !== "Escape") return;
+      if (hasOpenDialog()) return;
       if (drawerOpen) {
         e.preventDefault();
         closeDrawer();
@@ -144,6 +146,10 @@ export default function AppShell({
         onAddMemory={() => {
           setDrawerOpen(false);
           onAddMemory();
+        }}
+        onOpenShortcuts={() => {
+          setDrawerOpen(false);
+          onOpenShortcuts?.();
         }}
         collapsed={collapsed}
         onToggleCollapse={onToggleCollapse}

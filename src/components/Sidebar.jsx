@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from "react";
 import Icon from "./Icon";
+import {
+  OWNER_NAV_SHORTCUTS,
+  formatShortcutText,
+  isMacPlatform,
+  toAriaKeyShortcuts,
+} from "../lib/shortcuts.mjs";
+
+const NAV_KEY_BY_ID = Object.fromEntries(
+  OWNER_NAV_SHORTCUTS.map((entry) => [entry.id, entry.key]),
+);
 
 function useFullscreen() {
   const [supported, setSupported] = useState(
@@ -58,14 +68,21 @@ export default function Sidebar({
   page,
   onNavigate,
   onAddMemory,
+  onOpenShortcuts,
   collapsed,
   onToggleCollapse,
   onCloseMobile,
 }) {
   const fullscreen = useFullscreen();
+  const mac = isMacPlatform();
 
   const item = ({ id, label, icon, badge, disabled, title }) => {
     const isCurrent = page === id;
+    const navKey = NAV_KEY_BY_ID[id];
+    const combo = navKey ? `Alt+${navKey}` : null;
+    const hint = combo ? formatShortcutText(combo, mac) : null;
+    const baseTitle = title || label;
+    const fullTitle = hint ? `${baseTitle} (${hint})` : baseTitle;
     return (
       <button
         key={id}
@@ -73,8 +90,9 @@ export default function Sidebar({
         className="sidebar-item"
         aria-current={isCurrent ? "page" : undefined}
         aria-label={collapsed ? label : undefined}
+        aria-keyshortcuts={combo ? toAriaKeyShortcuts(combo) : undefined}
         disabled={disabled}
-        title={title || label}
+        title={fullTitle}
         onClick={() => onNavigate(id)}
       >
         <span className="sidebar-item-icon" aria-hidden="true">
@@ -131,9 +149,10 @@ export default function Sidebar({
         title={
           locked
             ? "Guest form is closed — reopen in Share & invite → Guest form"
-            : "Add a memory"
+            : `Add a memory (${formatShortcutText("Alt+N", mac)})`
         }
         aria-label={collapsed ? "Add a memory" : undefined}
+        aria-keyshortcuts={locked ? undefined : toAriaKeyShortcuts("Alt+N")}
         onClick={onAddMemory}
       >
         <span className="sidebar-cta-icon" aria-hidden="true">
@@ -215,6 +234,18 @@ export default function Sidebar({
               <span className="sidebar-item-label">
                 {fullscreen.active ? "Exit full" : "Fullscreen"}
               </span>
+            </button>
+          )}
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              className="sidebar-icon-btn ui-btn-ghost"
+              aria-label="Keyboard shortcuts"
+              aria-keyshortcuts="?"
+              title="Keyboard shortcuts (?)"
+              onClick={onOpenShortcuts}
+            >
+              <Icon name="keyboard" size={18} />
             </button>
           )}
           <button

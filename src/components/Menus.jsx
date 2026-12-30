@@ -85,12 +85,22 @@ export function ConfirmDialog({ prompt, close }) {
     </Modal>
   );
 }
-export function Copy({ value, children, primary = false }) {
+export function Copy({
+  value,
+  children,
+  primary = false,
+  buttonRef,
+  title,
+  ariaKeyShortcuts,
+}) {
   const [status, set] = useState("");
   return (
     <>
       <button
+        ref={buttonRef}
         className={primary ? "hot" : ""}
+        title={title}
+        aria-keyshortcuts={ariaKeyShortcuts}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(value);

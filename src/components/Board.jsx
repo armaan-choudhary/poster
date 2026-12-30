@@ -6,6 +6,15 @@ import { gridPositions, boardCards } from "../lib/boardLayout.mjs";
 import Minimap from "./Minimap";
 import WallExportMenu from "./WallExportMenu";
 import { initialCamera, fitCamera, edgeHints } from "../lib/reading.mjs";
+import {
+  BOARD_MODE_SHORTCUTS,
+  formatShortcutText,
+  hasOpenDialog,
+  isEditableTarget,
+  isMacPlatform,
+  matchesKey,
+  toAriaKeyShortcuts,
+} from "../lib/shortcuts.mjs";
 
 import Colors from "./Colors";
 import { accents as colors, lettering } from "../lib/colors.mjs";
@@ -174,8 +183,9 @@ export default function Board({
     function key(e) {
       if (
         e.defaultPrevented ||
-        document.querySelector("dialog[open],.replay") ||
-        e.target.closest?.("input,textarea,select,[contenteditable]")
+        hasOpenDialog() ||
+        document.querySelector(".replay") ||
+        isEditableTarget(e.target)
       )
         return;
       if (e.key === "Escape" && !gesture.current) return mode("Move");
@@ -199,10 +209,25 @@ export default function Board({
         e.preventDefault();
         return zoom(1 / view.z);
       }
-      if (e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        auto.current = "overview";
-        return fit(true);
+      if (!gesture.current) {
+        if (matchesKey(e, { key: "f", ignoreRepeat: true })) {
+          e.preventDefault();
+          auto.current = "overview";
+          return fit(true);
+        }
+        if (matchesKey(e, { key: "g", ignoreRepeat: true })) {
+          if (cards.length > 1) {
+            e.preventDefault();
+            return tidyGrid();
+          }
+          return;
+        }
+        for (const entry of BOARD_MODE_SHORTCUTS) {
+          if (matchesKey(e, { key: entry.key, ignoreRepeat: true })) {
+            e.preventDefault();
+            return mode(entry.id);
+          }
+        }
       }
       if (active) {
         const step = e.shiftKey ? 24 : 6;
@@ -241,7 +266,7 @@ export default function Board({
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [layout, active, view, selected]);
+  }, [layout, active, view, selected, cards.length]);
   function tidyGrid() {
     if (!cards.length) return;
     const positions = gridPositions(wall.posts, size, heights);
@@ -671,22 +696,34 @@ export default function Board({
         );
       })}
       <div className="pb-tools pb-zoom">
-        <button aria-label="Zoom out" onClick={() => zoom(0.8)}>
+        <button
+          aria-label="Zoom out"
+          aria-keyshortcuts="-"
+          title="Zoom out (-)"
+          onClick={() => zoom(0.8)}
+        >
           −
         </button>
         <button
-          title="Return to 100%"
+          title="Return to 100% (0)"
           aria-label="Return to 100%"
+          aria-keyshortcuts="0"
           className="pb-scale"
           onClick={() => zoom(1 / view.z)}
         >
           {(view.z * 100).toFixed(view.z < 0.01 ? 1 : 0)}%
         </button>
-        <button aria-label="Zoom in" onClick={() => zoom(1.25)}>
+        <button
+          aria-label="Zoom in"
+          aria-keyshortcuts="+ ="
+          title="Zoom in (+)"
+          onClick={() => zoom(1.25)}
+        >
           +
         </button>
         <button
           className="pb-fit"
+          aria-keyshortcuts="f"
           onClick={() => {
             auto.current = "overview";
             fit(true);
@@ -698,8 +735,9 @@ export default function Board({
         {cards.length > 1 && (
           <button
             className="pb-fit"
+            aria-keyshortcuts="g"
             onClick={tidyGrid}
-            title="Arrange cards into a neat grid (undoable)"
+            title="Arrange cards into a neat grid (G)"
           >
             Tidy grid
           </button>
@@ -708,7 +746,8 @@ export default function Board({
           <div className="pb-history">
             <button
               aria-label="Undo"
-              title="Undo"
+              aria-keyshortcuts={toAriaKeyShortcuts("Mod+Z")}
+              title={`Undo (${formatShortcutText("Mod+Z", isMacPlatform())})`}
               disabled={!history.past.length}
               onClick={() => restore("undo")}
             >
@@ -716,7 +755,8 @@ export default function Board({
             </button>
             <button
               aria-label="Redo"
-              title="Redo"
+              aria-keyshortcuts={toAriaKeyShortcuts(["Mod+Shift+Z", "Mod+Y"])}
+              title={`Redo (${formatShortcutText("Mod+Shift+Z", isMacPlatform())})`}
               disabled={!history.future.length}
               onClick={() => restore("redo")}
             >
@@ -887,15 +927,20 @@ export default function Board({
           </div>
         )}
         <div className="pb-tools pb-modes" role="group" aria-label="Wall tools">
-          {["Move", "Edit", "Draw", "Thread", "Stickers"].map((t) => (
-            <button
-              key={t}
-              aria-pressed={tool === t}
-              onClick={() => mode(t === tool ? "Move" : t)}
-            >
-              {t}
-            </button>
-          ))}
+          {BOARD_MODE_SHORTCUTS.map(({ id: t, key }) => {
+            const label = key.toUpperCase();
+            return (
+              <button
+                key={t}
+                aria-pressed={tool === t}
+                aria-keyshortcuts={key}
+                title={`${t} (${label})`}
+                onClick={() => mode(t === tool ? "Move" : t)}
+              >
+                {t}
+              </button>
+            );
+          })}
         </div>
       </div>
       <div className="sr-only" aria-live="polite">

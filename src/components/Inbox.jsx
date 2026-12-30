@@ -1,5 +1,10 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { formatDate } from "../lib/art";
+import {
+  hasOpenDialog,
+  isEditableTarget,
+  matchesKey,
+} from "../lib/shortcuts.mjs";
 import Cassette from "./Cassette";
 import "../styles/inbox.css";
 
@@ -17,6 +22,20 @@ export default function Inbox({
     initialFilter === "public" && wall.visible ? "Public" : "All",
   );
   const [sort, setSort] = useState("Newest");
+  const searchRef = useRef(null);
+
+  useEffect(() => {
+    function onKey(e) {
+      if (e.defaultPrevented || hasOpenDialog()) return;
+      if (isEditableTarget(e.target)) return;
+      if (matchesKey(e, { key: "/", ignoreRepeat: true })) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     if (initialFilter === "public" && wall.visible) setFilter("Public");
@@ -71,11 +90,25 @@ export default function Inbox({
         </header>
         <div className="inbox-toolbar">
           <input
+            ref={searchRef}
             type="search"
             aria-label="Search memories"
-            placeholder="Search notes or names…"
+            aria-keyshortcuts="/"
+            title="Search memories (/)"
+            placeholder="Search notes or names… (/)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                if (query) {
+                  setQuery("");
+                } else {
+                  e.currentTarget.blur();
+                }
+              }
+            }}
           />
           <button
             type="button"

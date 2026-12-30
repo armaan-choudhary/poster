@@ -7,6 +7,18 @@ import { pair, transformLayer } from "../lib/studioGestures.mjs";
 import StudioBar from "./StudioBar";
 import PaperPicker from "./PaperPicker";
 import Icon from "./Icon";
+import {
+  STUDIO_TOOL_SHORTCUTS,
+  formatShortcutText,
+  getDigitFromEvent,
+  isEditableTarget,
+  isHelpShortcut,
+  isInteractiveTarget,
+  isMacPlatform,
+  isShortcutsDialogOpen,
+  matchesKey,
+  toAriaKeyShortcuts,
+} from "../lib/shortcuts.mjs";
 import React, {
   useEffect,
   useLayoutEffect,
@@ -292,7 +304,9 @@ export default function PostStudio({
   initialPost = null,
   globalTrack = null,
   onOpenAudio = null,
+  onOpenShortcuts = null,
 }) {
+  const mac = isMacPlatform();
   const scope = handle ? "wall:" + handle : "standalone";
   const area = useRef(),
     track = useRef(),
@@ -367,6 +381,7 @@ export default function PostStudio({
     [captionDraft, setCaptionDraft] = useState(""),
     [projectMenuOpen, setProjectMenuOpen] = useState(false),
     [chooserOpen, setChooserOpen] = useState(false),
+    [focusCanvas, setFocusCanvas] = useState(false),
     [railCollapsed, setRailCollapsed] = useState(() => {
       try {
         return localStorage.getItem("poster:studio-rail") === "collapsed";
@@ -527,7 +542,16 @@ export default function PostStudio({
   useEffect(() => {
     if (!visible) return;
     function onPaste(e) {
-      if (e.target.closest?.("input,textarea,select") || cut || busy) return;
+      if (
+        isEditableTarget(e.target) ||
+        cut ||
+        busy ||
+        igPreview ||
+        yearlyOpen ||
+        chooserOpen ||
+        isShortcutsDialogOpen()
+      )
+        return;
       const items = Array.from(e.clipboardData?.items || []);
       const imgItem = items.find((it) => it.type.startsWith("image/"));
       if (!imgItem) return;
@@ -548,7 +572,21 @@ export default function PostStudio({
   useEffect(() => {
     if (!visible) return;
     function keyDown(e) {
-      if (e.code === "Space" && !e.repeat && !e.target.closest?.("input,textarea,select")) {
+      if (e.defaultPrevented || e.repeat) return;
+      if (
+        e.code === "Space" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !inlineEdit &&
+        !cut &&
+        !igPreview &&
+        !yearlyOpen &&
+        !chooserOpen &&
+        !isShortcutsDialogOpen() &&
+        !isEditableTarget(e.target) &&
+        !isInteractiveTarget(e.target)
+      ) {
         e.preventDefault();
         setSpacePan(true);
       }
@@ -567,7 +605,7 @@ export default function PostStudio({
       window.removeEventListener("keyup", keyUp);
       window.removeEventListener("blur", blur);
     };
-  }, [visible]);
+  }, [visible, inlineEdit, cut, igPreview, yearlyOpen, chooserOpen]);
 
   async function persist(target = projectRef.current) {
     clearTimeout(saveTimer.current);
@@ -1267,6 +1305,33 @@ export default function PostStudio({
     }
   }
 
+  function saveSnapshot() {
+    const label = window.prompt(
+      "Snapshot name:",
+      `Checkpoint ${(project.snapshots?.length || 0) + 1}`,
+    );
+    if (!label) return;
+    const snap = {
+      id: uid(),
+      name: label.slice(0, 36),
+      at: Date.now(),
+      layers: project.layers,
+      bg: project.bg,
+      slideBg: project.slideBg,
+      texture: project.texture,
+      strength: project.strength,
+      overlays: project.overlays,
+      count: project.count,
+      height: project.height,
+      independent: project.independent,
+      threads: project.threads,
+    };
+    edit({
+      snapshots: [snap, ...(project.snapshots || [])].slice(0, 12),
+    });
+    note(`Saved "${snap.name}".`);
+  }
+
   function slider(label, key, def, min, max, step = 1, unit = "") {
     return (
       <Slider
@@ -1447,24 +1512,63 @@ export default function PostStudio({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (cut || busy) return;
-        const inField = !!e.target.closest("input,textarea,select");
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        if (isShortcutsDialogOpen()) return;
+        const inField = isEditableTarget(e.target);
+        if (isHelpShortcut(e)) {
+          if (inField || !onOpenShortcuts) return;
+          e.preventDefault();
+          onOpenShortcuts();
+          return;
+        }
+        if (cut || busy || igPreview || yearlyOpen || chooserOpen || inlineEdit) return;
+        if (matchesKey(e, { key: "z", mod: true })) {
           if (inField) return;
           e.preventDefault();
-          return undo(e.shiftKey);
+          return undo(false);
         }
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        if (
+          matchesKey(e, { key: "z", mod: true, shift: true }) ||
+          matchesKey(e, { key: "y", mod: true })
+        ) {
           if (inField) return;
           e.preventDefault();
           return undo(true);
         }
         if (inField) return;
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && active) {
+        if (matchesKey(e, { key: "s", mod: true, ignoreRepeat: true })) {
+          e.preventDefault();
+          return saveSnapshot();
+        }
+        if (matchesKey(e, { key: "e", mod: true, ignoreRepeat: true })) {
+          e.preventDefault();
+          if (layers.length) setExportOpen((v) => !v);
+          return;
+        }
+        if (matchesKey(e, { key: "d", mod: true }) && active) {
           e.preventDefault();
           return duplicateActive();
         }
+        if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat) {
+          const digit = getDigitFromEvent(e);
+          const match = digit
+            ? STUDIO_TOOL_SHORTCUTS.find((entry) => entry.key === digit)
+            : null;
+          if (match) {
+            e.preventDefault();
+            menus(match.id);
+            railTabRefs.current[match.id]?.scrollIntoView({
+              block: "nearest",
+              inline: "nearest",
+              behavior: "smooth",
+            });
+            return;
+          }
+        }
         if (e.key === "Escape") {
+          if (projectMenuOpen) {
+            e.preventDefault();
+            return setProjectMenuOpen(false);
+          }
           if (exportOpen) {
             e.preventDefault();
             return setExportOpen(false);
@@ -1478,18 +1582,45 @@ export default function PostStudio({
             return select(null);
           }
         }
+        if (matchesKey(e, { key: "f", ignoreRepeat: true })) {
+          e.preventDefault();
+          return setFocusCanvas((v) => !v);
+        }
+        if (
+          count > 1 &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          !e.shiftKey &&
+          (e.key === "PageUp" || e.key === "PageDown")
+        ) {
+          e.preventDefault();
+          return navigate(page + (e.key === "PageDown" ? 1 : -1));
+        }
         if (!active || active.locked) return;
         if (e.key === "Delete" || e.key === "Backspace") {
           e.preventDefault();
           return deleteLayer(active);
         }
-        if (e.key === "[") {
+        if (
+          matchesKey(e, { code: "BracketLeft", key: "[" }) ||
+          matchesKey(e, { code: "BracketLeft", key: "{", shift: true }) ||
+          e.key === "[" ||
+          e.key === "{"
+        ) {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
           e.preventDefault();
-          return e.shiftKey ? sendTo("back") : reorder(-1);
+          return e.shiftKey || e.key === "{" ? sendTo("back") : reorder(-1);
         }
-        if (e.key === "]") {
+        if (
+          matchesKey(e, { code: "BracketRight", key: "]" }) ||
+          matchesKey(e, { code: "BracketRight", key: "}", shift: true }) ||
+          e.key === "]" ||
+          e.key === "}"
+        ) {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
           e.preventDefault();
-          return e.shiftKey ? sendTo("front") : reorder(1);
+          return e.shiftKey || e.key === "}" ? sendTo("front") : reorder(1);
         }
         const step = e.shiftKey ? 24 : 5;
         const delta = {
@@ -1513,6 +1644,9 @@ export default function PostStudio({
         close={leave}
         undo={history.current.past.length ? () => undo(false) : null}
         redo={history.current.future.length ? () => undo(true) : null}
+        focus={focusCanvas}
+        onToggleFocus={() => setFocusCanvas((v) => !v)}
+        onSetFocus={setFocusCanvas}
         projectMenu={
           <div className="ps-project-menu-wrap" ref={projectMenuRef}>
             <button
@@ -1560,36 +1694,29 @@ export default function PostStudio({
                 <button
                   type="button"
                   role="menuitem"
+                  aria-keyshortcuts={toAriaKeyShortcuts("Mod+S")}
+                  title={`Save snapshot (${formatShortcutText("Mod+S", mac)})`}
                   onClick={() => {
                     setProjectMenuOpen(false);
-                    const label = window.prompt(
-                      "Snapshot name:",
-                      `Checkpoint ${(project.snapshots?.length || 0) + 1}`,
-                    );
-                    if (!label) return;
-                    const snap = {
-                      id: uid(),
-                      name: label.slice(0, 36),
-                      at: Date.now(),
-                      layers: project.layers,
-                      bg: project.bg,
-                      slideBg: project.slideBg,
-                      texture: project.texture,
-                      strength: project.strength,
-                      overlays: project.overlays,
-                      count: project.count,
-                      height: project.height,
-                      independent: project.independent,
-                      threads: project.threads,
-                    };
-                    edit({
-                      snapshots: [snap, ...(project.snapshots || [])].slice(0, 12),
-                    });
-                    note(`Saved "${snap.name}".`);
+                    saveSnapshot();
                   }}
                 >
                   Save snapshot
                 </button>
+                {onOpenShortcuts && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-keyshortcuts="?"
+                    title="Keyboard shortcuts (?)"
+                    onClick={() => {
+                      setProjectMenuOpen(false);
+                      onOpenShortcuts();
+                    }}
+                  >
+                    Keyboard shortcuts
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"
@@ -1675,6 +1802,8 @@ export default function PostStudio({
           className="ps-cta ui-btn-primary"
           disabled={busy || !layers.length}
           aria-expanded={exportOpen}
+          aria-keyshortcuts={toAriaKeyShortcuts("Mod+E")}
+          title={`Export (${formatShortcutText("Mod+E", mac)})`}
           onClick={() => setExportOpen((v) => !v)}
         >
           {busy ? progress || "Working…" : "Export ▾"}
@@ -1974,7 +2103,10 @@ export default function PostStudio({
                   onBlur={() => setInlineEdit(false)}
                   onKeyDown={(e) => {
                     e.stopPropagation();
-                    if (e.key === "Escape") setInlineEdit(false);
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setInlineEdit(false);
+                    }
                   }}
                   style={{
                     left: active.x * factor,
@@ -2187,7 +2319,7 @@ export default function PostStudio({
             )}
           </div>
           <small className="ps-kbd-hint">
-            Drag to move · Double-tap text/photo · Space+drag pan · Arrows nudge · Ctrl+D copy · Del remove · [ ] order
+            Drag to move · Space+drag pan · {formatShortcutText("Alt+1", mac)}–7 tools · F focus · {formatShortcutText("Mod+S", mac)} snapshot · {formatShortcutText("Mod+E", mac)} export · ? shortcuts
           </small>
         </section>
 
@@ -2219,7 +2351,8 @@ export default function PostStudio({
                   }}
                   type="button"
                   role="tab"
-                  title={t}
+                  title={`${t} (${formatShortcutText(`Alt+${i + 1}`, mac)})`}
+                  aria-keyshortcuts={toAriaKeyShortcuts(`Alt+${i + 1}`)}
                   aria-label={railCollapsed ? (badge > 0 ? `${t} (${badge})` : t) : undefined}
                   aria-selected={activeTab}
                   aria-pressed={activeTab}
@@ -2336,32 +2469,7 @@ export default function PostStudio({
                 <div className="ps-row">
                   <small>Save a checkpoint before big edits.</small>
                   <div className="ps-space" />
-                  <button
-                    onClick={() => {
-                      const label = window.prompt(
-                        "Snapshot name:",
-                        `Checkpoint ${(project.snapshots?.length || 0) + 1}`,
-                      );
-                      if (!label) return;
-                      const snap = {
-                        id: uid(),
-                        name: label.slice(0, 36),
-                        at: Date.now(),
-                        layers: project.layers,
-                        bg: project.bg,
-                        slideBg: project.slideBg,
-                        texture: project.texture,
-                        strength: project.strength,
-                        overlays: project.overlays,
-                        count: project.count,
-                        height: project.height,
-                        independent: project.independent,
-                        threads: project.threads,
-                      };
-                      edit({ snapshots: [snap, ...(project.snapshots || [])].slice(0, 12) });
-                      note(`Saved "${snap.name}".`);
-                    }}
-                  >
+                  <button onClick={saveSnapshot}>
                     + Save
                   </button>
                 </div>

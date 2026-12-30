@@ -3,6 +3,15 @@ import { inviteLink, wallAccess } from "./lib/links.mjs";
 import { sameFeed, watchFeed } from "./lib/live.mjs";
 import { parseOwnerRoute, buildOwnerUrl, ownerPageTitle, OWNER_PAGES } from "./lib/nav.mjs";
 import { mergeThemePayload } from "./lib/themeSettings.mjs";
+import {
+  OWNER_NAV_SHORTCUTS,
+  getDigitFromEvent,
+  hasOpenDialog,
+  isEditableTarget,
+  isHelpShortcut,
+  isShortcutsDialogOpen,
+  matchesKey,
+} from "./lib/shortcuts.mjs";
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -224,6 +233,7 @@ import AppearancePage from "./components/AppearancePage";
 import AudioPage from "./components/AudioPage";
 import SettingsPage from "./components/SettingsPage";
 import MemoryDetail from "./components/MemoryDetail";
+import ShortcutsDialog from "./components/ShortcutsDialog";
 import { tiles } from "./lib/wallpaper";
 import HeroWall from "./components/HeroWall";
 import LandingSections from "./components/LandingSections";
@@ -409,7 +419,8 @@ function App() {
     [toast, setToast] = useState(null),
     [confirmPrompt, setConfirmPrompt] = useState(null),
     [drawerOpen, setDrawerOpen] = useState(false),
-    [dirty, setDirty] = useState(false);
+    [dirty, setDirty] = useState(false),
+    [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       const saved = localStorage.getItem("poster:sidebar");
@@ -759,22 +770,33 @@ function App() {
     await api("layout", { layout });
     notify(added ? "Starred memory ★" : "Removed star");
   });
-  // Alt+1..6 destination shortcuts for owner shell.
+  // Alt+1..8 destination shortcuts, Alt+N add memory, and ? shortcuts help.
   useEffect(() => {
     if (!wall?.mine || viewing) return;
+    const navByDigit = Object.fromEntries(
+      OWNER_NAV_SHORTCUTS.map((entry) => [entry.key, entry.id]),
+    );
     function onNavKey(e) {
-      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (document.querySelector("dialog[open]")) return;
-      if (e.target.closest?.("input,textarea,select,[contenteditable]")) return;
-      const map = {
-        "1": "wall",
-        "2": "memories",
-        "3": "studio",
-        "4": "replay",
-        "5": "share",
-        "6": "appearance",
-      };
-      const target = map[e.key];
+      if (e.defaultPrevented) return;
+      if (isHelpShortcut(e)) {
+        if (isEditableTarget(e.target) || isShortcutsDialogOpen()) return;
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+      if (isEditableTarget(e.target) || hasOpenDialog()) return;
+      if (matchesKey(e, { key: "n", alt: true, ignoreRepeat: true })) {
+        e.preventDefault();
+        if (wall.locked) {
+          notify("Guest form is closed — reopen in Share → Guest form.");
+        } else {
+          setOverlay("add");
+        }
+        return;
+      }
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
+      const digit = getDigitFromEvent(e);
+      const target = digit ? navByDigit[digit] : null;
       if (!target) return;
       if (target === "replay" && !wall.posts?.length) return;
       e.preventDefault();
@@ -783,7 +805,7 @@ function App() {
     }
     window.addEventListener("keydown", onNavKey);
     return () => window.removeEventListener("keydown", onNavKey);
-  }, [wall?.mine, wall?.posts?.length, navigate, openStudio]);
+  }, [wall?.mine, wall?.locked, wall?.posts?.length, navigate, openStudio]);
   const activePosts = wall?.posts || [];
   const activeMemory = useMemo(
     () =>
@@ -962,6 +984,7 @@ function App() {
       studioOpen={isStudioOpen}
       onNavigate={handleNavFromSidebar}
       onAddMemory={() => setOverlay("add")}
+      onOpenShortcuts={() => setShortcutsOpen(true)}
       collapsed={collapsed}
       onToggleCollapse={toggleCollapse}
       drawerOpen={drawerOpen}
@@ -1123,6 +1146,7 @@ function App() {
           invite={studioIntent?.kind === "invite"}
           recap={studioIntent?.kind === "recap"}
           globalTrack={track}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
           onOpenAudio={() => {
             setStudioIntent(null);
             navigate({ page: "audio" }, { skipDirty: true });
@@ -1207,6 +1231,19 @@ function App() {
       <ConfirmDialog
         prompt={confirmPrompt}
         close={() => setConfirmPrompt(null)}
+      />
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        context={
+          isStudioOpen
+            ? "studio"
+            : activeMemory
+              ? "memoryDetail"
+              : ["wall", "memories", "replay"].includes(route.page)
+                ? route.page
+                : "global"
+        }
+        onClose={() => setShortcutsOpen(false)}
       />
       <Toast
         toast={toast}

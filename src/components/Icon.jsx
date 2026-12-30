@@ -150,6 +150,12 @@ const PATHS = {
       <path d="M20 16v4h-4M14.5 14.5 20 20M4 4l5.5 5.5" />
     </>
   ),
+  keyboard: (
+    <>
+      <rect x="2.5" y="5.5" width="19" height="13" rx="1.5" />
+      <path d="M6.5 9.5h1M10.5 9.5h1M14.5 9.5h1M17.5 9.5h0M6.5 13h1M10.5 13h1M14.5 13h3M8.5 15.8h7" />
+    </>
+  ),
 };
 
 export default function Icon({ name, size = 18, className = "" }) {

@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import PostStudio from "./PostStudio";
+import ShortcutsDialog from "./ShortcutsDialog";
 import "../styles/studio.css";
 
 export default function Studio({
@@ -13,9 +14,11 @@ export default function Studio({
   onPinToWall = null,
   globalTrack = null,
   onOpenAudio = null,
+  onOpenShortcuts = null,
 }) {
   const dialog = useRef(null);
   const editor = useRef(null);
+  const [localShortcutsOpen, setLocalShortcutsOpen] = useState(false);
 
   useEffect(() => {
     const el = dialog.current;
@@ -30,6 +33,8 @@ export default function Studio({
       : initialPost
         ? "Reply"
         : null;
+
+  const openHelp = onOpenShortcuts || (() => setLocalShortcutsOpen(true));
 
   return (
     <dialog
@@ -53,8 +58,16 @@ export default function Studio({
         onPinToWall={onPinToWall}
         globalTrack={globalTrack}
         onOpenAudio={onOpenAudio}
+        onOpenShortcuts={openHelp}
         close={close}
       />
+      {!onOpenShortcuts && (
+        <ShortcutsDialog
+          open={localShortcutsOpen}
+          context="studio"
+          onClose={() => setLocalShortcutsOpen(false)}
+        />
+      )}
     </dialog>
   );
 }

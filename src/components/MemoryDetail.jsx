@@ -1,5 +1,10 @@
 import React, { useEffect, useRef } from "react";
 import { formatDate } from "../lib/art";
+import {
+  isEditableTarget,
+  isTopDialog,
+  matchesKey,
+} from "../lib/shortcuts.mjs";
 import Cassette from "./Cassette";
 import { Sticker } from "./Sticker";
 import { Copy } from "./Menus";
@@ -21,6 +26,7 @@ export default function MemoryDetail({
   onDelete,
 }) {
   const ref = useRef(null);
+  const copyBtnRef = useRef(null);
   const index = memory ? posts.findIndex((p) => p.id === memory.id) : -1;
 
   useEffect(() => {
@@ -35,15 +41,53 @@ export default function MemoryDetail({
   useEffect(() => {
     if (!memory || index < 0) return;
     function onKey(e) {
-      if (e.target.closest?.("input,textarea,select")) return;
-      if (e.key === "ArrowRight" && index < posts.length - 1)
+      if (e.defaultPrevented) return;
+      if (!isTopDialog(ref.current)) return;
+      if (isEditableTarget(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "ArrowRight" && index < posts.length - 1) {
+        e.preventDefault();
         onSelect(posts[index + 1]);
-      else if (e.key === "ArrowLeft" && index > 0)
+      } else if (e.key === "ArrowLeft" && index > 0) {
+        e.preventDefault();
         onSelect(posts[index - 1]);
+      } else if (matchesKey(e, { key: "s", ignoreRepeat: true })) {
+        e.preventDefault();
+        onToggleFavorite(memory.id);
+      } else if (matchesKey(e, { key: "r", ignoreRepeat: true })) {
+        e.preventDefault();
+        onReply();
+      } else if (matchesKey(e, { key: "c", ignoreRepeat: true })) {
+        if (memory.text) {
+          e.preventDefault();
+          copyBtnRef.current?.click();
+        }
+      } else if (matchesKey(e, { key: "p", ignoreRepeat: true })) {
+        if (wallVisible) {
+          e.preventDefault();
+          onTogglePublish(memory);
+        }
+      } else if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        !e.repeat
+      ) {
+        e.preventDefault();
+        onDelete(memory);
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [memory, index, posts, onSelect]);
+  }, [
+    memory,
+    index,
+    posts,
+    wallVisible,
+    onSelect,
+    onToggleFavorite,
+    onReply,
+    onTogglePublish,
+    onDelete,
+  ]);
 
   if (!memory) return null;
   const starred = favorites.has(memory.id);
@@ -127,20 +171,43 @@ export default function MemoryDetail({
         )}
 
         <div className="memory-drawer-actions">
-          <button type="button" className="hot" onClick={onReply}>
+          <button
+            type="button"
+            className="hot"
+            aria-keyshortcuts="r"
+            title="Reply in Studio (R)"
+            onClick={onReply}
+          >
             Reply in Studio
           </button>
           <button
             type="button"
             aria-pressed={starred}
+            aria-keyshortcuts="s"
+            title={starred ? "Unstar memory (S)" : "Star memory (S)"}
             onClick={() => onToggleFavorite(memory.id)}
           >
             {starred ? "★ Starred" : "☆ Star"}
           </button>
-          {memory.text && <Copy value={memory.text}>Copy text</Copy>}
+          {memory.text && (
+            <Copy
+              value={memory.text}
+              buttonRef={copyBtnRef}
+              ariaKeyShortcuts="c"
+              title="Copy text (C)"
+            >
+              Copy text
+            </Copy>
+          )}
           {wallVisible && (
             <button
               type="button"
+              aria-keyshortcuts="p"
+              title={
+                memory.published
+                  ? "Hide from public (P)"
+                  : "Show publicly (P)"
+              }
               onClick={() => onTogglePublish(memory)}
             >
               {memory.published ? "Hide from public" : "Show publicly"}
@@ -149,6 +216,8 @@ export default function MemoryDetail({
           <button
             type="button"
             className="danger"
+            aria-keyshortcuts="Delete Backspace"
+            title="Delete memory (Del)"
             onClick={() => onDelete(memory)}
           >
             Delete

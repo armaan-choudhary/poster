@@ -1,8 +1,16 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { reduceMotion } from "../lib/motion.mjs";
 import { exportVideo, totals, estimateDuration } from "../lib/recapVideo.js";
+import {
+  hasOpenDialog,
+  isEditableTarget,
+  isInteractiveTarget,
+  matchesKey,
+} from "../lib/shortcuts.mjs";
 import Cassette from "./Cassette";
 import "../styles/replay.css";
+
+const ORDERS = ["Oldest", "Newest", "Shuffle"];
 
 function shuffle(list) {
   const arr = [...list];
@@ -115,11 +123,31 @@ export default function Replay({
 
   useEffect(() => {
     function onKey(e) {
-      if (progress || e.target.closest?.("input,select,textarea,button,a"))
-        return;
-      if (e.key === "ArrowRight") move(1);
-      else if (e.key === "ArrowLeft") move(-1);
-      else if (e.key === " ") {
+      if (e.defaultPrevented || progress || hasOpenDialog()) return;
+      if (isEditableTarget(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        move(1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        move(-1);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        jumpTo(posts.length ? 1 : 0);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        jumpTo(posts.length);
+      } else if (matchesKey(e, { key: "m", ignoreRepeat: true })) {
+        e.preventDefault();
+        setMuted((v) => !v);
+      } else if (matchesKey(e, { key: "o", ignoreRepeat: true })) {
+        e.preventDefault();
+        const nextOrder = ORDERS[(ORDERS.indexOf(order) + 1) % ORDERS.length];
+        setOrder(nextOrder);
+        if (nextOrder === "Shuffle") setSeed((n) => n + 1);
+      } else if (e.key === " " && !isInteractiveTarget(e.target)) {
+        if (e.repeat) return;
         e.preventDefault();
         if (end) {
           jumpTo(0);
@@ -129,7 +157,7 @@ export default function Replay({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, end, progress, posts.length]);
+  }, [index, end, progress, posts.length, order]);
 
   useEffect(() => () => job.current?.abort(), []);
   useEffect(
@@ -222,7 +250,9 @@ export default function Replay({
         <button
           className="rp-mute"
           aria-label={muted ? "Unmute" : "Mute"}
+          aria-keyshortcuts="m"
           aria-pressed={muted}
+          title={muted ? "Unmute (M)" : "Mute (M)"}
           onClick={() => setMuted(!muted)}
         >
           {muted ? "🔇" : "🔊"}
@@ -249,10 +279,12 @@ export default function Replay({
             ))}
           </div>
           <div className="rp-pills" role="group" aria-label="Order">
-            {["Oldest", "Newest", "Shuffle"].map((m) => (
+            {ORDERS.map((m) => (
               <button
                 key={m}
                 aria-pressed={order === m}
+                aria-keyshortcuts="o"
+                title={`${m} (O to cycle)`}
                 onClick={() => {
                   setOrder(m);
                   if (m === "Shuffle") setSeed((n) => n + 1);
@@ -384,11 +416,21 @@ export default function Replay({
       ) : (
         <>
           <div className="transport">
-            <button onClick={() => move(-1)} disabled={!index}>
+            <button
+              aria-label="Previous memory"
+              aria-keyshortcuts="ArrowLeft"
+              title="Previous (←)"
+              onClick={() => move(-1)}
+              disabled={!index}
+            >
               ◀
             </button>
             <button
               className="hot"
+              aria-keyshortcuts="Space"
+              title={
+                end ? "Play again (Space)" : paused ? "Play (Space)" : "Pause (Space)"
+              }
               onClick={() => {
                 if (end) {
                   jumpTo(0);
@@ -398,7 +440,13 @@ export default function Replay({
             >
               {end ? "Again" : paused ? "Play" : "Pause"}
             </button>
-            <button disabled={end} onClick={() => move(1)}>
+            <button
+              aria-label="Next memory"
+              aria-keyshortcuts="ArrowRight"
+              title="Next (→)"
+              disabled={end}
+              onClick={() => move(1)}
+            >
               ▶
             </button>
           </div>
