@@ -213,7 +213,8 @@ function paintBackground(g, bg, width, height) {
 }
 
 function photo(g, l, image, failed = false) {
-  const { w, h, frame, mask, zoom = 1, panX = 0, panY = 0, radius = 0, fit = "cover" } = l;
+  const { w, h, frame, mask, zoom = 1, panX = 0, panY = 0, fit = "cover" } = l;
+  const radius = Math.max(0, Math.min(l.radius || 0, Math.min(w, h) / 2));
   const film = frame === "Film";
   const border =
     frame && frame !== "None" ? Math.min(w, h) * (film ? 0.08 : 0.045) : 0;
@@ -318,6 +319,34 @@ function drawSpaced(g, text, spacing, hasOutline, fillOnly = false) {
     cursor += widths[i] + spacing;
   });
   g.textAlign = prevAlign;
+}
+
+export function measureTextBounds(g, l) {
+  if (!g || !l || l.type !== "text") return null;
+  const raw = l.uppercase ? (l.text || "").toUpperCase() : (l.text || "");
+  const lines = (raw || " ").split("\n");
+  const curve = (l.curve || 0) / 100;
+  const lineMul = l.lineHeight ?? 1;
+  const lineHeight =
+    (l.h / (lines.length + Math.abs(curve))) *
+    (lines.length > 1 ? Math.max(0.75, Math.min(1.3, 1 / (lineMul * 0.25 + 0.75))) : 1);
+  const stepY = lineHeight * lineMul;
+  const fontSize = lineHeight * 0.88;
+  const weight = l.bold ? "700 " : "";
+  const italic = l.italic ? "italic " : "";
+  g.save?.();
+  g.font = `${italic}${weight}${fontSize}px ${fontFamily(l.font)}`;
+  const spacing = l.letterSpacing || 0;
+  const maxW = Math.max(
+    ...lines.map((line) => measureWithSpacing(g, line || " ", spacing) || 0),
+    fontSize * 0.6,
+  );
+  g.restore?.();
+  const totalH = Math.max(
+    fontSize * 1.15,
+    (lines.length - 1) * stepY + fontSize * 1.15 + Math.abs(curve) * fontSize * 0.45,
+  );
+  return { w: maxW, h: totalH, fontSize, lines: lines.length };
 }
 
 function lettering(g, l) {

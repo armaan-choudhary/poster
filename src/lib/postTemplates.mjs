@@ -46,6 +46,123 @@ const themes = {
 
 export const packs = Object.keys(themes);
 
+export const TEMPLATE_PREFS_KEY = "poster:studio:template-prefs";
+export const MAX_RECENT_TEMPLATES = 5;
+
+export const templateCatalog = [
+  {
+    id: "Pixel",
+    name: "Pixel",
+    description: "Retro arcade titles, crisp frames, and playful badge stickers.",
+    tags: ["retro", "playful", "bold", "gaming"],
+    recommendedRatios: ["1:1", "4:5", "9:16"],
+    palette: ["#272049", "#fff5b7", "#95fcdc"],
+  },
+  {
+    id: "Scrapbook",
+    name: "Scrapbook",
+    description: "Warm polaroids, washi tape strips, tilted angles, and soft grain.",
+    tags: ["warm", "collage", "memories", "polaroid"],
+    recommendedRatios: ["4:5", "3:4", "9:16", "1:1"],
+    palette: ["#eedfc3", "#583827", "#97482b"],
+  },
+  {
+    id: "Editorial",
+    name: "Editorial",
+    description: "Clean magazine typography, minimal margins, and sharp contrast.",
+    tags: ["minimal", "clean", "magazine", "bold"],
+    recommendedRatios: ["4:5", "3:4", "4:3"],
+    palette: ["#faf7ef", "#171614", "#b9331b"],
+  },
+  {
+    id: "Y2K",
+    name: "Y2K",
+    description: "Pastel pop gradients, curved headlines, oval masks, and gloss.",
+    tags: ["pop", "playful", "colorful", "nostalgic"],
+    recommendedRatios: ["9:16", "4:5", "1:1"],
+    palette: ["#cbc0ff", "#42219c", "#8a1358"],
+  },
+];
+
+export const templateTags = [
+  ...new Set(templateCatalog.flatMap((t) => t.tags)),
+];
+
+export function filterTemplateCatalog(catalog = templateCatalog, options = {}) {
+  const {
+    query = "",
+    tag = "all",
+    aspect = "all",
+    onlyFavorites = false,
+    favorites = [],
+  } = options;
+  const q = String(query || "").trim().toLowerCase();
+  const favSet = new Set(favorites);
+
+  return catalog.filter((item) => {
+    if (onlyFavorites && !favSet.has(item.id)) return false;
+    if (tag && tag !== "all" && !item.tags.includes(tag)) return false;
+    if (aspect && aspect !== "all" && !item.recommendedRatios.includes(aspect)) return false;
+    if (!q) return true;
+    return (
+      item.name.toLowerCase().includes(q) ||
+      item.description.toLowerCase().includes(q) ||
+      item.tags.some((t) => t.toLowerCase().includes(q))
+    );
+  });
+}
+
+export function loadTemplatePrefs(storage = globalThis.localStorage, catalog = templateCatalog) {
+  const valid = new Set(catalog.map((c) => c.id));
+  try {
+    const raw = storage?.getItem(TEMPLATE_PREFS_KEY);
+    if (!raw) return { favorites: [], recents: [] };
+    const parsed = JSON.parse(raw);
+    const favorites = Array.isArray(parsed?.favorites)
+      ? [...new Set(parsed.favorites.filter((id) => valid.has(id)))]
+      : [];
+    const recents = Array.isArray(parsed?.recents)
+      ? [...new Set(parsed.recents.filter((id) => valid.has(id)))].slice(0, MAX_RECENT_TEMPLATES)
+      : [];
+    return { favorites, recents };
+  } catch {
+    return { favorites: [], recents: [] };
+  }
+}
+
+export function saveTemplatePrefs(prefs, storage = globalThis.localStorage, catalog = templateCatalog) {
+  const valid = new Set(catalog.map((c) => c.id));
+  const clean = {
+    favorites: Array.isArray(prefs?.favorites)
+      ? [...new Set(prefs.favorites.filter((id) => valid.has(id)))]
+      : [],
+    recents: Array.isArray(prefs?.recents)
+      ? [...new Set(prefs.recents.filter((id) => valid.has(id)))].slice(0, MAX_RECENT_TEMPLATES)
+      : [],
+  };
+  try {
+    storage?.setItem(TEMPLATE_PREFS_KEY, JSON.stringify(clean));
+  } catch {
+    /* ignore */
+  }
+  return clean;
+}
+
+export function toggleFavoriteTemplate(prefs, id, storage = globalThis.localStorage) {
+  const favs = new Set(prefs?.favorites || []);
+  if (favs.has(id)) favs.delete(id);
+  else favs.add(id);
+  return saveTemplatePrefs({ ...prefs, favorites: [...favs] }, storage);
+}
+
+export function recordRecentTemplate(prefs, id, storage = globalThis.localStorage) {
+  const recents = [id, ...(prefs?.recents || []).filter((x) => x !== id)].slice(
+    0,
+    MAX_RECENT_TEMPLATES,
+  );
+  return saveTemplatePrefs({ ...prefs, recents }, storage);
+}
+
 export const gradientPresets = [
   { name: "Sunset", value: "linear-gradient(160deg, #ff9966, #ff5e62)" },
   { name: "Dusk", value: "linear-gradient(160deg, #2b1d42, #7a3e65, #f4a261)" },
