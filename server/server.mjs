@@ -29,6 +29,7 @@ createServer(async (req, res) => {
   const file = url.pathname.slice(1);
   const type = {
     "app.js": "text/javascript",
+    "post-textures.webp": "image/webp",
     "style.css": "text/css",
     "icon.svg": "image/svg+xml",
     "favicon-32.png": "image/png",

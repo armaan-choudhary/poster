@@ -1,4 +1,4 @@
-dialog.igs {
+dialog.studio-root {
   position: fixed;
   inset: 0;
   margin: 0;
@@ -13,7 +13,7 @@ dialog.igs {
   overflow: hidden;
   box-shadow: none;
 }
-dialog.igs::backdrop {
+dialog.studio-root::backdrop {
   background: #04050bf2;
 }
 .igs-shell {
@@ -56,22 +56,13 @@ dialog.igs::backdrop {
   cursor: grabbing;
 }
 
-/* Minimal top bar (outside canvas so nothing overlaps artwork!) */
-.igs-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  padding: 2px 2px 0;
-}
-.igs-top-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.studio-root > .igs {
+  height: 100%;
 }
 .igs button {
-  font: 600 15px "Pixelify Sans", monospace;
+  font:
+    600 15px "Pixelify Sans",
+    monospace;
   color: #ffe9cb;
   background: #101421d8;
   border: 1.5px solid #4d5673;
@@ -142,7 +133,9 @@ dialog.igs::backdrop {
   border: 2px solid #ffe9cb88;
   font-size: 20px;
   pointer-events: none;
-  transition: transform 140ms ease, background 140ms ease;
+  transition:
+    transform 140ms ease,
+    background 140ms ease;
 }
 .igs-trash.is-over {
   background: #e55545;
@@ -349,7 +342,15 @@ dialog.igs::backdrop {
   transform: scale(1.16);
 }
 .igs-plus-dot {
-  background: conic-gradient(#f17b45, #f6cb69, #9edbc5, #89c2ff, #b9a3ed, #ff7094, #f17b45) !important;
+  background: conic-gradient(
+    #f17b45,
+    #f6cb69,
+    #9edbc5,
+    #89c2ff,
+    #b9a3ed,
+    #ff7094,
+    #f17b45
+  ) !important;
   color: #10121d !important;
   font-size: 16px;
   line-height: 1;
@@ -384,7 +385,16 @@ dialog.igs::backdrop {
   border: 1px solid #424960;
 }
 .igs-hue {
-  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  background: linear-gradient(
+    to right,
+    #f00,
+    #ff0,
+    #0f0,
+    #0ff,
+    #00f,
+    #f0f,
+    #f00
+  );
 }
 .igs-hue::-webkit-slider-thumb,
 .igs-shade::-webkit-slider-thumb {
@@ -484,7 +494,9 @@ dialog.igs::backdrop {
   border-radius: 4px;
 }
 .igs-mem-tile span {
-  font: 600 11px/1.25 system-ui, sans-serif;
+  font:
+    600 11px/1.25 system-ui,
+    sans-serif;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -684,14 +696,16 @@ dialog.igs::backdrop {
       "stage side";
     gap: 14px 18px;
   }
-  .igs-top {
+  .studio-bar {
     grid-area: top;
     padding: 0 2px 10px;
     border-bottom: 1px solid #262e46;
   }
   .igs-title {
     display: inline-block;
-    font: 700 20px/1 "Pixelify Sans", monospace;
+    font:
+      700 20px/1 "Pixelify Sans",
+      monospace;
     margin-left: 8px;
     letter-spacing: -0.02em;
     color: #ffe9cb;
@@ -718,7 +732,9 @@ dialog.igs::backdrop {
     min-height: 0;
     object-fit: contain;
     border-radius: 10px;
-    box-shadow: 0 14px 44px #000c, 0 0 0 1px #363f5b;
+    box-shadow:
+      0 14px 44px #000c,
+      0 0 0 1px #363f5b;
   }
   .igs-side {
     grid-area: side;
@@ -797,5 +813,155 @@ dialog.igs::backdrop {
   }
   .igs-shell.is-editing-text .igs-side {
     display: none;
+  }
+}
+
+.studio-root .studio-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  color: #ffe9cb;
+}
+.studio-history,
+.studio-switch,
+.studio-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio-actions {
+  justify-content: flex-end;
+}
+.studio-history strong {
+  font-size: 20px;
+  margin-left: 6px;
+}
+.studio-root .studio-bar button {
+  border-radius: 10px;
+  border: 1px solid #414c68;
+  height: 38px;
+  min-height: 0;
+  background: #141a2b;
+  color: #ffe9cb;
+  padding: 0 12px;
+  font:
+    600 15px "Pixelify Sans",
+    monospace;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.studio-root .studio-history button {
+  width: 38px;
+  font:
+    20px/1 system-ui,
+    sans-serif;
+  padding: 0;
+}
+.studio-switch {
+  border: 1px solid #39425b;
+  border-radius: 12px;
+  padding: 3px;
+  background: #0f1322;
+  gap: 2px;
+}
+.studio-root .studio-switch button {
+  border: 0;
+  background: transparent;
+  height: 32px;
+  min-width: 74px;
+  border-radius: 8px;
+}
+.studio-root .studio-bar button[aria-pressed="true"],
+.studio-root .studio-bar .ps-cta {
+  background: #f17b45;
+  color: #10121d;
+  border-color: #ffae78;
+}
+@media (max-width: 1020px) {
+  .studio-actions small {
+    display: none;
+  }
+}
+@media (max-width: 859px) {
+  .studio-root .studio-bar {
+    padding: 2px 0;
+    gap: 3px;
+  }
+  .studio-history strong,
+  .studio-actions .igs-pill-top span {
+    display: none;
+  }
+  .studio-history,
+  .studio-actions {
+    gap: 3px;
+  }
+  .studio-root .studio-bar button {
+    height: 35px;
+    font-size: 13px;
+    padding: 0 6px;
+  }
+  .studio-root .studio-history button {
+    width: 32px;
+    font-size: 17px;
+    padding: 0;
+  }
+  .studio-root .studio-switch button {
+    height: 29px;
+    min-width: 44px;
+  }
+}
+@media (max-width: 370px) {
+  .studio-root .studio-bar button {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  .studio-root .studio-history button {
+    width: 27px;
+    padding: 0;
+  }
+  .studio-root .studio-switch button {
+    min-width: 36px;
+  }
+}
+.studio-root .ps-finishes button {
+  border-radius: 6px;
+  min-height: 40px;
+  background: #191f31;
+  font-size: 13px;
+}
+.studio-root .ps-finishes button[aria-pressed="true"] {
+  background: #f17b45;
+  color: #10121d;
+  border-color: #ffae78;
+}
+.studio-root .paper-strength {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 45px;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+  margin: 0;
+}
+.studio-root .paper-strength input {
+  margin: 0;
+  padding: 0;
+  min-height: 28px;
+  accent-color: #f17b45;
+}
+.studio-root .paper-strength output {
+  color: #ffad78;
+  text-align: right;
+}
+.igs-sheet .ps-finishes {
+  flex: none;
+}
+@media (max-width: 859px) {
+  .studio-root .igs-shell,
+  .studio-root > .ps {
+    max-width: none;
+    padding: max(6px, env(safe-area-inset-top)) 6px 6px;
+    gap: 6px;
   }
 }

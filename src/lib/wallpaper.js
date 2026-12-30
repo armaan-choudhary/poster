@@ -1,3 +1,4 @@
+import brick from "../../assets/wallpapers/brick.webp";
 import rooftops from "../../assets/wallpapers/rooftops.webp";
 import garden from "../../assets/wallpapers/garden.webp";
 import cafe from "../../assets/wallpapers/cafe.webp";
@@ -11,6 +12,7 @@ import coast from "../../assets/wallpapers/coast.webp";
 
 export const tiles = {
   Rooftops: rooftops,
+  Brick: brick,
   Garden: garden,
   Cafe: cafe,
   Studio: studio,

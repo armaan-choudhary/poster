@@ -252,7 +252,7 @@ test("live checks only reveal IDs the caller may see, even after revocation", as
 test("new wall patterns round-trip without a custom image", async () => {
   const call = session();
   const owner = await call("create");
-  for (const name of ["Arcade", "Frost", "Mesa", "Reef", "Orbit", "Coast"]) {
+  for (const name of ["Arcade", "Frost", "Mesa", "Reef", "Orbit", "Coast", "Brick"]) {
     const theme = { name, dim: 18, image: null };
     await call("theme", { ...owner, theme });
     assert.deepEqual((await call("read", owner)).theme, theme);

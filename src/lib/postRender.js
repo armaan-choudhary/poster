@@ -1,3 +1,4 @@
+import { materials, paintTexture, sheetURL } from "./postTexture.mjs";
 import { loadStickers, drawSticker } from "./stickers.js";
 
 const images = new Map();
@@ -332,13 +333,17 @@ export async function renderSlide(canvas, project, index, width = 1080) {
     if (l.page != null && l.page !== index) return false;
     return Math.abs(l.x - start - 540) < 600 + Math.hypot(l.w, l.h) / 2;
   });
-  const assets = await Promise.all(layers.map(load));
+  const [assets, sheet] = await Promise.all([
+    Promise.all(layers.map(load)),
+    materials.includes(project.texture) ? load({ src: sheetURL }) : null,
+  ]);
   if (requests.get(canvas) !== request) return;
   canvas.width = width;
   canvas.height = Math.round((width * project.height) / 1080);
   const g = canvas.getContext("2d");
   g.fillStyle = project.bg;
   g.fillRect(0, 0, width, canvas.height);
+  paintTexture(g, project, index, width, sheet);
   // Leave room for shadows from neighboring slides.
   const buffer = (scratch ??= document.createElement("canvas"));
   const scale = width / 1080,

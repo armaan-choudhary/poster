@@ -1,34 +1,16 @@
-.igs button.igs-post-entry {
-  padding: 7px;
-  color: #ffad79;
-  font-size: 14px;
-  white-space: nowrap;
-}
-dialog.ps {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: #0c0f19;
-  color: #ffe9cb;
+.studio-root > .ps {
+  width: 100%;
+  height: 100%;
+  max-width: 1320px;
+  margin: auto;
+  padding: 14px 20px;
+  gap: 14px;
   font:
     500 16px/1.25 "Pixelify Sans",
     monospace;
-  overflow: hidden;
-}
-.ps[open] {
   display: flex;
   flex-direction: column;
 }
-.ps::backdrop {
-  background: #080a13;
-}
-.ps .ps-head,
 .ps .ps-row,
 .ps .ps-heading,
 .ps .ps-pages,
@@ -37,16 +19,6 @@ dialog.ps {
   display: flex;
   align-items: center;
   gap: 7px;
-}
-.ps .ps-head {
-  background: #111523;
-  padding: 10px 16px;
-  border-bottom: 2px solid #292e40;
-  flex: none;
-}
-.ps-head strong {
-  font-size: 23px;
-  margin-right: 10px;
 }
 .ps .ps-space {
   flex: 1;
@@ -87,9 +59,9 @@ dialog.ps {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 86px minmax(0, 1fr) 340px;
-  grid-template-areas: "tools work panel";
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 372px;
+  grid-template-areas: "work tools" "work panel";
+  grid-template-rows: auto minmax(0, 1fr);
 }
 .ps-work {
   grid-area: work;
@@ -334,24 +306,16 @@ dialog.ps {
   width: max-content;
   max-width: 90%;
 }
-@media (max-width: 860px) {
+@media (max-width: 859px) {
   .ps-main {
     grid-template-columns: 100%;
     grid-template-areas: "work" "panel" "tools";
     grid-template-rows: minmax(0, 1fr) min(32dvh, 310px) auto;
   }
-  .ps .ps-head {
-    gap: 4px;
-    padding: 7px;
+  .studio-root > .ps {
+    padding: 6px;
+    gap: 6px;
   }
-  .ps-head strong {
-    font-size: 16px;
-    margin: 0;
-  }
-  .ps-head small {
-    display: none;
-  }
-  .ps .ps-head button,
   .ps .ps-format > * {
     padding: 4px 6px;
     min-height: 33px;
@@ -412,9 +376,6 @@ dialog.ps {
   }
 }
 @media (max-width: 365px) {
-  .ps-head strong {
-    display: none;
-  }
   .ps .ps-format > * {
     font-size: 12px;
     padding: 4px;
@@ -423,22 +384,138 @@ dialog.ps {
     font-size: 10px;
   }
 }
-@media (max-height: 500px) and (min-width: 580px) {
+@media (max-height: 500px) and (min-width: 580px) and (max-width: 859px) {
   .ps-main {
     grid-template-columns: minmax(0, 1fr) 280px;
     grid-template-areas: "work panel" "tools panel";
     grid-template-rows: minmax(0, 1fr) auto;
   }
 }
-.ps .ps-tools {align-items:stretch}
-.ps label {margin-top:0}
-.ps .ps-panel textarea,.ps .ps-panel input:not([type]){margin:0}
-.ps .ps-panel button {overflow-wrap:anywhere}
-.ps .ps-guest .pc-custom input {min-height:0}
-.ps-track {isolation:isolate}
-.ps .ps-selection span {touch-action:none}
-@media(max-width:380px){
- .igs-top .igs-top-group{gap:3px}
- .igs-top .igs-top-group button{min-width:0;padding:4px;font-size:12px}
- .igs-top .igs-pill-top{font-size:12px;padding-inline:6px}
+.ps .ps-tools {
+  align-items: stretch;
+}
+.ps label {
+  margin-top: 0;
+}
+.ps .ps-panel textarea,
+.ps .ps-panel input:not([type]) {
+  margin: 0;
+}
+.ps .ps-panel button {
+  overflow-wrap: anywhere;
+}
+.ps .ps-guest .pc-custom input {
+  min-height: 0;
+}
+.ps-track {
+  isolation: isolate;
+}
+.ps .ps-selection span {
+  touch-action: none;
+}
+.ps-finishes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.studio-root .ps-finishes button {
+  padding: 3px 3px 5px;
+  font-size: 13px;
+}
+.ps-finishes canvas {
+  display: block;
+  width: 100%;
+  border-radius: 3px;
+  margin-bottom: 4px;
+}
+@media (max-width: 859px) {
+  .ps-finishes {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .studio-root .ps-finishes button {
+    flex: 0 0 66px;
+  }
+}
+.ps-work,
+.ps-panel,
+.ps-tools {
+  background-color: #0f1322;
+  border: 2px solid #2b3248;
+}
+.ps-work {
+  border-radius: 16px;
+  overflow: hidden;
+}
+.ps-panel {
+  border-radius: 0 0 16px 16px;
+  border-top: 0;
+}
+.ps .ps-tools {
+  flex-direction: row;
+  gap: 3px;
+  padding: 8px;
+  border-radius: 16px 16px 0 0;
+  border-bottom: 0;
+}
+.ps .ps-tools button {
+  font-size: 12px;
+  flex: 1;
+  min-height: 48px;
+  padding: 5px 0;
+  border: 1px solid #363f5b;
+  border-radius: 10px;
+  background: #141a2b;
+}
+.ps .ps-tools button[aria-pressed="true"] {
+  background: #f17b45;
+  color: #10121d;
+  border-color: #ffae78;
+}
+.ps-tools b {
+  font-size: 17px;
+}
+@media (min-width: 860px) {
+  .ps-main {
+    column-gap: 18px;
+  }
+}
+@media (max-width: 859px) {
+  .ps-work {
+    border-radius: 12px;
+  }
+  .ps-panel {
+    border-radius: 12px 12px 0 0;
+    border: 2px solid #2b3248;
+    border-bottom: none;
+  }
+  .ps .ps-tools {
+    border-radius: 0 0 12px 12px;
+    border: 2px solid #2b3248;
+    border-top: 0;
+    padding: 5px 3px max(5px, env(safe-area-inset-bottom));
+  }
+  .ps-main {
+    row-gap: 4px;
+  }
+}
+@media (max-width: 375px) {
+  .ps .ps-tools button {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) and (min-width: 580px) and (max-width: 859px) {
+  .ps-main {
+    grid-template-columns: minmax(0, 1fr) 265px;
+    column-gap: 6px;
+  }
+  .ps .ps-format > * {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .ps-panel {
+    border-radius: 12px;
+    border: 2px solid #2b3248;
+  }
 }

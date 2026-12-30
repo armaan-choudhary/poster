@@ -1,3 +1,7 @@
+import PaperPicker from "./PaperPicker";
+import {materials, paintTexture, sheetURL} from "../lib/postTexture.mjs";
+import {loadImage} from "../lib/art";
+import StudioBar from "./StudioBar";
 import PostStudio from "./PostStudio";
 import { backdrop, loadBackdrop, sceneUrls } from "../lib/city";
 import React, { useState, useRef, useEffect } from "react";
@@ -105,7 +109,7 @@ const quickColors = [...new Set([
   "#ffffff",
   ...accents,
 ])];
-const backdropNames = [...Object.keys(sceneUrls), "Film", "Scrapbook", "Plain"];
+const backdropNames = [...Object.keys(sceneUrls), "Film", "Scrapbook"];
 
 function hexToHsl(hex) {
   const m = /^#?([a-f0-9]{6})$/i.exec(hex);
@@ -318,12 +322,14 @@ function snapAngle(deg) {
   return { angle: Math.round(norm), snapped: false };
 }
 
-function draw(canvas, layers, bg, height, images, grid, style, overlay) {
+function draw(canvas, layers, bg, height, images, grid, style, overlay, paper) {
   canvas.width = 1080;
   canvas.height = height;
   const g = canvas.getContext("2d");
   g.fillStyle = bg;
   g.fillRect(0, 0, 1080, height);
+  if(style==="Plain" && paper?.texture)
+    paintTexture(g,{bg,height,texture:paper.texture,strength:paper.strength},0,1080,images.get("paper"));
   g.fillStyle = "#ffffff24";
   if (grid)
     for (let x = 18; x < 1080; x += 42)
@@ -570,6 +576,7 @@ const boxLabel = {
 };
 
 export default function Studio({
+  startPost = false,
   recap = false,
   invite = false,
   posts = [],
@@ -577,9 +584,21 @@ export default function Studio({
   initialPost,
   handle,
 }) {
-  const [makingPost, makePost] = useState(false);
+  const [makingPost, makePost] = useState(startPost);
+  const [hasPost, mountPost] = useState(startPost);
+  const postEditor = useRef(null);
+  function switchMode(post) {
+    if (post) mountPost(true);
+    makePost(post);
+  }
+  function closeFromPost() {
+    if (past.length) {
+      makePost(false);
+      message("Post saved locally. Close Story to discard its edits.");
+    } else close();
+  }
   const url = inviteLink(location.origin + "/w/" + handle);
-  const initial = recap
+  const initial = !handle ? "Blank" : recap
     ? "Recap"
     : invite
       ? "Invite"
@@ -810,12 +829,13 @@ export default function Studio({
       editingText: sheet === "text",
       rotateGuide,
     };
-    const needsLoad = layers.some(
+    const needsPaper = style==="Plain" && materials.includes(now.texture) && !images.current.has("paper");
+    const needsLoad = needsPaper || layers.some(
       ({ post, qr, sticker }) =>
         (sticker && !images.current.has("stickers")) ||
         (post && !images.current.has(post)) || (qr && !images.current.has(qr)),
     );
-    if (!needsLoad && canvas.current && (!(style in sceneUrls) || ready)) {
+    if (!needsLoad && canvas.current && (!(style in sceneUrls) || images.current.has("scene:" + style))) {
       const result = draw(
         canvas.current,
         layers,
@@ -824,7 +844,7 @@ export default function Studio({
         images.current,
         grid,
         style,
-        overlay,
+        overlay, now,
       );
       hits.current = result.hitList;
       resizeHit.current = result.handleHit;
@@ -833,6 +853,8 @@ export default function Studio({
     loaded(false);
     (async () => {
       await Promise.all([document.fonts.ready, loadBackdrop(style)]);
+      if (style in sceneUrls) images.current.set("scene:" + style, true);
+      if (needsPaper) images.current.set("paper", await loadImage(sheetURL));
       for (const { post, qr, sticker } of layers) {
         if (sticker && !images.current.has("stickers")) {
           const atlas = await loadStickers();
@@ -860,7 +882,7 @@ export default function Studio({
           images.current,
           grid,
           style,
-          overlay,
+          overlay, now,
         );
         hits.current = result.hitList;
         resizeHit.current = result.handleHit;
@@ -872,7 +894,7 @@ export default function Studio({
     return () => {
       stale = true;
     };
-  }, [layers, bg, height, grid, style, snap, safeZone, selected, sheet, rotateGuide]);
+  }, [layers, bg, height, grid, style, now.texture, now.strength, snap, safeZone, selected, sheet, rotateGuide]);
 
   // Non-passive wheel / trackpad pinch support
   useEffect(() => {
@@ -901,7 +923,7 @@ export default function Studio({
   // Keyboard shortcuts for desktop precision
   useEffect(() => {
     function onKey(e) {
-      if (document.querySelector("dialog.ps[open]")) return;
+      if (makingPost) return;
       if (sheet === "text" || e.target.closest?.("input,textarea,select")) return;
       if (e.ctrlKey || e.metaKey) {
         const k = e.key.toLowerCase();
@@ -941,7 +963,7 @@ export default function Studio({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, selected, sheet, past, future, layers]);
+  }, [active, selected, sheet, past, future, layers, makingPost]);
 
   function clientToCanvas(clientX, clientY) {
     const r = canvas.current.getBoundingClientRect();
@@ -1162,7 +1184,7 @@ export default function Studio({
   async function save(share) {
     try {
       message("");
-      draw(canvas.current, layers, bg, height, images.current, grid, style, null);
+      draw(canvas.current, layers, bg, height, images.current, grid, style, null, now);
       const blob = await new Promise((resolve) =>
         canvas.current.toBlob(resolve, "image/png"),
       );
@@ -1171,9 +1193,9 @@ export default function Studio({
         safe: safeZone,
         selected,
         editingText: sheet === "text",
-      });
+      }, now);
       if (!blob) throw Error();
-      const file = new File([blob], handle + "-" + mode + ".png", {
+      const file = new File([blob], (handle || "poster") + "-" + mode + ".png", {
         type: "image/png",
       });
       if (share && navigator.canShare?.({ files: [file] }))
@@ -1205,9 +1227,15 @@ export default function Studio({
 
   return (
     <dialog
-      className="igs"
+      className="studio-root"
       ref={dialog}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (makingPost) {
+          e.preventDefault();
+          postEditor.current?.leave();
+          return;
+        }
         if (sheet) {
           e.preventDefault();
           if (sheet === "text") finishText();
@@ -1219,9 +1247,11 @@ export default function Studio({
           attemptClose();
         } else close();
       }}
-      aria-label={mode === "Reply" ? "Reply studio" : "Poster studio"}
+      aria-label={makingPost ? "Post Studio" : mode === "Reply" ? "Reply studio" : "Poster studio"}
     >
-      {makingPost && <PostStudio posts={posts} handle={handle} close={() => makePost(false)} />}
+      {hasPost && <PostStudio ref={postEditor} visible={makingPost} posts={posts}
+        handle={handle} switchMode={switchMode} close={closeFromPost} />}
+      <div className="igs" hidden={makingPost}>
       <input
         hidden
         type="file"
@@ -1234,38 +1264,10 @@ export default function Studio({
       <div className={"igs-shell" + (sheet === "text" ? " is-editing-text" : "")}>
         {/* Minimal top bar (Close / Undo / Redo / Format) */}
         {sheet !== "text" && (
-          <div className="igs-top">
-            <div className="igs-top-group">
-              <button
-                type="button"
-                className="igs-icon"
-                aria-label="Close studio"
-                onClick={() => (status.includes("discard") ? close() : attemptClose())}
-              >
-                <Icon name="close" />
-              </button>
-              <button
-                type="button"
-                className="igs-icon"
-                aria-label="Undo"
-                disabled={!past.length}
-                onClick={() => travel(false)}
-              >
-                <Icon name="undo" />
-              </button>
-              <button
-                type="button"
-                className="igs-icon"
-                aria-label="Redo"
-                disabled={!future.length}
-                onClick={() => travel(true)}
-              >
-                <Icon name="redo" />
-              </button>
-              <b className="igs-title">{mode === "Reply" ? "Reply Studio" : "Poster Studio"}</b>
-              <button type="button" className="igs-post-entry" onClick={() => makePost(true)}>Post ↗</button>
-            </div>
-
+          <StudioBar switchMode={switchMode} close={attemptClose}
+            title={mode === "Reply" ? "Reply Studio" : "Studio"}
+            undo={past.length ? () => travel(false) : null}
+            redo={future.length ? () => travel(true) : null}>
             <button
               type="button"
               className="igs-pill-top"
@@ -1273,9 +1275,9 @@ export default function Studio({
               aria-pressed={sheet === "format"}
               onClick={() => setSheet(sheet === "format" ? null : "format")}
             >
-              {formatShort} · {mode} ▾
+              {formatShort}<span> · {mode}</span> ▾
             </button>
-          </div>
+          </StudioBar>
         )}
 
         {/* Live vertical Story Canvas */}
@@ -1579,7 +1581,8 @@ export default function Studio({
             <div className="igs-sheet">
               <div className="igs-sheet-head">
                 <div className="igs-sheet-tabs">
-                  {["Memories", "Templates"].map((t) => (
+                  {!handle && <b>Add a photo</b>}
+                  {handle && ["Memories", "Templates"].map((t) => (
                     <button
                       key={t}
                       type="button"
@@ -1608,7 +1611,7 @@ export default function Studio({
                 >
                   + Photo
                 </button>
-                <button
+                {handle && <button
                   type="button"
                   className="igs-action-chip"
                   onClick={() => {
@@ -1617,10 +1620,10 @@ export default function Studio({
                   }}
                 >
                   + QR code
-                </button>
+                </button>}
               </div>
 
-              {trayTab === "Memories" && (
+              {handle && trayTab === "Memories" && (
                 <div className="igs-mem-grid">
                   {posts.length ? (
                     posts.map((p, i) => (
@@ -1651,7 +1654,7 @@ export default function Studio({
                 </div>
               )}
 
-              {trayTab === "Templates" && (
+              {handle && trayTab === "Templates" && (
                 <div className="igs-template-pane">
                   <div className="igs-template-grid">
                     {modes.map((m) => (
@@ -1722,13 +1725,15 @@ export default function Studio({
                   </button>
                 </div>
               </div>
+              <PaperPicker bg={bg} texture={style==="Plain"?(now.texture || "Plain"):null} strength={now.strength}
+                change={patch=>edit({style:"Plain",...patch},patch.strength!=null?"strength":null)}/>
               <div className="igs-bg-strip">
                 {backdropNames.map((name) => (
                   <button
                     key={name}
                     type="button"
                     aria-pressed={style === name}
-                    onClick={() => edit({ style: name })}
+                    onClick={() => edit({ style: name,texture:"Plain" })}
                   >
                     <Swatch name={name} bg={bg} />
                     <span>{name}</span>
@@ -1782,7 +1787,7 @@ export default function Studio({
           {visibleSheet === "format" && (
             <div className="igs-sheet">
               <div className="igs-sheet-head">
-                <b>Format & template</b>
+                <b>{handle ? "Format & template" : "Format"}</b>
                 <button
                   type="button"
                   className="igs-icon-sm"
@@ -1805,7 +1810,7 @@ export default function Studio({
                   </button>
                 ))}
               </div>
-              <div className="igs-template-grid">
+              {handle && <div className="igs-template-grid">
                 {modes.map((m) => (
                   <button
                     key={m}
@@ -1817,7 +1822,7 @@ export default function Studio({
                     {m}
                   </button>
                 ))}
-              </div>
+              </div>}
             </div>
           )}
 
@@ -1897,6 +1902,7 @@ export default function Studio({
             </div>
           )}
         </div>
+      </div>
       </div>
     </dialog>
   );

@@ -69,7 +69,7 @@ const features = [
   {
     tag: "STYLE",
     title: "Pixel wallpapers",
-    body: "Pick one of 10 seamless wallpapers or upload your own. Adjust the brightness, name your wall and write a prompt for guests.",
+    body: "Pick one of 11 seamless wallpapers or upload your own. Adjust the brightness, name your wall and write a prompt for guests.",
   },
   {
     tag: "INVITES",

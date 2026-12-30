@@ -1,3 +1,5 @@
+import StudioBar from "./StudioBar";
+import PaperPicker from "./PaperPicker";
 import React, {
   useEffect,
   useLayoutEffect,
@@ -136,10 +138,16 @@ function Choice({ label, value, values, change }) {
     </label>
   );
 }
-export default function PostStudio({ posts = [], handle, close }) {
+export default function PostStudio({
+  posts = [],
+  handle,
+  close,
+  ref,
+  visible,
+  switchMode,
+}) {
   const scope = handle ? "wall:" + handle : "standalone";
-  const dialog = useRef(),
-    area = useRef(),
+  const area = useRef(),
     track = useRef(),
     file = useRef(),
     action = useRef(),
@@ -181,10 +189,10 @@ export default function PostStudio({ posts = [], handle, close }) {
     [height, variant],
   );
   useLayoutEffect(() => {
-    const d = dialog.current;
-    d.showModal();
-    const obs = new ResizeObserver(([e]) =>
-      measure([e.contentRect.width, e.contentRect.height]),
+    const obs = new ResizeObserver(
+      ([e]) =>
+        e.contentRect.width &&
+        measure([e.contentRect.width, e.contentRect.height]),
     );
     obs.observe(area.current);
     let live = true;
@@ -202,7 +210,6 @@ export default function PostStudio({ posts = [], handle, close }) {
     return () => {
       live = false;
       obs.disconnect();
-      d.close();
     };
   }, []);
   useEffect(() => {
@@ -232,7 +239,7 @@ export default function PostStudio({ posts = [], handle, close }) {
   }, [status]);
   useLayoutEffect(() => {
     if (area.current) area.current.scrollLeft = page * width;
-  }, [width, count]);
+  }, [width, count, visible]);
   async function persist() {
     if (project.demo || !loaded) return true;
     try {
@@ -244,6 +251,7 @@ export default function PostStudio({ posts = [], handle, close }) {
     }
   }
   async function leave() {
+    if (busy) return;
     if (
       (await persist()) ||
       window.confirm("Leave without saving your latest changes?")
@@ -365,7 +373,11 @@ export default function PostStudio({ posts = [], handle, close }) {
           panX: 0,
           panY: 0,
         });
-      if (project.demo || layers.some(l => l.example) && !photos.length || (!layers.length && images.length > 1))
+      if (
+        project.demo ||
+        (layers.some((l) => l.example) && !photos.length) ||
+        (!layers.length && images.length > 1)
+      )
         return arrange(pack, images);
       if (images.length === 1) return addImage(images[0]);
       const added = images.map((src, i) => {
@@ -521,18 +533,12 @@ export default function PostStudio({ posts = [], handle, close }) {
       </label>
     );
   }
+  React.useImperativeHandle(ref, () => ({ leave }));
   const tab = tool === "Edit" && !active ? "Layers" : tool;
   return (
-    <dialog
-      ref={dialog}
+    <div
       className="ps"
-      aria-label="Post Studio"
-      onCancel={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (cut) cutout(null);
-        else leave();
-      }}
+      hidden={!visible}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.target.closest("input,textarea,select") || cut || busy) return;
@@ -542,11 +548,16 @@ export default function PostStudio({ posts = [], handle, close }) {
         }
       }}
     >
-      <div className="ps-head">
-        <button aria-label="Close Post Studio" onClick={leave}>
-          ×
-        </button>
-        <strong>Post Studio</strong>
+      <StudioBar
+        post
+        switchMode={(next) => {
+          if (!busy) switchMode(next);
+        }}
+        close={leave}
+        undo={history.current.past.length ? () => undo(false) : null}
+        redo={history.current.future.length ? () => undo(true) : null}
+      >
+        <small>{saved || "On this device"}</small>
         <button
           onClick={async () => {
             if (await persist()) {
@@ -556,22 +567,6 @@ export default function PostStudio({ posts = [], handle, close }) {
           }}
         >
           Drafts
-        </button>
-        <small>{saved || "On this device"}</small>
-        <div className="ps-space" />
-        <button
-          aria-label="Undo post change"
-          disabled={!history.current.past.length}
-          onClick={() => undo(false)}
-        >
-          ↶
-        </button>
-        <button
-          aria-label="Redo post change"
-          disabled={!history.current.future.length}
-          onClick={() => undo(true)}
-        >
-          ↷
         </button>
         <button
           className="ps-cta"
@@ -587,7 +582,7 @@ export default function PostStudio({ posts = [], handle, close }) {
         >
           {busy ? "Working…" : count === 1 ? "Save PNG" : "Save ZIP"}
         </button>
-      </div>
+      </StudioBar>
       <div className="ps-main" inert={!loaded || busy || !!cut}>
         <section className="ps-work">
           <div className="ps-row ps-format">
@@ -812,7 +807,7 @@ export default function PostStudio({ posts = [], handle, close }) {
               <div className="ps-row">
                 <button
                   onClick={() => {
-                    edit({ layers: [], bg: "#fff8ed" });
+                    edit({ layers: [], bg: "#fff8ed", texture: "Plain" });
                     select(null);
                   }}
                 >
@@ -827,6 +822,12 @@ export default function PostStudio({ posts = [], handle, close }) {
                   />
                 </label>
               </div>
+              <PaperPicker
+                bg={bg}
+                texture={project.texture}
+                strength={project.strength}
+                change={edit}
+              />
               <div className="ps-row">
                 <b>Templates</b>
                 <div className="ps-space" />
@@ -1209,6 +1210,6 @@ export default function PostStudio({ posts = [], handle, close }) {
           }}
         />
       )}
-    </dialog>
+    </div>
   );
 }

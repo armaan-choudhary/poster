@@ -449,7 +449,7 @@ export default async function handler(req, res) {
           theme &&
             [
               "Rooftops", "Garden", "Cafe", "Studio", "Arcade", "Frost",
-              "Mesa", "Reef", "Orbit", "Coast", "Custom",
+              "Mesa", "Reef", "Orbit", "Coast", "Brick", "Custom",
             ].includes(theme.name) &&
             Number.isInteger(theme.dim) &&
             theme.dim >= 0 &&
