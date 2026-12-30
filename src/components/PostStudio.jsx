@@ -49,6 +49,7 @@ import { extractImagePalette, loadVibes, saveVibes, splitPanorama } from "../lib
 import { inviteLink } from "../lib/links.mjs";
 import IgPreviewModal from "./IgPreviewModal";
 import YearlyDumpModal from "./YearlyDumpModal";
+import { randomizeYearlyDump } from "../lib/yearlyDump.mjs";
 import {
   MAX_SLIDES,
   alignLayer,
@@ -1637,6 +1638,19 @@ export default function PostStudio({
             >
               Grid
             </button>
+            {project.yearlyDump && (
+              <button
+                className="ps-cta"
+                aria-label="Randomise yearly dump layouts"
+                onClick={() => {
+                  const url = handle ? inviteLink(location.origin + "/w/" + handle) : "";
+                  edit(randomizeYearlyDump(project, { posts, inviteUrl: url, makeId: uid }));
+                  note("Randomised timeline layouts!");
+                }}
+              >
+                ↻ Randomise
+              </button>
+            )}
             <button
               aria-label="Zoom out post"
               disabled={zoom <= 0.4}

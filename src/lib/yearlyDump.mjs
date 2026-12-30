@@ -244,6 +244,7 @@ export function buildYearlyDump({
   inviteUrl = "",
   height = 1350,
   seed = Date.now(),
+  minPhotosBySlide = null,
   makeId = () => crypto.randomUUID(),
 } = {}) {
   const rng = makeRng(seed);
@@ -393,12 +394,17 @@ export function buildYearlyDump({
       angle: titleTilt,
     });
 
-    // Pick a varied photo count (1–4) for blank months, avoiding repeating the previous month's count.
+    // Pick a varied photo count (1–4) for blank months, honoring already-dropped photos.
     const topY = height * 0.21;
     const bottomY = height * 0.82;
-    let mediaCount = items.length ? Math.min(4, items.length) : pick([1, 2, 2, 3, 3, 4], rng);
-    if (!items.length && mediaCount === prevCount) {
-      mediaCount = ((mediaCount) % 4) + 1;
+    const minNeeded = minPhotosBySlide?.get?.(page) || 0;
+    let mediaCount = items.length
+      ? Math.min(4, Math.max(items.length, minNeeded))
+      : minNeeded > 0
+        ? Math.min(4, Math.max(minNeeded, pick([minNeeded, Math.min(4, minNeeded + 1)], rng)))
+        : pick([1, 2, 2, 3, 3, 4], rng);
+    if (!items.length && !minNeeded && mediaCount === prevCount) {
+      mediaCount = (mediaCount % 4) + 1;
     }
     const candidates = layoutOptions(mediaCount, topY, bottomY);
     let layoutIdx = Math.floor(rng() * candidates.length);
@@ -656,5 +662,58 @@ export function buildYearlyDump({
     layers,
     threads: [],
     demo: false,
+    yearlyDump: { year, style, includeCoverOutro, includeEmpty, useWallMemories },
   };
+}
+
+/**
+ * Re-rolls a Yearly Dump carousel with a fresh seed while preserving
+ * any photos the user has already dropped into each month slide.
+ */
+export function randomizeYearlyDump(
+  project,
+  { posts = [], inviteUrl = "", seed = Date.now() ^ Math.floor(Math.random() * 1e9), makeId = () => crypto.randomUUID() } = {},
+) {
+  const meta = project.yearlyDump;
+  if (!meta) return project;
+  const firstMonth = meta.includeCoverOutro ? 1 : 0;
+  const monthCount = project.count - (meta.includeCoverOutro ? 2 : 0);
+
+  // Capture user-placed photos per month slide so re-rolling never loses them.
+  const photosBySlide = new Map();
+  for (const l of project.layers) {
+    if (l.type !== "photo" || !l.src) continue;
+    const p = Math.floor(l.x / 1080);
+    if (p < firstMonth || p >= firstMonth + monthCount) continue;
+    if (!photosBySlide.has(p)) photosBySlide.set(p, []);
+    photosBySlide.get(p).push(l.src);
+  }
+
+  const minPhotosBySlide = new Map();
+  for (const [p, arr] of photosBySlide) minPhotosBySlide.set(p, arr.length);
+
+  const next = buildYearlyDump({
+    ...meta,
+    posts,
+    inviteUrl,
+    height: project.height,
+    seed,
+    minPhotosBySlide,
+    makeId,
+  });
+
+  // Restore saved photos into the new randomized slots for each month.
+  const used = new Map();
+  const layers = next.layers.map((l) => {
+    if (l.type !== "photo") return l;
+    const p = Math.floor(l.x / 1080);
+    const saved = photosBySlide.get(p);
+    if (!saved?.length) return l;
+    const idx = used.get(p) || 0;
+    if (idx >= saved.length) return l;
+    used.set(p, idx + 1);
+    return { ...l, src: saved[idx] };
+  });
+
+  return { ...next, layers, name: project.name || next.name };
 }

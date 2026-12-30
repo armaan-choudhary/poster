@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MONTHS, bucketByMonth, buildYearlyDump } from "../src/lib/yearlyDump.mjs";
+import { MONTHS, bucketByMonth, buildYearlyDump, randomizeYearlyDump } from "../src/lib/yearlyDump.mjs";
 
 test("bucketByMonth groups posts strictly for the selected year", () => {
   const posts = [
@@ -50,6 +50,16 @@ test("buildYearlyDump produces different layouts for different seeds", () => {
   const b = buildYearlyDump({ year: 2026, seed: 9999, makeId: () => "b-" + ++n });
   const sig = (d) => d.layers.filter((l) => l.type === "photo").map((l) => `${Math.round(l.x)}:${Math.round(l.w)}`).join(",");
   assert.notEqual(sig(a), sig(b));
+});
+
+test("randomizeYearlyDump preserves user-dropped photos across a new seed", () => {
+  let n = 0;
+  const base = buildYearlyDump({ year: 2026, seed: 10, makeId: () => "r-" + ++n });
+  const janSlot = base.layers.find((l) => l.type === "photo" && Math.floor(l.x / 1080) === 1);
+  janSlot.src = "data:image/png;base64,KEEPME";
+  const rerolled = randomizeYearlyDump(base, { seed: 777, makeId: () => "n-" + ++n });
+  assert.ok(rerolled.layers.some((l) => l.type === "photo" && Math.floor(l.x / 1080) === 1 && l.src === "data:image/png;base64,KEEPME"));
+  assert.ok(rerolled.yearlyDump);
 });
 
 test("buildYearlyDump can skip empty months and fill real memories", () => {
