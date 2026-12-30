@@ -934,9 +934,201 @@ export function buildYearlyDump({
   };
 }
 
+export function buildYearGridDump({
+  year = new Date().getFullYear(),
+  handle = "",
+  posts = [],
+  style = "Scrapbook",
+  useWallMemories = true,
+  height = 1350,
+  seed = Date.now(),
+  makeId = () => crypto.randomUUID(),
+} = {}) {
+  const rng = makeRng(seed);
+  const theme = yearlyStyles[style] || yearlyStyles.Scrapbook;
+  const buckets = useWallMemories ? bucketByMonth(posts, year) : Array.from({ length: 12 }, () => []);
+  const accent = pick(theme.accents, rng);
+  const titleFont = pick(theme.headingFonts, rng);
+  const frame = pick(theme.frames, rng);
+  const isStory = height >= 1800;
+  const isWide = height <= 900;
+  const cols = isWide ? 4 : 3;
+  const rows = isWide ? 3 : 4;
+
+  const layers = [];
+  const add = (obj) => {
+    const item = {
+      id: makeId(),
+      angle: 0,
+      opacity: 100,
+      shadow: false,
+      x: 540,
+      y: height / 2,
+      ...obj,
+    };
+    layers.push(item);
+    return item;
+  };
+
+  // Subtle giant year watermark behind the grid
+  add({
+    type: "text",
+    text: String(year).slice(-2),
+    font: "Impact",
+    color: theme.watermark,
+    w: 980,
+    h: height * 0.65,
+    y: height * 0.52,
+    opacity: 16,
+  });
+
+  // Header
+  const topHeaderY = isStory ? 260 : isWide ? 72 : 98;
+  const titleY = isStory ? 355 : isWide ? 132 : 178;
+  add({
+    type: "text",
+    text: `${year} DUMP  ·  12 MONTHS`,
+    font: "monospace",
+    bold: true,
+    color: style === "Film" || style === "Pixel" ? "#15141c" : "#faf3df",
+    box: "solid",
+    w: 470,
+    h: isWide ? 40 : 48,
+    y: topHeaderY,
+    letterSpacing: 3,
+  });
+  add({
+    type: "text",
+    text: `${year} IN FRAMES`,
+    font: titleFont,
+    bold: titleFont !== "cursive",
+    color: theme.ink,
+    w: 880,
+    h: isWide ? 72 : isStory ? 110 : 88,
+    y: titleY,
+    shadow: style === "Pixel" || style === "Film",
+  });
+
+  // 12-month grid bounds
+  const gridTop = isStory ? 440 : isWide ? 190 : 250;
+  const gridBottom = isStory ? 1560 : isWide ? 720 : height - 110;
+  const sidePad = isWide ? 52 : 60;
+  const gapX = isWide ? 24 : 26;
+  const gapY = isWide ? 44 : isStory ? 54 : 46;
+  const availW = 1080 - sidePad * 2 - gapX * (cols - 1);
+  const availH = gridBottom - gridTop - gapY * (rows - 1);
+  const cellW = availW / cols;
+  const cellH = Math.min(availH / rows, isWide ? 150 : isStory ? 225 : 220);
+  const totalGridH = cellH * rows + gapY * (rows - 1);
+  const startY = gridTop + (availH - totalGridH) / 2;
+
+  for (let m = 0; m < 12; m++) {
+    const col = m % cols;
+    const row = Math.floor(m / cols);
+    const cx = sidePad + col * (cellW + gapX) + cellW / 2;
+    const cy = startY + row * (cellH + gapY) + cellH / 2;
+    const tilt = theme.tilt ? Math.round((rng() - 0.5) * 6) : 0;
+    const cellAccent = theme.accents[m % theme.accents.length];
+    const items = buckets[m];
+    const photoItem = items.find((p) => ["Photo", "Doodle"].includes(p.type) && p.src);
+
+    add({
+      type: "photo",
+      src: photoItem?.src || null,
+      x: cx,
+      y: cy,
+      w: cellW,
+      h: cellH,
+      angle: tilt,
+      frame,
+      filter: pick(theme.filters, rng),
+      grain: theme.grain,
+      shadow: frame !== "None",
+      zoom: 1,
+      brightness: 100,
+      contrast: 100,
+    });
+
+    // Optional mini tape on alternating cells in Scrapbook mode
+    if (theme.tape && (m % 2 === 0 || rng() > 0.6)) {
+      add({
+        type: "scrap",
+        scrap: "Tape",
+        pattern: pick(TAPE_PATTERNS, rng),
+        color: pick(TAPE_COLORS, rng),
+        x: cx,
+        y: cy - cellH / 2 + 2,
+        w: Math.min(92, cellW * 0.42),
+        h: 22,
+        angle: Math.round((rng() - 0.5) * 20),
+        opacity: 84,
+      });
+    }
+
+    // Month name label right under each frame
+    add({
+      type: "text",
+      text: `${String(m + 1).padStart(2, "0")} · ${MONTH_SHORT[m]}`,
+      font: "monospace",
+      bold: true,
+      color: m % 3 === 0 ? cellAccent : theme.ink,
+      x: cx,
+      y: cy + cellH / 2 + (isWide ? 22 : 24),
+      w: cellW,
+      h: 28,
+      letterSpacing: 2,
+    });
+  }
+
+  // Footer
+  const footerY = isStory ? 1615 : isWide ? 768 : height - 54;
+  add({
+    type: "text",
+    text: handle
+      ? `@${handle}  ·  ${pick(["every chapter counted.", "see you in " + (Number(year) + 1) + ".", "what a year."], rng)}`
+      : pick(["every chapter counted.", "twelve months, one slide.", "see you in " + (Number(year) + 1) + "."], rng),
+    font: theme.font,
+    italic: true,
+    color: theme.muted,
+    w: 840,
+    h: 44,
+    y: footerY,
+  });
+
+  // Subtle corner star/stamp accent
+  add({
+    type: "scrap",
+    scrap: rng() > 0.5 ? "Stamp" : "Star",
+    stampText: String(year).slice(-2),
+    color: accent,
+    x: 965,
+    y: titleY - 12,
+    w: isWide ? 72 : 96,
+    h: isWide ? 82 : 108,
+    angle: 12,
+    opacity: 90,
+  });
+
+  return {
+    name: `${year} full dump`,
+    bg: theme.bg,
+    slideBg: undefined,
+    height,
+    count: 1,
+    independent: false,
+    texture: theme.texture,
+    strength: theme.strength,
+    overlays: { ...theme.overlays },
+    layers,
+    threads: [],
+    demo: false,
+    yearlyDump: { format: "grid", year, style, useWallMemories },
+  };
+}
+
 /**
- * Re-rolls a Yearly Dump carousel with a fresh seed while preserving
- * any photos the user has already dropped into each month slide.
+ * Re-rolls a Yearly Dump carousel or single-slide grid with a fresh seed while preserving
+ * any photos the user has already dropped into each month slide/frame.
  */
 export function randomizeYearlyDump(
   project,
@@ -944,6 +1136,27 @@ export function randomizeYearlyDump(
 ) {
   const meta = project.yearlyDump;
   if (!meta) return project;
+
+  if (meta.format === "grid") {
+    const savedByIndex = project.layers
+      .filter((l) => l.type === "photo")
+      .map((l) => l.src || null);
+    const next = buildYearGridDump({
+      ...meta,
+      posts,
+      height: project.height,
+      seed,
+      makeId,
+    });
+    let idx = 0;
+    const layers = next.layers.map((l) => {
+      if (l.type !== "photo") return l;
+      const src = savedByIndex[idx++];
+      return src ? { ...l, src } : l;
+    });
+    return { ...next, layers, name: project.name || next.name };
+  }
+
   const firstMonth = meta.includeCoverOutro ? 1 : 0;
   const monthCount = project.count - (meta.includeCoverOutro ? 2 : 0);
 

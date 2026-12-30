@@ -1849,3 +1849,7 @@ dialog.yd-dialog::backdrop {
   transform: translate(-50%, -50%);
   border-left: 1.5px dashed #8de5bd77;
 }
+
+.yd-pills-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
