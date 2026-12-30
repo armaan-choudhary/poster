@@ -1,10 +1,10 @@
 .studio-root > .ps {
   width: 100%;
   height: 100%;
-  max-width: 1320px;
+  max-width: none;
   margin: auto;
-  padding: 14px 20px;
-  gap: 14px;
+  padding: 0;
+  gap: 0;
   font:
     500 16px/1.25 "Pixelify Sans",
     monospace;
@@ -59,9 +59,9 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 372px;
-  grid-template-areas: "work tools" "work panel";
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: var(--studio-columns);
+  grid-template-areas: "tools work panel";
+  grid-template-rows: minmax(0, 1fr);
 }
 .ps-work {
   grid-area: work;
@@ -471,8 +471,30 @@
   font-size: 17px;
 }
 @media (min-width: 860px) {
-  .ps-main {
-    column-gap: 18px;
+  .ps .ps-work {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+  .ps .ps-panel {
+    border: 0;
+    border-left: 1px solid #30374e;
+    border-radius: 0;
+  }
+  .ps .ps-format, .ps .ps-pages {
+    background: #0f1322eb;
+    flex-wrap: wrap;
+  }
+  .ps .ps-pages {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+  }
+  .studio-bar[data-focus="true"] + .ps-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "work";
+  }
+  .studio-bar[data-focus="true"] + .ps-main :is(.ps-tools, .ps-panel) {
+    display: none;
   }
 }
 @media (max-width: 859px) {
@@ -484,7 +506,15 @@
     border: 2px solid #2b3248;
     border-bottom: none;
   }
+  .studio-root .ps .ps-tools button {
+    flex: 1 0 auto;
+    min-width: 0;
+    white-space: nowrap;
+    padding-inline: 2px;
+    font-family: "Pixelify Sans", monospace;
+  }
   .ps .ps-tools {
+    overflow-x: auto;
     border-radius: 0 0 12px 12px;
     border: 2px solid #2b3248;
     border-top: 0;

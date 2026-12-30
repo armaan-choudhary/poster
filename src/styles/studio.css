@@ -684,23 +684,39 @@ dialog.studio-root::backdrop {
   }
 }
 
-/* Desktop responsive 2-column Studio workspace */
+/* Full-window workspace: both editors use the same tool and inspector widths. */
+.studio-root .studio-focus {
+  display: none;
+}
 @media (min-width: 860px) {
-  .igs-shell {
-    max-width: 1320px;
-    padding: 14px 20px;
+  .studio-root {
+    --studio-columns: 88px minmax(0, 1fr) clamp(338px, 26vw, 404px);
+  }
+  .studio-root .studio-focus {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 372px;
-    grid-template-rows: auto minmax(0, 1fr);
+    place-items: center;
+  }
+  .studio-root > .ps,
+  .igs-shell {
+    max-width: none;
+    padding: 0;
+    gap: 0;
+  }
+  .igs-shell {
+    display: grid;
+    grid-template-columns: var(--studio-columns);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "top   top"
-      "stage side";
-    gap: 14px 18px;
+      "top top top"
+      "tools stage inspector"
+      "tools stage hint"
+      "tools stage export";
   }
   .studio-bar {
     grid-area: top;
-    padding: 0 2px 10px;
-    border-bottom: 1px solid #262e46;
+    padding: 10px 16px;
+    background: #0f1322;
+    border-bottom: 1px solid #30374e;
   }
   .igs-title {
     display: inline-block;
@@ -718,11 +734,11 @@ dialog.studio-root::backdrop {
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 16px;
-    padding: 16px;
-    background:
-      radial-gradient(#262d44 1px, transparent 1px) 0 0 / 20px 20px,
-      #090c16;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 14px;
+    background: transparent;
   }
   .igs-stage > canvas {
     width: auto;
@@ -737,38 +753,56 @@ dialog.studio-root::backdrop {
       0 14px 44px #000c,
       0 0 0 1px #363f5b;
   }
-  .igs-side {
-    grid-area: side;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    background: #0f1322;
-    border: 2px solid #2b3248;
-    border-radius: 16px;
-    padding: 14px;
-    gap: 12px;
-    overflow: hidden;
-  }
   .igs-footer {
     display: contents;
   }
-  .igs-dock {
-    order: 1;
+  .studio-root .igs-dock,
+  .studio-root .ps .ps-tools {
+    grid-area: tools;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 7px;
+    padding: 12px 7px;
+    background: #0f1322;
+    border: 0;
+    border-right: 1px solid #30374e;
+    border-radius: 0;
+  }
+  .studio-root .igs-dock button,
+  .studio-root .ps .ps-tools button {
     flex: none;
+    min-height: clamp(48px, 8vh, 64px);
+    padding: 5px 0;
+    font-size: 14px;
+    gap: 4px;
+    align-content: center;
+    border-radius: 10px;
+  }
+  .igs-sheet, .igs-kbd-hint, .igs-bottom {
+    background: #0f1322;
+    border: 0;
+    border-left: 1px solid #30374e;
+    padding: 16px;
   }
   .igs-sheet {
+    grid-area: inspector;
     position: static;
-    order: 2;
-    flex: 1 1 0;
     min-height: 0;
     max-height: none;
-    overflow-y: auto;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    padding: 2px 2px 6px;
-    background: transparent;
-    border: 0;
     border-radius: 0;
     backdrop-filter: none;
+  }
+  .igs-shell:has(.studio-bar[data-focus="true"]) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "top" "stage";
+  }
+  .igs-shell:has(.studio-bar[data-focus="true"]) .igs-side {
+    display: none;
   }
   .igs-sheet-head .igs-icon-sm {
     display: none;
@@ -790,18 +824,15 @@ dialog.studio-root::backdrop {
   }
   .igs-kbd-hint {
     display: block;
-    order: 3;
-    flex: none;
-    margin-top: auto;
+    grid-area: hint;
     text-align: center;
     font: 500 11px/1.35 monospace;
     color: #9ba3bc;
-    padding-top: 8px;
+    padding-block: 10px 0;
     border-top: 1px solid #262e46;
   }
   .igs-bottom {
-    order: 4;
-    flex: none;
+    grid-area: export;
   }
   .igs-mem-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
