@@ -272,7 +272,7 @@ export default function TemplateBrowser({
       )}
 
       <small>
-        Templates rebuild the layout from your photos without resizing your project. Double-tap any photo to replace it.
+        Templates rebuild the layout from your photos without resizing your project. Double-tap any photo to replace it. For Yearly dump or Wall recap generators, open the project menu → + New post….
       </small>
     </>
   );

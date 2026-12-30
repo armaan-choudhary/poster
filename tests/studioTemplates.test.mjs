@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_RECENT_TEMPLATES,
+  compose,
   filterTemplateCatalog,
   loadTemplatePrefs,
   packs,
@@ -59,4 +60,18 @@ test("template prefs validate against catalog and cap recents", () => {
 
   const updated = recordRecentTemplate(loaded, "Editorial", storage);
   assert.equal(updated.recents[0], "Editorial");
+});
+
+test("Dump template fills slides edge-to-edge with overlaying title and stickers", () => {
+  const photos = Array.from({ length: 4 }, (_, i) => `data:image/png;base64,${i}`);
+  const { layers } = compose("Dump", photos, 1350, 1, true, 0);
+  const photosOut = layers.filter((l) => l.type === "photo");
+  assert.equal(photosOut.length, 4);
+  assert.ok(photosOut.every((l) => l.frame === "None" && l.mask === "None" && !l.shadow));
+  assert.equal(Math.min(...photosOut.map((l) => l.x - l.w / 2)), 0);
+  assert.equal(Math.max(...photosOut.map((l) => l.x + l.w / 2)), 1080);
+  assert.equal(Math.min(...photosOut.map((l) => l.y - l.h / 2)), 0);
+  assert.equal(Math.max(...photosOut.map((l) => l.y + l.h / 2)), 1350);
+  assert.ok(layers.some((l) => l.type === "text" && l.shadow));
+  assert.ok(layers.filter((l) => l.type === "sticker").length >= 2);
 });

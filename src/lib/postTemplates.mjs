@@ -42,6 +42,18 @@ const themes = {
     badges: ["Planet", "Heart", "Headphones"],
     frames: ["White", "Film", "None"],
   },
+  Dump: {
+    font: "Arial",
+    titles: ["Photo dump", "Lately", "CAMERA ROLL"],
+    colors: [
+      ["#0d0e14", "#faf7f0", "#f68449"],
+      ["#f7f5f0", "#faf7f0", "#f4d35e"],
+      ["#1b1d22", "#faf7f0", "#e6d8b5"],
+    ],
+    badges: ["Camera", "Star", "Instant photo"],
+    accents: ["Heart", "Moon", "Coffee"],
+    frames: ["None", "None", "None"],
+  },
 };
 
 export const packs = Object.keys(themes);
@@ -81,6 +93,14 @@ export const templateCatalog = [
     tags: ["pop", "playful", "colorful", "nostalgic"],
     recommendedRatios: ["9:16", "4:5", "1:1"],
     palette: ["#cbc0ff", "#42219c", "#8a1358"],
+  },
+  {
+    id: "Dump",
+    name: "Photo dump",
+    description: "Minimal edge-to-edge photos with clean overlaying titles and stickers.",
+    tags: ["minimal", "dump", "edge-to-edge", "clean"],
+    recommendedRatios: ["4:5", "9:16", "3:4", "1:1", "4:3"],
+    palette: ["#0d0e14", "#faf7f0", "#f68449"],
   },
 ];
 
@@ -227,7 +247,7 @@ export const textPresets = [
 ];
 
 // Centers and sizes as fractions of the photo area.
-function slots(n, style, aspect) {
+function slots(n, style, aspect, tight = false) {
   if (n === 1) return [[0.5, 0.5, 1, 1]];
   if (n === 2)
     return [
@@ -265,6 +285,7 @@ function slots(n, style, aspect) {
 
   // Balance short rows to keep the final photo from sitting alone in a corner.
   const rows = Math.max(1, Math.round(Math.sqrt(n / aspect)));
+  const fill = tight ? 1 : 0.96;
   const result = [];
   for (let row = 0; row < rows; row++) {
     const cols = Math.ceil((n - result.length) / (rows - row));
@@ -272,8 +293,8 @@ function slots(n, style, aspect) {
       result.push([
         (col + 0.5) / cols,
         (row + 0.5) / rows,
-        0.96 / cols,
-        0.96 / rows,
+        fill / cols,
+        fill / rows,
       ]);
   }
   return result;
@@ -287,6 +308,7 @@ export function applyThemeStyle(project, pack, variant = 0) {
   const journal = pack === "Scrapbook";
   const editorial = pack === "Editorial";
   const pop = pack === "Y2K";
+  const dump = pack === "Dump";
   return {
     ...project,
     bg,
@@ -297,8 +319,8 @@ export function applyThemeStyle(project, pack, variant = 0) {
           ...l,
           frame: theme.frames[v],
           shadow: journal || pop,
-          filter: journal ? "Warm" : editorial && v === 2 ? "Mono" : "Original",
-          grain: journal ? 12 : 0,
+          filter: journal ? "Warm" : (editorial || dump) && v === 2 ? "Mono" : "Original",
+          grain: journal ? 12 : dump ? 6 : 0,
         };
       }
       if (l.type === "text") {
@@ -306,6 +328,8 @@ export function applyThemeStyle(project, pack, variant = 0) {
           ...l,
           font: theme.font,
           color: ink,
+          bold: dump ? true : l.bold,
+          shadow: dump ? true : l.shadow,
           outline: pop ? "#ffffff" : null,
           curve: pop ? 12 : 0,
         };
@@ -326,6 +350,7 @@ export function compose(pack, photos, height, count, independent, variant = 0) {
   const editorial = pack === "Editorial";
   const journal = pack === "Scrapbook";
   const pop = pack === "Y2K";
+  const dump = pack === "Dump";
   const sources = photos.slice(0, 40);
   let cursor = 0;
   for (let page = 0; page < count; page++) {
@@ -348,15 +373,30 @@ export function compose(pack, photos, height, count, independent, variant = 0) {
     }
     const n =
       Math.ceil((sources.length - cursor) / (count - page)) || [3, 2, 1][style];
-    const width = journal || pop ? 906 : 970;
-    const area = height * 0.7;
+    const width = dump ? 1080 : journal || pop ? 906 : 970;
+    const area = dump ? height : height * 0.7;
+    const centerY = dump ? height / 2 : height * 0.55;
     const tilt = n <= 6 && (journal || pop);
-    slots(n, style, width / area).forEach(([cx, cy, sx, sy], i) => {
-      const x = 540 + (cx - 0.5) * width;
-      const y = height * 0.55 + (cy - 0.5) * area;
+    slots(n, style, width / area, dump).forEach(([cx, cy, sx, sy], i) => {
+      let x, y, w, h;
+      if (dump) {
+        const x0 = Math.max(0, Math.round((cx - sx / 2) * width));
+        const x1 = Math.min(width, Math.round((cx + sx / 2) * width));
+        const y0 = Math.max(0, Math.round((cy - sy / 2) * area));
+        const y1 = Math.min(area, Math.round((cy + sy / 2) * area));
+        x = (x0 + x1) / 2;
+        y = (y0 + y1) / 2;
+        w = x1 - x0;
+        h = y1 - y0;
+      } else {
+        x = 540 + (cx - 0.5) * width;
+        y = centerY + (cy - 0.5) * area;
+        w = sx * width;
+        h = sy * area;
+      }
       const angle = tilt ? (i % 2 ? 4 : -3) : 0;
       const mask =
-        n > 6
+        dump || n > 6
           ? "None"
           : journal && v === 2
             ? "Torn"
@@ -365,29 +405,74 @@ export function compose(pack, photos, height, count, independent, variant = 0) {
               : editorial && v === 1 && i === 0
                 ? "Arch"
                 : "None";
-      add("photo", x, y, sx * width, sy * area, {
+      add("photo", x, y, w, h, {
         src: cursor < sources.length ? sources[cursor++] : null,
         angle,
         mask,
         shadow: journal || pop,
-        frame: n > 9 ? "None" : theme.frames[v],
+        frame: dump || n > 9 ? "None" : theme.frames[v],
         zoom: 1,
         flip: false,
-        filter: journal ? "Warm" : editorial && v === 2 ? "Mono" : "Original",
+        filter: journal ? "Warm" : (editorial || dump) && v === 2 ? "Mono" : "Original",
         brightness: 100,
         contrast: 100,
-        grain: journal ? 12 : 0,
+        grain: journal ? 12 : dump ? 6 : 0,
       });
       if (journal && n <= 6 && i % 2 === 0)
         add(
           "scrap",
           x,
-          y - (sy * area) / 2,
-          Math.min(205, sx * width * 0.65),
+          y - h / 2,
+          Math.min(205, w * 0.65),
           46,
           { scrap: "Tape", color: "#f8e9ad", angle: -9, opacity: 85 },
         );
     });
+
+    if (dump) {
+      // Minimal overlaying title, subtle index tag, and corner stickers directly over full-bleed photos.
+      const titleY = v === 1 ? height * 0.8 : v === 2 ? height * 0.5 : height * 0.14;
+      add("text", 540, titleY, 880, height * 0.11, {
+        text: theme.titles[v],
+        font: theme.font,
+        color: ink,
+        bold: true,
+        uppercase: v === 2,
+        letterSpacing: v === 2 ? 6 : -1,
+        shadow: true,
+        outline: null,
+        curve: 0,
+      });
+      add("text", 540, height * 0.93, 420, height * 0.036, {
+        text: "DUMP " + number,
+        font: "monospace",
+        color: ink,
+        letterSpacing: 3,
+        shadow: true,
+        opacity: 88,
+        outline: null,
+        curve: 0,
+      });
+      add("sticker", 120, height * 0.16, 128, 128, {
+        symbol: theme.badges[style],
+        angle: -10,
+        shadow: true,
+      });
+      const seam = !independent && page < count - 1;
+      add("sticker", 955, seam ? height * 0.2 : height * 0.82, 104, 104, {
+        symbol: theme.accents[style],
+        angle: 11,
+        shadow: true,
+      });
+      if (seam) {
+        add("scrap", 1080, height * 0.86, 124, 124, {
+          scrap: "Star",
+          color: accent,
+          angle: 12,
+        });
+      }
+      continue;
+    }
 
     add(
       "text",
