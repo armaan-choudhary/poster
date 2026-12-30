@@ -938,6 +938,10 @@ function App() {
       setDrawerOpen={setDrawerOpen}
       mobileAction={mobileAction}
     >
+      <div
+        key={route.page}
+        className={"page-stage" + (route.page === "wall" ? " is-canvas" : "")}
+      >
       {route.page === "memories" ? (
         <Inbox
           wall={wall}
@@ -1077,6 +1081,7 @@ function App() {
           onNotify={(msg) => notify(msg, true)}
         />
       )}
+      </div>
 
       {isStudioOpen && (
         <Studio

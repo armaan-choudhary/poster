@@ -34,7 +34,7 @@
   align-items: center;
   gap: 4px;
 }
-.guest .doodle-pad button {
+.guest .doodle-pad button:not(.pc-strip button, .pc-custom) {
   display: grid;
   place-items: center;
   padding: 4px 0;
@@ -54,21 +54,46 @@
   flex: 1.25;
   color: #ffb186;
 }
-.guest .doodle-pad button[aria-pressed="true"] {
+.guest .doodle-pad button[aria-pressed="true"]:not(.pc-strip button) {
   background: #f17b45;
   border-color: #ffb186;
   color: #101421;
+}
+.doodle-pad .poster-colors {
+  align-items: center;
+  gap: 8px;
 }
 .doodle-pad .pc-strip {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   flex: 1;
   gap: 5px;
+  padding: 3px;
 }
+.doodle-pad .pc-strip button,
 .guest .doodle-pad .pc-strip button {
-  min-height: 28px;
-  height: 30px;
+  width: 100%;
+  flex: none;
+  height: auto;
+  aspect-ratio: 1;
+  min-height: 24px;
+  max-height: 32px;
+  min-width: 0;
   padding: 0;
+  border-radius: 5px;
+}
+.doodle-pad button.pc-custom,
+.guest .doodle-pad button.pc-custom {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 8px;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  box-shadow: none;
 }
 .dp-range {
   gap: 14px;
