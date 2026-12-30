@@ -247,6 +247,18 @@ function Choice({ label, value, values, change }) {
   );
 }
 
+function Fold({ title, badge, defaultOpen = false, children }) {
+  return (
+    <details className="ps-fold" open={defaultOpen || undefined}>
+      <summary>
+        <span>{title}</span>
+        {badge ? <small>{badge}</small> : null}
+      </summary>
+      <div className="ps-fold-body">{children}</div>
+    </details>
+  );
+}
+
 function SwatchRow({ label, value, onChange, colors = quickColors }) {
   return (
     <div className="ps-swatches" role="group" aria-label={label + " swatches"}>
@@ -328,6 +340,7 @@ export default function PostStudio({
     [extractedPalette, setExtractedPalette] = useState([]),
     [captionDraft, setCaptionDraft] = useState(""),
     [soundtrack, setSoundtrack] = useState("Lo-fi"),
+    [editTab, setEditTab] = useState("Style"),
     [multiIds, setMultiIds] = useState([]),
     [dragLayerIdx, setDragLayerIdx] = useState(null),
     [dragSlideIdx, setDragSlideIdx] = useState(null),
@@ -1232,6 +1245,8 @@ export default function PostStudio({
   const threads = useThreads(project, edit, tool === "Threads" && !closed);
   const tab = tool === "Edit" && !active ? "Layers" : tool;
   const activeIdx = active ? layers.indexOf(active) : -1;
+  const activeEditTab =
+    active?.type !== "photo" && editTab === "Adjust" ? "Style" : editTab;
   const hasPerSlideBg = Boolean(project.slideBg?.[page]);
 
   const filteredDrafts = useMemo(() => {
@@ -1910,29 +1925,10 @@ export default function PostStudio({
               >
                 + New post
               </button>
-              <div className="ps-row">
-                <button
-                  onClick={() => {
-                    const blob = new Blob([serializeProject(project)], {
-                      type: "application/json",
-                    });
-                    const link = document.createElement("a");
-                    link.href = URL.createObjectURL(blob);
-                    link.download = `${(project.name || "poster").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "poster"}.poster.json`;
-                    link.click();
-                    setTimeout(() => URL.revokeObjectURL(link.href), 15000);
-                    note("Backup downloaded.");
-                  }}
-                >
-                  Export JSON
-                </button>
-                <button onClick={() => importFile.current.click()}>
-                  Import JSON
-                </button>
-              </div>
+              <Fold title="Snapshots" badge={project.snapshots?.length || ""}>
               <div className="ps-snapshots">
                 <div className="ps-row">
-                  <b>Snapshots</b>
+                  <small>Save a checkpoint before big edits.</small>
                   <div className="ps-space" />
                   <button
                     onClick={() => {
@@ -2000,6 +1996,29 @@ export default function PostStudio({
                   </div>
                 ))}
               </div>
+              </Fold>
+              <Fold title="Backup (.poster.json)">
+                <div className="ps-row">
+                  <button
+                    onClick={() => {
+                      const blob = new Blob([serializeProject(project)], {
+                        type: "application/json",
+                      });
+                      const link = document.createElement("a");
+                      link.href = URL.createObjectURL(blob);
+                      link.download = `${(project.name || "poster").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "poster"}.poster.json`;
+                      link.click();
+                      setTimeout(() => URL.revokeObjectURL(link.href), 15000);
+                      note("Backup downloaded.");
+                    }}
+                  >
+                    Export JSON
+                  </button>
+                  <button onClick={() => importFile.current.click()}>
+                    Import JSON
+                  </button>
+                </div>
+              </Fold>
               <input
                 aria-label="Search drafts"
                 placeholder="Search drafts…"
@@ -2082,28 +2101,7 @@ export default function PostStudio({
               {designTab === "Paper" ? (
                 <>
                   <div className="ps-row">
-                    <button
-                      onClick={() => {
-                        if (
-                          layers.length > 0 &&
-                          !window.confirm("Clear all layers, backdrops, and textures?")
-                        )
-                          return;
-                        edit({
-                          layers: [],
-                          bg: "#fff8ed",
-                          slideBg: undefined,
-                          texture: "Plain",
-                          backdrop: null,
-                          backdrops: [],
-                          threads: [],
-                        });
-                        select(null);
-                      }}
-                    >
-                      Blank canvas
-                    </button>
-                    <div className="ps-choice">
+                    <div className="ps-choice" style={{ flex: 1 }}>
                       <span>Paper</span>
                       <ColorButton
                         label="Paper colour"
@@ -2111,50 +2109,16 @@ export default function PostStudio({
                         onChange={(colorVal) => edit({ bg: colorVal })}
                       />
                     </div>
-                  </div>
-                  {count > 1 && (
-                    <div className="ps-row">
-                      <button
-                        aria-pressed={hasPerSlideBg}
-                        onClick={() => {
-                          if (hasPerSlideBg) {
-                            const next = { ...(project.slideBg || {}) };
-                            delete next[page];
-                            edit({ slideBg: Object.keys(next).length ? next : undefined });
-                          } else {
-                            edit({ slideBg: { ...(project.slideBg || {}), [page]: bg } });
-                          }
-                        }}
-                      >
-                        {hasPerSlideBg ? `Slide ${page + 1} custom bg` : `Override slide ${page + 1} bg`}
-                      </button>
-                      {hasPerSlideBg && (
-                        <ColorButton
-                          label={`Slide ${page + 1} colour`}
-                          value={/^#/.test(effectiveBg) ? effectiveBg : "#f6ead6"}
-                          onChange={(c) =>
-                            edit({ slideBg: { ...(project.slideBg || {}), [page]: c } })
-                          }
-                        />
-                      )}
-                    </div>
-                  )}
-                  <div className="ps-gradients" role="group" aria-label="Gradient presets">
-                    {gradientPresets.map((g) => (
-                      <button
-                        key={g.name}
-                        type="button"
-                        aria-pressed={effectiveBg === g.value}
-                        style={{ background: g.value }}
-                        onClick={() =>
-                          hasPerSlideBg
-                            ? edit({ slideBg: { ...(project.slideBg || {}), [page]: g.value } })
-                            : edit({ bg: g.value })
-                        }
-                      >
-                        {g.name}
-                      </button>
-                    ))}
+                    <button
+                      onClick={() => {
+                        const seed = extractedPalette[0] || null;
+                        const combo = shuffleLook(effectiveBg, seed);
+                        edit(applyVibePreset(project, combo));
+                        note("Shuffled look!");
+                      }}
+                    >
+                      Shuffle look
+                    </button>
                   </div>
                   <PaperPicker
                     swatches
@@ -2169,45 +2133,80 @@ export default function PostStudio({
                       }
                     }}
                   />
-                  <div className="ps-row">
-                    <b>Film overlays</b>
-                    <div className="ps-space" />
-                    <button
-                      onClick={() => {
-                        const seed = extractedPalette[0] || null;
-                        const combo = shuffleLook(effectiveBg, seed);
-                        edit(applyVibePreset(project, combo));
-                        note("Shuffled look!");
-                      }}
-                    >
-                      Shuffle look
-                    </button>
-                  </div>
-                  <div className="ps-row" role="group" aria-label="Film overlays">
-                    {[
-                      ["leak", "Light leak"],
-                      ["dust", "Film dust"],
-                      ["halftone", "Halftone"],
-                    ].map(([key, lbl]) => (
-                      <button
-                        key={key}
-                        aria-pressed={!!project.overlays?.[key]}
-                        onClick={() =>
-                          edit({
-                            overlays: {
-                              ...(project.overlays || {}),
-                              [key]: !project.overlays?.[key],
-                            },
-                          })
-                        }
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="ps-row">
-                    <b>Saved vibes</b>
-                    <div className="ps-space" />
+                  <Fold title="Gradients & slide color">
+                    {count > 1 && (
+                      <div className="ps-row">
+                        <button
+                          aria-pressed={hasPerSlideBg}
+                          onClick={() => {
+                            if (hasPerSlideBg) {
+                              const next = { ...(project.slideBg || {}) };
+                              delete next[page];
+                              edit({ slideBg: Object.keys(next).length ? next : undefined });
+                            } else {
+                              edit({ slideBg: { ...(project.slideBg || {}), [page]: bg } });
+                            }
+                          }}
+                        >
+                          {hasPerSlideBg ? `Slide ${page + 1} custom bg` : `Override slide ${page + 1} bg`}
+                        </button>
+                        {hasPerSlideBg && (
+                          <ColorButton
+                            label={`Slide ${page + 1} colour`}
+                            value={/^#/.test(effectiveBg) ? effectiveBg : "#f6ead6"}
+                            onChange={(c) =>
+                              edit({ slideBg: { ...(project.slideBg || {}), [page]: c } })
+                            }
+                          />
+                        )}
+                      </div>
+                    )}
+                    <div className="ps-gradients" role="group" aria-label="Gradient presets">
+                      {gradientPresets.map((g) => (
+                        <button
+                          key={g.name}
+                          type="button"
+                          aria-pressed={effectiveBg === g.value}
+                          style={{ background: g.value }}
+                          onClick={() =>
+                            hasPerSlideBg
+                              ? edit({ slideBg: { ...(project.slideBg || {}), [page]: g.value } })
+                              : edit({ bg: g.value })
+                          }
+                        >
+                          {g.name}
+                        </button>
+                      ))}
+                    </div>
+                  </Fold>
+                  <Fold
+                    title="Film overlays"
+                    badge={Object.values(project.overlays || {}).filter(Boolean).length || ""}
+                  >
+                    <div className="ps-row" role="group" aria-label="Film overlays">
+                      {[
+                        ["leak", "Light leak"],
+                        ["dust", "Film dust"],
+                        ["halftone", "Halftone"],
+                      ].map(([key, lbl]) => (
+                        <button
+                          key={key}
+                          aria-pressed={!!project.overlays?.[key]}
+                          onClick={() =>
+                            edit({
+                              overlays: {
+                                ...(project.overlays || {}),
+                                [key]: !project.overlays?.[key],
+                              },
+                            })
+                          }
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </Fold>
+                  <Fold title="Saved vibes" badge={vibes.length || ""}>
                     <button
                       onClick={() => {
                         const name = window.prompt("Name this vibe preset:", pack);
@@ -2218,37 +2217,59 @@ export default function PostStudio({
                         note(`Saved vibe "${name}".`);
                       }}
                     >
-                      + Save current
+                      + Save current look
                     </button>
-                  </div>
-                  {vibes.length > 0 && (
-                    <div className="ps-vibes">
-                      {vibes.map((v) => (
-                        <div className="ps-vibe-item" key={v.id}>
-                          <button
-                            onClick={() => {
-                              edit(applyVibePreset(project, v));
-                              note(`Applied "${v.name}".`);
-                            }}
-                          >
-                            <i style={{ background: v.bg }} aria-hidden="true" />
-                            <span>{v.name}</span>
-                          </button>
-                          <button
-                            className="ps-mini-btn is-danger"
-                            aria-label={"Delete vibe " + v.name}
-                            onClick={() => {
-                              const next = vibes.filter((x) => x.id !== v.id);
-                              setVibes(next);
-                              saveVibes(next);
-                            }}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                    {vibes.length > 0 && (
+                      <div className="ps-vibes">
+                        {vibes.map((v) => (
+                          <div className="ps-vibe-item" key={v.id}>
+                            <button
+                              onClick={() => {
+                                edit(applyVibePreset(project, v));
+                                note(`Applied "${v.name}".`);
+                              }}
+                            >
+                              <i style={{ background: v.bg }} aria-hidden="true" />
+                              <span>{v.name}</span>
+                            </button>
+                            <button
+                              className="ps-mini-btn is-danger"
+                              aria-label={"Delete vibe " + v.name}
+                              onClick={() => {
+                                const next = vibes.filter((x) => x.id !== v.id);
+                                setVibes(next);
+                                saveVibes(next);
+                              }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Fold>
+                  <button
+                    className="is-danger"
+                    onClick={() => {
+                      if (
+                        layers.length > 0 &&
+                        !window.confirm("Clear all layers, backdrops, and textures?")
+                      )
+                        return;
+                      edit({
+                        layers: [],
+                        bg: "#fff8ed",
+                        slideBg: undefined,
+                        texture: "Plain",
+                        backdrop: null,
+                        backdrops: [],
+                        threads: [],
+                      });
+                      select(null);
+                    }}
+                  >
+                    Clear canvas
+                  </button>
                 </>
               ) : designTab === "Backdrops" ? (
                 <>
@@ -2439,41 +2460,6 @@ export default function PostStudio({
                   Camera
                 </button>
               </div>
-              <div className="ps-row">
-                <button onClick={() => panoFile.current.click()}>
-                  Split panorama ({panoSlices})
-                </button>
-                <select
-                  aria-label="Panorama slices"
-                  value={panoSlices}
-                  onChange={(e) => setPanoSlices(+e.target.value)}
-                >
-                  {[2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n} slides
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {handle && (
-                <button
-                  onClick={() => {
-                    const url = inviteLink(location.origin + "/w/" + handle);
-                    insert({
-                      type: "qr",
-                      url,
-                      w: 420,
-                      h: 420,
-                      bg: "#ffe9cb",
-                      fg: "#101421",
-                      shadow: true,
-                    });
-                    note("Added guest invite QR card.");
-                  }}
-                >
-                  + Invite QR code
-                </button>
-              )}
               <button
                 disabled={!photos.length}
                 onClick={() => {
@@ -2488,9 +2474,44 @@ export default function PostStudio({
               >
                 Auto layout · {photos.length} photos
               </button>
-              <small>
-                Drag & drop files onto the canvas, or paste an image with Ctrl+V.
-              </small>
+              <Fold title="Panorama & invite QR">
+                <div className="ps-row">
+                  <button onClick={() => panoFile.current.click()}>
+                    Split panorama
+                  </button>
+                  <select
+                    aria-label="Panorama slices"
+                    value={panoSlices}
+                    onChange={(e) => setPanoSlices(+e.target.value)}
+                  >
+                    {[2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>
+                        {n} slides
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {handle && (
+                  <button
+                    onClick={() => {
+                      const url = inviteLink(location.origin + "/w/" + handle);
+                      insert({
+                        type: "qr",
+                        url,
+                        w: 420,
+                        h: 420,
+                        bg: "#ffe9cb",
+                        fg: "#101421",
+                        shadow: true,
+                      });
+                      note("Added guest invite QR card.");
+                    }}
+                  >
+                    + Invite QR code
+                  </button>
+                )}
+                <small>You can also drag & drop files or paste with Ctrl+V.</small>
+              </Fold>
               <b>Inbox cards</b>
               {posts.length > 0 && (
                 <div className="ps-filter-row" role="group" aria-label="Filter memories">
@@ -2853,26 +2874,51 @@ export default function PostStudio({
 
           {tab === "Edit" && active && (
             <>
-              <div className="ps-row">
+              <div className="ps-edit-bar">
                 <button onClick={() => show("Layers")}>← Layers</button>
+                <div className="ps-space" />
+                <button title="Copy" aria-label="Copy layer" onClick={duplicateActive}>⧉</button>
                 <button
+                  title={active.locked ? "Unlock" : "Lock"}
+                  aria-label={active.locked ? "Unlock layer" : "Lock layer"}
                   aria-pressed={!!active.locked}
                   onClick={() => patch({ locked: !active.locked })}
                 >
-                  {active.locked ? "Unlock" : "Lock"}
+                  {active.locked ? "⚿" : "▢"}
                 </button>
                 <button
+                  title={active.hidden ? "Show" : "Hide"}
+                  aria-label={active.hidden ? "Show layer" : "Hide layer"}
                   aria-pressed={!!active.hidden}
                   onClick={() => patch({ hidden: !active.hidden })}
                 >
-                  {active.hidden ? "Show" : "Hide"}
+                  {active.hidden ? "○" : "●"}
+                </button>
+                <button
+                  className="is-danger"
+                  title="Delete"
+                  aria-label="Delete layer"
+                  onClick={() => deleteLayer(active)}
+                >
+                  ×
                 </button>
               </div>
-              <small className="ps-gesture-hint">
-                Drag to move · Handles or pinch to resize/rotate · Shift+scroll rotates
-              </small>
 
-              {active.type === "text" && (
+              <div className="ps-seg" role="tablist" aria-label="Layer options">
+                {(active.type === "photo" ? ["Style", "Adjust", "Arrange"] : ["Style", "Arrange"]).map((t) => (
+                  <button
+                    key={t}
+                    role="tab"
+                    aria-selected={activeEditTab === t}
+                    aria-pressed={activeEditTab === t}
+                    onClick={() => setEditTab(t)}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+
+              {activeEditTab === "Style" && active.type === "text" && (
                 <>
                   <textarea
                     ref={textAreaRef}
@@ -2883,18 +2929,16 @@ export default function PostStudio({
                     onChange={(e) => patch({ text: e.target.value }, "text")}
                   />
                   {choice("Font", "font", fontList)}
-                  <div className="ps-row" role="group" aria-label="Text alignment">
+                  <div className="ps-row" role="group" aria-label="Text alignment and weight">
                     {["left", "center", "right"].map((al) => (
                       <button
                         key={al}
                         aria-pressed={(active.align || "center") === al}
                         onClick={() => patch({ align: al })}
                       >
-                        {al === "left" ? "Left" : al === "right" ? "Right" : "Center"}
+                        {al === "left" ? "L" : al === "right" ? "R" : "C"}
                       </button>
                     ))}
-                  </div>
-                  <div className="ps-row" role="group" aria-label="Text formatting">
                     <button
                       aria-pressed={!!active.bold}
                       onClick={() => patch({ bold: !active.bold })}
@@ -2936,25 +2980,27 @@ export default function PostStudio({
                     value={active.color}
                     onChange={(c) => patch({ color: c })}
                   />
-                  <div className="ps-row">
-                    <button
-                      aria-pressed={!!active.outline}
-                      onClick={() =>
-                        patch({ outline: active.outline ? null : "#141521" })
-                      }
-                    >
-                      Outline
-                    </button>
-                    {active.outline && color("Edge", "outline")}
-                  </div>
-                  {active.outline && slider("Edge width", "outlineWidth", 8.5, 2, 22, 0.5, "%")}
-                  {slider("Line gap", "lineHeight", 1, 0.8, 1.8, 0.05)}
-                  {slider("Spacing", "letterSpacing", 0, -4, 18, 1, "px")}
-                  {slider("Curve", "curve", 0, -100, 100, 1, "%")}
+                  <Fold title="Outline, curve & spacing">
+                    <div className="ps-row">
+                      <button
+                        aria-pressed={!!active.outline}
+                        onClick={() =>
+                          patch({ outline: active.outline ? null : "#141521" })
+                        }
+                      >
+                        Outline
+                      </button>
+                      {active.outline && color("Edge", "outline")}
+                    </div>
+                    {active.outline && slider("Edge width", "outlineWidth", 8.5, 2, 22, 0.5, "%")}
+                    {slider("Line gap", "lineHeight", 1, 0.8, 1.8, 0.05)}
+                    {slider("Spacing", "letterSpacing", 0, -4, 18, 1, "px")}
+                    {slider("Curve", "curve", 0, -100, 100, 1, "%")}
+                  </Fold>
                 </>
               )}
 
-              {active.type === "photo" && (
+              {activeEditTab === "Style" && active.type === "photo" && (
                 <>
                   <div className="ps-row">
                     <button className="ps-cta" onClick={() => openFile("replace")}>
@@ -2964,39 +3010,65 @@ export default function PostStudio({
                       Make sticker
                     </button>
                   </div>
+                  {choice("Frame", "frame", ["None", "White", "Polaroid", "Film"])}
+                  {choice("Shape", "mask", [
+                    "None",
+                    "Oval",
+                    "Pill",
+                    "Arch",
+                    "Torn",
+                    "Heart",
+                    "Star",
+                    "Blob",
+                  ])}
+                  <div className="ps-row">
+                    <button
+                      aria-pressed={(active.fit || "cover") === "cover"}
+                      onClick={() => patch({ fit: "cover" })}
+                    >
+                      Fill frame
+                    </button>
+                    <button
+                      aria-pressed={active.fit === "contain"}
+                      onClick={() => patch({ fit: "contain" })}
+                    >
+                      Fit inside
+                    </button>
+                  </div>
+                  {slider("Corners", "radius", 0, 0, 140, 1, "px")}
                   {active.src && (
-                    <div className="ps-row">
+                    <Fold title="Extract colors">
                       <button
                         onClick={() =>
                           run(async () => {
                             const cols = await extractImagePalette(active.src, 5);
                             setExtractedPalette(cols);
-                            note("Palette extracted — tap a color to apply as paper.");
+                            note("Tap a swatch to set paper color.");
                           })
                         }
                       >
                         Palette from photo
                       </button>
-                    </div>
-                  )}
-                  {extractedPalette.length > 0 && (
-                    <div className="ps-swatches" role="group" aria-label="Extracted photo palette">
-                      {extractedPalette.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          title={`Set paper to ${c}`}
-                          aria-label={`Set paper to ${c}`}
-                          style={{ background: c }}
-                          onClick={() => edit({ bg: c })}
-                        />
-                      ))}
-                    </div>
+                      {extractedPalette.length > 0 && (
+                        <div className="ps-swatches" role="group" aria-label="Extracted photo palette">
+                          {extractedPalette.map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              title={`Set paper to ${c}`}
+                              aria-label={`Set paper to ${c}`}
+                              style={{ background: c }}
+                              onClick={() => edit({ bg: c })}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </Fold>
                   )}
                 </>
               )}
 
-              {active.type === "scrap" && (
+              {activeEditTab === "Style" && active.type === "scrap" && (
                 <>
                   {color("Colour", "color")}
                   <SwatchRow
@@ -3005,7 +3077,7 @@ export default function PostStudio({
                     onChange={(c) => patch({ color: c })}
                   />
                   {active.scrap === "Tape" && (
-                    <div className="ps-row" role="group" aria-label="Washi tape pattern">
+                    <div className="ps-row ps-wrap" role="group" aria-label="Washi tape pattern">
                       {["stripes", "dots", "grid", "gingham", "hearts"].map((pat) => (
                         <button
                           key={pat}
@@ -3043,171 +3115,13 @@ export default function PostStudio({
                 </>
               )}
 
-              <div className="ps-row">
-                <button disabled={activeIdx <= 0} onClick={() => sendTo("back")}>
-                  Back
-                </button>
-                <button disabled={activeIdx <= 0} onClick={() => reorder(-1)}>
-                  Lower
-                </button>
-                <button
-                  disabled={activeIdx >= layers.length - 1}
-                  onClick={() => reorder(1)}
-                >
-                  Raise
-                </button>
-                <button
-                  disabled={activeIdx >= layers.length - 1}
-                  onClick={() => sendTo("front")}
-                >
-                  Front
-                </button>
-              </div>
-              <div className="ps-row">
-                <button onClick={duplicateActive}>Copy</button>
-                <button className="is-danger" onClick={() => deleteLayer(active)}>
-                  Delete
-                </button>
-              </div>
-
-              <div className="ps-row" role="group" aria-label="Align to slide">
-                {[
-                  ["left", "⇤", "Align left"],
-                  ["centerX", "↔", "Center horizontally"],
-                  ["right", "⇥", "Align right"],
-                  ["top", "⤒", "Align top"],
-                  ["centerY", "↕", "Center vertically"],
-                  ["bottom", "⤓", "Align bottom"],
-                ].map(([mode, icon, lbl]) => (
-                  <button
-                    key={mode}
-                    aria-label={lbl}
-                    title={lbl}
-                    onClick={() => patch(alignLayer(active, mode, height, count))}
-                  >
-                    {icon}
-                  </button>
-                ))}
-              </div>
-
-              <Slider
-                label="Size"
-                min={35}
-                max={Math.max(2400, active.w)}
-                unit="px"
-                value={active.w}
-                change={(w) => patch({ w, h: (w * active.h) / active.w }, "size")}
-              />
-              {slider("Rotate", "angle", 0, -180, 180, 1, "°")}
-              {slider("Opacity", "opacity", 100, 0, 100, 1, "%")}
-              {choice("Blend", "blend", [
-                "source-over",
-                "multiply",
-                "screen",
-                "overlay",
-                "soft-light",
-              ])}
-              <div className="ps-row">
-                <button
-                  aria-pressed={!!active.flip}
-                  disabled={active.type === "text"}
-                  onClick={() => patch({ flip: !active.flip })}
-                >
-                  Flip H
-                </button>
-                <button
-                  aria-pressed={!!active.flipY}
-                  disabled={active.type === "text"}
-                  onClick={() => patch({ flipY: !active.flipY })}
-                >
-                  Flip V
-                </button>
-                <button
-                  aria-pressed={!!active.shadow}
-                  onClick={() => patch({ shadow: !active.shadow })}
-                >
-                  Shadow
-                </button>
-              </div>
-              {count > 1 && (
-                <button
-                  onClick={() => {
-                    const curPage = active.page ?? pageOf(active.x, count);
-                    const dest = (curPage + 1) % count;
-                    const relX = active.x - curPage * 1080;
-                    const hasThreads = (project.threads || []).some(
-                      (t) => t.a === active.id || t.b === active.id,
-                    );
-                    if (
-                      independent &&
-                      hasThreads &&
-                      !window.confirm("Moving this layer to another slide will remove its threads. Continue?")
-                    )
-                      return;
-                    patch({
-                      x: dest * 1080 + clamp(relX, 1, 1079),
-                      page: independent ? dest : undefined,
-                    });
-                    navigate(dest);
-                    select(active.id);
-                  }}
-                >
-                  Move to slide {(((active.page ?? pageOf(active.x, count)) + 1) % count) + 1} →
-                </button>
+              {activeEditTab === "Style" && !["text", "photo", "scrap"].includes(active.type) && (
+                <small>Use Arrange to resize, rotate, blend, or align this layer.</small>
               )}
 
-              {active.type === "photo" && (
+              {activeEditTab === "Adjust" && active.type === "photo" && (
                 <>
-                  {choice("Frame", "frame", ["None", "White", "Polaroid", "Film"])}
-                  {choice("Shape", "mask", [
-                    "None",
-                    "Oval",
-                    "Pill",
-                    "Arch",
-                    "Torn",
-                    "Heart",
-                    "Star",
-                    "Blob",
-                  ])}
                   <div className="ps-row">
-                    <button
-                      aria-pressed={(active.fit || "cover") === "cover"}
-                      onClick={() => patch({ fit: "cover" })}
-                    >
-                      Fill
-                    </button>
-                    <button
-                      aria-pressed={active.fit === "contain"}
-                      onClick={() => patch({ fit: "contain" })}
-                    >
-                      Fit
-                    </button>
-                  </div>
-                  {slider("Corners", "radius", 0, 0, 140, 1, "px")}
-                  <div className="ps-row">
-                    <b>Crop</b>
-                    <div className="ps-space" />
-                    <button
-                      onClick={() => patch({ zoom: 1, panX: 0, panY: 0, fit: "cover" })}
-                    >
-                      Reset
-                    </button>
-                  </div>
-                  {slider("Width", "w", 800, 50, Math.max(2400, active.w), 1, "px")}
-                  {slider("Height", "h", 800, 50, Math.max(2400, active.h), 1, "px")}
-                  <Slider
-                    label="Zoom"
-                    min={100}
-                    max={300}
-                    unit="%"
-                    value={(active.zoom ?? 1) * 100}
-                    change={(v) => patch({ zoom: v / 100 }, "zoom")}
-                  />
-                  {slider("Pan X", "panX", 0, -100, 100, 1, "%")}
-                  {slider("Pan Y", "panY", 0, -100, 100, 1, "%")}
-                  <div className="ps-row">
-                    <b>Adjust</b>
-                    <div className="ps-space" />
                     <button
                       className="ps-compare-btn"
                       aria-pressed={!!active.compareOriginal}
@@ -3222,7 +3136,7 @@ export default function PostStudio({
                         })
                       }
                     >
-                      {active.compareOriginal ? "Show edited" : "Compare"}
+                      {active.compareOriginal ? "Show edited" : "Compare original"}
                     </button>
                     <button
                       onClick={() =>
@@ -3257,9 +3171,139 @@ export default function PostStudio({
                   {slider("Contrast", "contrast", 100, 0, 200, 1, "%")}
                   {slider("Saturation", "saturation", 100, 0, 200, 1, "%")}
                   {slider("Warmth", "warmth", 0, -100, 100, 1)}
-                  {slider("Fade", "fade", 0, 0, 100, 1, "%")}
-                  {slider("Vignette", "vignette", 0, 0, 100, 1, "%")}
-                  {slider("Grain", "grain", 0, 0, 100, 1, "%")}
+                  <Fold title="Film look (fade, vignette, grain)">
+                    {slider("Fade", "fade", 0, 0, 100, 1, "%")}
+                    {slider("Vignette", "vignette", 0, 0, 100, 1, "%")}
+                    {slider("Grain", "grain", 0, 0, 100, 1, "%")}
+                  </Fold>
+                  <Fold title="Crop & zoom">
+                    <button
+                      onClick={() => patch({ zoom: 1, panX: 0, panY: 0, fit: "cover" })}
+                    >
+                      Reset crop
+                    </button>
+                    {slider("Width", "w", 800, 50, Math.max(2400, active.w), 1, "px")}
+                    {slider("Height", "h", 800, 50, Math.max(2400, active.h), 1, "px")}
+                    <Slider
+                      label="Zoom"
+                      min={100}
+                      max={300}
+                      unit="%"
+                      value={(active.zoom ?? 1) * 100}
+                      change={(v) => patch({ zoom: v / 100 }, "zoom")}
+                    />
+                    {slider("Pan X", "panX", 0, -100, 100, 1, "%")}
+                    {slider("Pan Y", "panY", 0, -100, 100, 1, "%")}
+                  </Fold>
+                </>
+              )}
+
+              {activeEditTab === "Arrange" && (
+                <>
+                  <div className="ps-row" role="group" aria-label="Align to slide">
+                    {[
+                      ["left", "⇤", "Align left"],
+                      ["centerX", "↔", "Center horizontally"],
+                      ["right", "⇥", "Align right"],
+                      ["top", "⤒", "Align top"],
+                      ["centerY", "↕", "Center vertically"],
+                      ["bottom", "⤓", "Align bottom"],
+                    ].map(([mode, icon, lbl]) => (
+                      <button
+                        key={mode}
+                        aria-label={lbl}
+                        title={lbl}
+                        onClick={() => patch(alignLayer(active, mode, height, count))}
+                      >
+                        {icon}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="ps-row">
+                    <button disabled={activeIdx <= 0} onClick={() => sendTo("back")}>
+                      Back
+                    </button>
+                    <button disabled={activeIdx <= 0} onClick={() => reorder(-1)}>
+                      Lower
+                    </button>
+                    <button
+                      disabled={activeIdx >= layers.length - 1}
+                      onClick={() => reorder(1)}
+                    >
+                      Raise
+                    </button>
+                    <button
+                      disabled={activeIdx >= layers.length - 1}
+                      onClick={() => sendTo("front")}
+                    >
+                      Front
+                    </button>
+                  </div>
+                  <Slider
+                    label="Size"
+                    min={35}
+                    max={Math.max(2400, active.w)}
+                    unit="px"
+                    value={active.w}
+                    change={(w) => patch({ w, h: (w * active.h) / active.w }, "size")}
+                  />
+                  {slider("Rotate", "angle", 0, -180, 180, 1, "°")}
+                  {slider("Opacity", "opacity", 100, 0, 100, 1, "%")}
+                  {choice("Blend", "blend", [
+                    "source-over",
+                    "multiply",
+                    "screen",
+                    "overlay",
+                    "soft-light",
+                  ])}
+                  <div className="ps-row">
+                    <button
+                      aria-pressed={!!active.flip}
+                      disabled={active.type === "text"}
+                      onClick={() => patch({ flip: !active.flip })}
+                    >
+                      Flip H
+                    </button>
+                    <button
+                      aria-pressed={!!active.flipY}
+                      disabled={active.type === "text"}
+                      onClick={() => patch({ flipY: !active.flipY })}
+                    >
+                      Flip V
+                    </button>
+                    <button
+                      aria-pressed={!!active.shadow}
+                      onClick={() => patch({ shadow: !active.shadow })}
+                    >
+                      Shadow
+                    </button>
+                  </div>
+                  {count > 1 && (
+                    <button
+                      onClick={() => {
+                        const curPage = active.page ?? pageOf(active.x, count);
+                        const dest = (curPage + 1) % count;
+                        const relX = active.x - curPage * 1080;
+                        const hasThreads = (project.threads || []).some(
+                          (t) => t.a === active.id || t.b === active.id,
+                        );
+                        if (
+                          independent &&
+                          hasThreads &&
+                          !window.confirm("Moving this layer to another slide will remove its threads. Continue?")
+                        )
+                          return;
+                        patch({
+                          x: dest * 1080 + clamp(relX, 1, 1079),
+                          page: independent ? dest : undefined,
+                        });
+                        navigate(dest);
+                        select(active.id);
+                      }}
+                    >
+                      Move to slide {(((active.page ?? pageOf(active.x, count)) + 1) % count) + 1} →
+                    </button>
+                  )}
                 </>
               )}
             </>
