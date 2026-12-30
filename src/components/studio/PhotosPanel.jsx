@@ -1,0 +1,215 @@
+import React from "react";
+import { sceneUrls } from "../../lib/city";
+import { formatDateStamp } from "../../lib/postPhase3.mjs";
+import { inviteLink } from "../../lib/links.mjs";
+import { Fold } from "./StudioControls";
+
+export default function PhotosPanel({
+  photos,
+  layers,
+  height,
+  handle,
+  posts,
+  filteredPosts,
+  inboxFilter,
+  onSetInboxFilter,
+  pack,
+  variant,
+  panoSlices,
+  onSetPanoSlices,
+  onUpload,
+  onCamera,
+  onAutoLayout,
+  onOpenPano,
+  onInsert,
+  onRun,
+  onAddImage,
+  onInbox,
+  onInboxPhotoOnly,
+  onNote,
+}) {
+  return (
+    <>
+      <div className="ps-row">
+        <button className="ps-cta" onClick={onUpload}>
+          + Upload
+        </button>
+        <button onClick={onCamera}>Camera</button>
+      </div>
+      <button
+        disabled={!photos.length}
+        onClick={() => {
+          const hasExtras = layers.some(
+            (l) => l.type === "text" || l.type === "sticker" || l.type === "scrap",
+          );
+          if (
+            hasExtras &&
+            !window.confirm(
+              "Auto layout rebuilds the collage from your photos. Continue?",
+            )
+          )
+            return;
+          onAutoLayout();
+        }}
+      >
+        Auto layout · {photos.length} photos
+      </button>
+      <Fold title="Panorama & invite QR">
+        <div className="ps-row">
+          <button onClick={onOpenPano}>Split panorama</button>
+          <select
+            aria-label="Panorama slices"
+            value={panoSlices}
+            onChange={(e) => onSetPanoSlices(+e.target.value)}
+          >
+            {[2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n} slides
+              </option>
+            ))}
+          </select>
+        </div>
+        {handle && (
+          <button
+            onClick={() => {
+              const url = inviteLink(location.origin + "/w/" + handle);
+              onInsert({
+                type: "qr",
+                url,
+                w: 420,
+                h: 420,
+                bg: "#ffe9cb",
+                fg: "#101421",
+                shadow: true,
+              });
+              onNote("Added guest invite QR card.");
+            }}
+          >
+            + Invite QR code
+          </button>
+        )}
+        <small>You can also drag & drop files or paste with Ctrl+V.</small>
+      </Fold>
+      <b>Memories</b>
+      {posts.length > 0 && (
+        <div className="ps-filter-row" role="group" aria-label="Filter memories">
+          {["All", "Note", "Photo", "Voice", "Doodle"].map((t) => (
+            <button
+              key={t}
+              aria-pressed={inboxFilter === t}
+              onClick={() => onSetInboxFilter(t)}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      {!filteredPosts.length && (
+        <small>
+          {handle
+            ? posts.length
+              ? `No ${inboxFilter.toLowerCase()} memories.`
+              : "Your wall has no memories yet."
+            : "Open Studio from your wall to add your saved memories."}
+        </small>
+      )}
+      <div className="ps-mem-grid">
+        {filteredPosts.map((p) => (
+          <div key={p.id} className="ps-mem-wrap">
+            <button
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData(
+                  "application/x-poster-asset",
+                  JSON.stringify({ kind: "inbox", id: p.id }),
+                );
+                e.dataTransfer.effectAllowed = "copy";
+              }}
+              className="ps-mem-tile"
+              style={{
+                background: p.style?.paper || "#ffe9cb",
+                color: p.style?.ink || "#252033",
+              }}
+              onClick={() => onRun(() => onInbox(p))}
+            >
+              {["Photo", "Doodle"].includes(p.type) && p.src ? (
+                <img src={p.src} alt="" />
+              ) : (
+                <span>{(p.text || p.type).slice(0, 48)}</span>
+              )}
+              <small>{p.author || p.type}</small>
+            </button>
+            {["Photo", "Doodle"].includes(p.type) && p.src && (
+              <button
+                className="ps-mem-sub"
+                onClick={() => onRun(() => onInboxPhotoOnly(p))}
+              >
+                Image only
+              </button>
+            )}
+            {p.type === "Voice" && (
+              <button
+                className="ps-mem-sub"
+                onClick={() =>
+                  onInsert({
+                    type: "cassette",
+                    w: 760,
+                    h: 380,
+                    title: (p.text || "Voice memo").slice(0, 42),
+                    author: p.author || "Anonymous",
+                    seconds: Number(p.seconds) || 0,
+                    accent: "#f68449",
+                    shadow: true,
+                  })
+                }
+              >
+                Cassette card
+              </button>
+            )}
+            {p.created && (
+              <button
+                className="ps-mem-sub"
+                onClick={() =>
+                  onInsert({
+                    type: "text",
+                    text: formatDateStamp(p.created),
+                    font: "monospace",
+                    bold: true,
+                    color: "#ff8c42",
+                    shadow: true,
+                    w: 360,
+                    h: 72,
+                    letterSpacing: 4,
+                    y: height - 90,
+                  })
+                }
+              >
+                Date stamp
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      <b>Pixel scenes</b>
+      <div className="ps-scenes ps-backdrops">
+        {Object.entries(sceneUrls).map(([name, src]) => (
+          <button
+            key={name}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData(
+                "application/x-poster-asset",
+                JSON.stringify({ kind: "photo", src }),
+              );
+              e.dataTransfer.effectAllowed = "copy";
+            }}
+            onClick={() => onRun(() => onAddImage(src))}
+          >
+            <img alt={name} src={src} loading="lazy" />
+            {name}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

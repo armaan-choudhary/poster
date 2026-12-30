@@ -2524,22 +2524,62 @@ dialog.yd-dialog::backdrop {
 }
 
 /* Layers upgrades */
-.ps-layers-meta {
+.ps-panel .ps-row.ps-layers-meta {
   align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.ps-seg-mini {
+.ps-panel .ps-row.ps-layers-meta > * {
+  flex: 0 0 auto;
+  padding: 0;
+}
+
+.ps-panel .ps-row.ps-layers-meta > .ps-space {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ps-panel .ps-row.ps-layers-meta > .ps-chip {
+  padding: 5px 10px;
+  font-size: 12px;
+  min-height: 30px;
+}
+
+.ps-panel .ps-row.ps-layers-meta > small {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.ps-panel .ps-seg-mini {
   display: inline-flex;
+  align-items: stretch;
+  padding: 0;
   border: 1px solid var(--ui-border, #2a3045);
-  border-radius: 6px;
+  border-radius: 7px;
   overflow: hidden;
+  background: var(--ui-surface-2, #181c2b);
 }
 
-.ps-seg-mini button {
+.ps-panel .ps-seg-mini button {
+  flex: 0 0 auto;
   border: 0;
   border-radius: 0;
-  font-size: 11px;
-  padding: 4px 8px;
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 12px;
+  line-height: 1.1;
+  white-space: nowrap;
+  background: transparent;
+}
+
+.ps-panel .ps-seg-mini button + button {
+  border-left: 1px solid var(--ui-border, #2a3045);
+}
+
+.ps-panel .ps-seg-mini button[aria-pressed="true"] {
+  background: var(--ui-accent, #f68449);
+  color: #16111c;
 }
 
 .ps-layer-group-row {
