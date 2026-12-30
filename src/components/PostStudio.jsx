@@ -50,6 +50,7 @@ import { inviteLink } from "../lib/links.mjs";
 import IgPreviewModal from "./IgPreviewModal";
 import YearlyDumpModal from "./YearlyDumpModal";
 import { randomizeYearlyDump } from "../lib/yearlyDump.mjs";
+import { STORY_PRESETS, buildStoryPreset } from "../lib/storyPresets.mjs";
 import {
   MAX_SLIDES,
   alignLayer,
@@ -284,8 +285,9 @@ export default function PostStudio({
   close,
   ref,
   visible,
-  switchMode,
   onPinToWall,
+  initialStoryPreset = null,
+  initialPost = null,
 }) {
   const scope = handle ? "wall:" + handle : "standalone";
   const area = useRef(),
@@ -312,7 +314,22 @@ export default function PostStudio({
   const [panel, resizePanel] = useState("normal");
   const [pan, panning] = useState(false);
   const [spacePan, setSpacePan] = useState(false);
-  const [project, set] = useState(starter),
+  const [project, set] = useState(() => {
+    if (initialStoryPreset) {
+      const url = handle ? inviteLink(location.origin + "/w/" + handle) : "";
+      return {
+        ...blank(),
+        ...buildStoryPreset(initialStoryPreset, {
+          posts,
+          initialPost,
+          handle: handle || "poster",
+          inviteUrl: url,
+          makeId: uid,
+        }),
+      };
+    }
+    return starter();
+  }),
     [selected, select] = useState(null),
     [tool, setTool] = useState("Design"),
     [index, go] = useState(0),
@@ -422,7 +439,7 @@ export default function PostStudio({
         if (all === null) saving("Local storage unavailable");
         else {
           listing(all);
-          if (all.length) set(all[0]);
+          if (all.length && !initialStoryPreset) set(all[0]);
         }
         setSharedStickers(lib);
       })
@@ -1448,12 +1465,16 @@ export default function PostStudio({
       }}
     >
       <StudioBar
-        post
-        title={project.name || "Untitled post"}
-        switchMode={(next) => {
+        post={height !== 1920}
+        title={project.name || (height === 1920 ? "Untitled story" : "Untitled post")}
+        switchMode={(wantPost) => {
           if (busy) return;
-          if (!next) persist();
-          switchMode(next);
+          const nextH = wantPost ? 1350 : 1920;
+          if (height !== nextH) {
+            edit(resizePost(project, nextH));
+            magnify(1);
+            note(wantPost ? "Switched to 4:5 Post" : "Switched to 9:16 Story");
+          }
         }}
         close={leave}
         undo={history.current.past.length ? () => undo(false) : null}
@@ -1712,14 +1733,23 @@ export default function PostStudio({
                   />
                   {safeZone && (
                     <div className="ps-safe-overlay" aria-hidden="true">
-                      <div className="ps-safe-margin" />
-                      {height > 1080 && (
-                        <div
-                          className="ps-safe-square"
-                          style={{
-                            height: `${(1080 / height) * 100}%`,
-                          }}
-                        />
+                      {height === 1920 ? (
+                        <>
+                          <div className="ps-safe-story-top"><span>IG Story header</span></div>
+                          <div className="ps-safe-story-bot"><span>Reply &amp; stickers</span></div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="ps-safe-margin" />
+                          {height > 1080 && (
+                            <div
+                              className="ps-safe-square"
+                              style={{
+                                height: `${(1080 / height) * 100}%`,
+                              }}
+                            />
+                          )}
+                        </>
                       )}
                     </div>
                   )}
@@ -1977,19 +2007,27 @@ export default function PostStudio({
           </small>
         </section>
 
-        <nav className="ps-tools" role="tablist" aria-label="Post tools">
+        <nav className="ps-tools" role="tablist" aria-label="Studio tools">
           {tools.map((t, i) => {
             const activeTab = !closed && (t === tab || (t === "Layers" && tab === "Edit"));
+            const badge =
+              t === "Layers" && layers.length > 0
+                ? layers.length
+                : t === "Threads" && (project.threads?.length || 0) > 0
+                  ? project.threads.length
+                  : 0;
             return (
               <button
                 key={t}
                 role="tab"
+                title={t}
                 aria-selected={activeTab}
                 aria-pressed={activeTab}
                 onClick={() => menus(t)}
               >
                 <b>{["▦", "▧", "Aa", "✦", "✎", "⌁", "▤"][i]}</b>
                 <span>{t}</span>
+                {badge > 0 && <em className="ps-rail-badge">{badge}</em>}
               </button>
             );
           })}
@@ -2582,6 +2620,53 @@ export default function PostStudio({
                       </button>
                     )}
                   </div>
+                  <Fold title="Quick Story presets (9:16)" badge={STORY_PRESETS.length}>
+                    <div className="ps-story-grid">
+                      {STORY_PRESETS.map((preset) => (
+                        <button
+                          key={preset}
+                          onClick={() => {
+                            if (
+                              layers.length > 0 &&
+                              !project.demo &&
+                              !window.confirm(`Load the ${preset} Story preset? (You can Undo afterward.)`)
+                            )
+                              return;
+                            const url = handle ? inviteLink(location.origin + "/w/" + handle) : "";
+                            edit(
+                              buildStoryPreset(preset, {
+                                posts,
+                                initialPost,
+                                handle: handle || "poster",
+                                inviteUrl: url,
+                                makeId: uid,
+                              }),
+                            );
+                            navigate(0);
+                            note(`Loaded ${preset} Story.`);
+                          }}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                  </Fold>
+                  <Fold title="Canvas size shortcuts">
+                    <div className="ps-story-grid">
+                      {Object.entries(ratios).map(([lbl, hVal]) => (
+                        <button
+                          key={lbl}
+                          aria-pressed={height === hVal}
+                          onClick={() => {
+                            edit(resizePost(project, hVal));
+                            magnify(1);
+                          }}
+                        >
+                          {lbl === "1920" ? "9:16" : lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </Fold>
                   <small>
                     Templates rebuild the layout from your photos. Double-tap any photo to replace it. Variation updates the active theme style immediately.
                   </small>

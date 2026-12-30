@@ -933,6 +933,22 @@ export async function exportSlides(project, options = {}) {
   return { shared: false, count: files.length, filename };
 }
 
+export async function copySlideToClipboard(project, index = 0) {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+    throw new Error("Clipboard image copy isn't supported in this browser.");
+  }
+  const base = {
+    ...project,
+    layers: project.layers.map((l) => (l.compareOriginal ? { ...l, compareOriginal: false } : l)),
+  };
+  const canvas = document.createElement("canvas");
+  await renderSlide(canvas, base, index, 1080);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("Could not copy image.");
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+  return true;
+}
+
 export async function exportPrintSheet(project, { onProgress } = {}) {
   const sheetW = 2480;
   const sheetH = 3508;

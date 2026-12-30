@@ -1,4 +1,4 @@
-export const ratios = { "4:3": 810, "1:1": 1080, "3:4": 1440, "4:5": 1350 };
+export const ratios = { "9:16": 1920, "4:5": 1350, "3:4": 1440, "1:1": 1080, "4:3": 810 };
 export const MAX_SLIDES = 20;
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
 export const pageOf = (x, count) => clamp(Math.floor(x / 1080), 0, count - 1);

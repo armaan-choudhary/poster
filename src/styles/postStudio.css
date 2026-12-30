@@ -1735,3 +1735,95 @@ dialog.yd-dialog::backdrop {
 .yd-actions button {
   flex: 1;
 }
+
+/* Unified Studio sidebars, rail badges, Story safe zones & preset grids */
+.studio-root {
+  --studio-columns: 92px minmax(0, 1fr) clamp(348px, 27vw, 412px);
+}
+
+.ps .ps-tools button {
+  position: relative;
+}
+
+.ps-rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #f68449;
+  color: #16111c;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  border: 1px solid #0f1322;
+}
+
+.ps .ps-tools button[aria-pressed="true"] .ps-rail-badge {
+  background: #16111c;
+  color: #ffe9cb;
+  border-color: #ffae78;
+}
+
+.ps-safe-story-top,
+.ps-safe-story-bot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  background: #ff576824;
+  color: #ffd3d8;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.ps-safe-story-top {
+  top: 0;
+  height: 11.45%;
+  border-bottom: 1.5px dashed #ff8290cc;
+}
+
+.ps-safe-story-bot {
+  bottom: 0;
+  height: 15.62%;
+  border-top: 1.5px dashed #ff8290cc;
+}
+
+.ps-story-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ps .ps-story-grid button {
+  min-height: 34px;
+  padding: 5px 6px;
+  font-size: 12.5px;
+}
+
+@media (min-width: 860px) {
+  .studio-root > .ps > .studio-bar {
+    padding: 10px 16px;
+    background: #0d111e;
+    border-bottom: 1px solid #2b334c;
+  }
+
+  .ps .ps-tools {
+    background: #0d111e;
+    border-right: 1px solid #2b334c;
+    padding: 12px 8px;
+    gap: 8px;
+  }
+
+  .ps .ps-panel {
+    background: #0f1322;
+    border-left: 1px solid #2b334c;
+    padding: 16px;
+    gap: 12px;
+  }
+}

@@ -1,5 +1,5 @@
 import React from "react";
-import { exportCarouselVideo, exportPrintSheet } from "../lib/postRender";
+import { copySlideToClipboard, exportCarouselVideo, exportPrintSheet } from "../lib/postRender";
 import { buildCaption } from "../lib/postStudioExtras.mjs";
 
 export default function PostExportPopover({
@@ -93,6 +93,18 @@ export default function PostExportPopover({
       <div className="ps-row">
         <button className="ps-cta" disabled={busy} onClick={() => onExport(false)}>
           ↓ Save {count > 1 && !exportCurrentOnly ? "ZIP" : exportFmt.toUpperCase()}
+        </button>
+        <button
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await copySlideToClipboard(project, page);
+              onClose();
+              note(`Copied slide ${page + 1} PNG!`);
+            })
+          }
+        >
+          Copy PNG
         </button>
         <button disabled={busy} onClick={() => onExport(true)}>
           Share ↗
