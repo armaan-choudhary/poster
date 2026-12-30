@@ -51,6 +51,11 @@ export default function ColorButton({ value, label, onChange, className = "color
   </>;
 }
 
+const quickSwatches = [
+  "#faf3df", "#fff8ed", "#171928", "#f68449", "#e55545",
+  "#f6cb69", "#9edbc5", "#89c2ff", "#b9a3ed", "#ff7094",
+];
+
 function ColorEditor({ value, label, onChange, dismiss }) {
   const dialog = useRef(null);
   useLayoutEffect(() => { dialog.current.showModal(); }, []);
@@ -75,6 +80,14 @@ function ColorEditor({ value, label, onChange, dismiss }) {
         }}
         onClick={e => e.stopPropagation()}>
         <strong>{label}</strong>
+        <div className="color-swatches" role="group" aria-label="Quick swatches">
+          {quickSwatches.map(c => (
+            <button key={c} type="button" aria-label={"Choose " + c}
+              aria-pressed={hex.toLowerCase() === c}
+              style={{background: c}}
+              onClick={() => input(c)} />
+          ))}
+        </div>
         <div className="color-value">
           <i style={{background: valid ? hex : value}} />
           {window.EyeDropper && <button type="button" aria-label="Sample screen colour"

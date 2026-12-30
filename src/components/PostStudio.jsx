@@ -1,4 +1,3 @@
-import { backdropStack } from "../lib/postProject.mjs";
 import ColorButton from "./ColorButton";
 import { tiles } from "../lib/wallpaper";
 import StudioThreads, { useThreads } from "./StudioThreads";
@@ -14,19 +13,47 @@ import React, {
   useState,
   useMemo,
 } from "react";
-import { compose, packs } from "../lib/postTemplates.mjs";
-import { renderSlide, exportSlides } from "../lib/postRender";
 import {
-  clamp,
-  samePreview,
-  ratios,
+  applyThemeStyle,
+  compose,
+  gradientPresets,
+  packs,
+  textPresets,
+} from "../lib/postTemplates.mjs";
+import {
+  drawScrapPreview,
+  exportSlides,
+  photoFilters,
+  renderSlide,
+} from "../lib/postRender";
+import {
+  MAX_SLIDES,
+  alignLayer,
+  backdropStack,
   changeMode,
-  resizePost,
-  removeSlide,
-  pageOf,
+  clamp,
+  contrastInk,
+  duplicateSlide,
   hit,
+  isDarkColor,
+  moveSlide,
+  pageOf,
+  ratios,
+  removeSlide,
+  resizePost,
+  samePreview,
+  slideBgOf,
+  snapAngle,
+  toSingleMode,
 } from "../lib/postProject.mjs";
-import { drafts } from "../lib/postDrafts";
+import {
+  deleteDraft,
+  drafts,
+  duplicateDraft,
+  loadStickerLibrary,
+  removeStickerFromLibrary,
+  saveStickerToLibrary,
+} from "../lib/postDrafts";
 import { sceneUrls } from "../lib/city";
 import { paint, loadImage } from "../lib/art";
 import { StickerPicker } from "./Sticker";
@@ -36,6 +63,25 @@ import "../styles/postStudio.css";
 
 const uid = () => crypto.randomUUID();
 const sample = [sceneUrls.Rain, sceneUrls.Sunset, sceneUrls.Train];
+const fontList = [
+  "Pixelify Sans",
+  "Georgia",
+  "Arial",
+  "monospace",
+  "cursive",
+  "Impact",
+];
+const quickColors = [
+  "#faf3df",
+  "#1c1824",
+  "#f68449",
+  "#ff7094",
+  "#b9a3ed",
+  "#9edbc5",
+  "#f6cb69",
+  "#89c2ff",
+  "#ffffff",
+];
 const blank = () => ({
   id: uid(),
   name: "Untitled post",
@@ -73,7 +119,24 @@ const scrapSizes = {
   Arrow: [360, 155],
   Star: [240, 240],
 };
+
+function relativeTime(ts) {
+  if (!ts) return "";
+  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (sec < 60) return "just now";
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  const days = Math.floor(hr / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
 async function readPhoto(file) {
+  if (/heic|heif/i.test(file.type || file.name)) {
+    throw new Error("HEIC photos aren't supported here. Export as JPEG or PNG first.");
+  }
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -84,14 +147,16 @@ async function readPhoto(file) {
     c.width = Math.max(1, Math.round(img.width * s));
     c.height = Math.max(1, Math.round(img.height * s));
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL(
-      file.type === "image/png" ? "image/png" : "image/webp",
-      0.93,
-    );
+    if (file.type === "image/png") return c.toDataURL("image/png");
+    const webp = c.toDataURL("image/webp", 0.92);
+    // Avoid huge uncompressed PNG fallback on browsers lacking WebP encoding.
+    if (webp.startsWith("data:image/webp")) return webp;
+    return c.toDataURL("image/jpeg", 0.92);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
+
 const Preview = React.memo(function Preview({ project, index = 0, width = 200 }) {
   const ref = useRef();
   useEffect(() => {
@@ -102,7 +167,9 @@ const Preview = React.memo(function Preview({ project, index = 0, width = 200 })
       if (!canvas) return;
       renderSlide(canvas, project, index, width, signal)
         .then(() => {
-          if (!signal.aborted) canvas.removeAttribute("aria-label");
+          if (!signal.aborted) {
+            canvas.setAttribute("aria-label", `Slide ${index + 1} preview`);
+          }
         })
         .catch(() => {
           if (!signal.aborted) canvas.setAttribute("aria-label", "Preview unavailable");
@@ -115,26 +182,40 @@ const Preview = React.memo(function Preview({ project, index = 0, width = 200 })
   }, [project, index, width]);
   return <canvas ref={ref} style={{ aspectRatio: 1080 / project.height }} />;
 }, samePreview);
-function Slider({ label, value, min = 0, max = 100, change }) {
+
+function ScrapIcon({ kind, color = "#ed7147" }) {
+  const ref = useRef();
+  useEffect(() => {
+    if (ref.current) drawScrapPreview(ref.current, kind, color);
+  }, [kind, color]);
+  return <canvas ref={ref} width="84" height="56" aria-hidden="true" />;
+}
+
+function Slider({ label, value, min = 0, max = 100, step = 1, unit = "", change }) {
   return (
     <label className="ps-range">
-      {label}
+      <span>{label}</span>
       <input
         type="range"
         aria-label={label}
         min={min}
         max={max}
+        step={step}
         value={value}
         onChange={(e) => change(+e.target.value)}
       />
-      <output>{Math.round(value)}</output>
+      <output>
+        {step < 1 ? Number(value).toFixed(2) : Math.round(value)}
+        {unit}
+      </output>
     </label>
   );
 }
+
 function Choice({ label, value, values, change }) {
   return (
     <label className="ps-choice">
-      {label}
+      <span>{label}</span>
       <select value={value} onChange={(e) => change(e.target.value)}>
         {values.map((v) => (
           <option key={v}>{v}</option>
@@ -143,6 +224,24 @@ function Choice({ label, value, values, change }) {
     </label>
   );
 }
+
+function SwatchRow({ label, value, onChange, colors = quickColors }) {
+  return (
+    <div className="ps-swatches" role="group" aria-label={label + " swatches"}>
+      {colors.map((c) => (
+        <button
+          key={c}
+          type="button"
+          aria-label={`${label} ${c}`}
+          aria-pressed={(value || "").toLowerCase() === c.toLowerCase()}
+          style={{ background: c }}
+          onClick={() => onChange(c)}
+        />
+      ))}
+    </div>
+  );
+}
+
 export default function PostStudio({
   posts = [],
   handle,
@@ -155,14 +254,25 @@ export default function PostStudio({
   const area = useRef(),
     track = useRef(),
     file = useRef(),
+    cameraInput = useRef(),
+    backdropFile = useRef(),
     action = useRef(),
     drag = useRef(),
-    history = useRef({ past: [], future: [] });
+    trashRef = useRef(),
+    textAreaRef = useRef(),
+    pageStripRef = useRef(),
+    hudTimer = useRef(null),
+    lastTap = useRef({ time: 0, id: null }),
+    history = useRef({ past: [], future: [], key: null, time: 0 }),
+    projectRef = useRef(null),
+    saveTimer = useRef(null);
   const fingers = useRef(new Map());
   const wheelEdit = useRef(null);
+
   const [designTab, setDesignTab] = useState("Paper");
   const [panel, resizePanel] = useState("normal");
   const [pan, panning] = useState(false);
+  const [spacePan, setSpacePan] = useState(false);
   const [project, set] = useState(starter),
     [selected, select] = useState(null),
     [tool, setTool] = useState("Design"),
@@ -175,28 +285,75 @@ export default function PostStudio({
     [zoom, magnify] = useState(1),
     [status, note] = useState(""),
     [list, listing] = useState([]),
+    [draftSearch, setDraftSearch] = useState(""),
+    [inboxFilter, setInboxFilter] = useState("All"),
+    [sharedStickers, setSharedStickers] = useState([]),
+    [exportOpen, setExportOpen] = useState(false),
+    [exportFmt, setExportFmt] = useState("png"),
+    [exportScale, setExportScale] = useState(1),
+    [exportCurrentOnly, setExportCurrentOnly] = useState(false),
+    [safeZone, setSafeZone] = useState(false),
+    [snapGuide, setSnapGuide] = useState({ x: false, y: false, angle: null }),
+    [hud, setHud] = useState(""),
+    [overTrash, setOverTrash] = useState(false),
+    [dropActive, setDropActive] = useState(false),
     [busy, wait] = useState(false),
+    [progress, setProgress] = useState(""),
     [loaded, ready] = useState(false),
     [saved, saving] = useState(""),
     [moving, move] = useState(false);
+
+  projectRef.current = project;
   const { height, count, layers, bg, independent } = project;
   const active = layers.find((l) => l.id === selected);
   const page = clamp(index, 0, count - 1);
+  const effectiveBg = slideBgOf(project, page);
   const width = Math.max(
     100,
     Math.floor(Math.min(size[0] - 36, ((size[1] - 32) * 1080) / height) * zoom),
   );
   const factor = width / 1080;
+  const isPanning = pan || spacePan;
+
+  const photos = useMemo(
+    () =>
+      layers
+        .filter((l) => l.type === "photo" && l.src && !l.example)
+        .map((l) => l.src),
+    [layers],
+  );
+  const previewPhotos = photos.length ? photos : sample;
+
   const templates = useMemo(
     () =>
       packs.map((name) => ({
         name,
-        ...compose(name, sample, height, 1, false, variant),
+        ...compose(name, previewPhotos, height, 1, false, variant),
         height,
         count: 1,
       })),
-    [height, variant],
+    [height, variant, previewPhotos],
   );
+
+  function flashHud(text) {
+    setHud(text);
+    clearTimeout(hudTimer.current);
+    hudTimer.current = setTimeout(() => {
+      setHud("");
+      setSnapGuide((g) => (g.angle != null ? { ...g, angle: null } : g));
+    }, 700);
+  }
+
+  async function refreshDrafts() {
+    try {
+      const all = await drafts(scope);
+      listing(all);
+      return all;
+    } catch {
+      return [];
+    }
+  }
+
   useLayoutEffect(() => {
     const obs = new ResizeObserver(
       ([e]) =>
@@ -205,14 +362,19 @@ export default function PostStudio({
     );
     obs.observe(area.current);
     let live = true;
-    drafts(scope)
-      .then((all) => {
-        if (live) {
+    Promise.all([
+      drafts(scope).catch(() => null),
+      loadStickerLibrary(scope).catch(() => []),
+    ])
+      .then(([all, lib]) => {
+        if (!live) return;
+        if (all === null) saving("Local storage unavailable");
+        else {
           listing(all);
           if (all.length) set(all[0]);
         }
+        setSharedStickers(lib);
       })
-      .catch(() => saving("Local storage unavailable"))
       .finally(() => {
         if (live) ready(true);
       });
@@ -221,15 +383,24 @@ export default function PostStudio({
       obs.disconnect();
     };
   }, []);
+
   useEffect(() => {
     if (!loaded || moving || project.demo) return;
     saving("Saving…");
     let live = true;
-    const t = setTimeout(
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(
       () =>
         drafts(scope, project)
           .then(() => {
-            if (live) saving("Saved locally");
+            if (live) {
+              saving("Saved locally");
+              listing((prev) => {
+                const entry = { ...project, scope, modified: Date.now() };
+                const rest = prev.filter((d) => d.id !== project.id);
+                return [entry, ...rest];
+              });
+            }
           })
           .catch(() => {
             if (live) saving("Save failed · export a copy");
@@ -238,100 +409,203 @@ export default function PostStudio({
     );
     return () => {
       live = false;
-      clearTimeout(t);
+      clearTimeout(saveTimer.current);
     };
   }, [project, loaded, moving]);
+
+  useEffect(() => {
+    function onBeforeUnload() {
+      const current = projectRef.current;
+      if (loaded && current && !current.demo) {
+        drafts(scope, current).catch(() => {});
+      }
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [loaded, scope]);
+
   useEffect(() => {
     if (!status) return;
     const t = setTimeout(() => note(""), 3800);
     return () => clearTimeout(t);
   }, [status]);
+
   useLayoutEffect(() => {
     if (area.current) area.current.scrollLeft = page * width;
   }, [width, count, visible]);
-  async function persist() {
-    if (project.demo || !loaded) return true;
+
+  // Keep active slide thumbnail scrolled into view.
+  useEffect(() => {
+    const strip = pageStripRef.current;
+    const activeBtn = strip?.querySelector('[aria-current="true"]');
+    activeBtn?.scrollIntoView({ behavior: "nearest", inline: "center" });
+  }, [page, count]);
+
+  // Paste image directly from clipboard.
+  useEffect(() => {
+    if (!visible) return;
+    function onPaste(e) {
+      if (e.target.closest?.("input,textarea,select") || cut || busy) return;
+      const items = Array.from(e.clipboardData?.items || []);
+      const imgItem = items.find((it) => it.type.startsWith("image/"));
+      if (!imgItem) return;
+      const f = imgItem.getAsFile();
+      if (!f) return;
+      e.preventDefault();
+      run(async () => {
+        const src = await readPhoto(f);
+        await addImage(src);
+        note("Pasted image onto slide.");
+      });
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  });
+
+  // Track Space key for quick hand-pan on desktop.
+  useEffect(() => {
+    if (!visible) return;
+    function keyDown(e) {
+      if (e.code === "Space" && !e.repeat && !e.target.closest?.("input,textarea,select")) {
+        e.preventDefault();
+        setSpacePan(true);
+      }
+    }
+    function keyUp(e) {
+      if (e.code === "Space") setSpacePan(false);
+    }
+    function blur() {
+      setSpacePan(false);
+    }
+    window.addEventListener("keydown", keyDown);
+    window.addEventListener("keyup", keyUp);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", blur);
+    };
+  }, [visible]);
+
+  async function persist(target = projectRef.current) {
+    clearTimeout(saveTimer.current);
+    if (!target || target.demo || !loaded) return true;
     try {
-      await drafts(scope, project);
+      await drafts(scope, target);
+      saving("Saved locally");
       return true;
     } catch {
+      saving("Save failed · export a copy");
       note("Could not save. Export before leaving.");
       return false;
     }
   }
+
   async function leave() {
     if (busy) return;
+    if (exportOpen) return setExportOpen(false);
     if (
       (await persist()) ||
       window.confirm("Leave without saving your latest changes?")
     )
       close();
   }
-  function remember(before) {
+
+  function remember(before, mergeKey = null) {
     const h = history.current;
+    const now = performance.now();
+    if (mergeKey && mergeKey === h.key && now - h.time < 650) {
+      h.time = now;
+      return;
+    }
     h.past.push(before);
     if (h.past.length > 35) h.past.shift();
     h.future = [];
+    h.key = mergeKey;
+    h.time = now;
   }
-  function edit(patch) {
-    remember(project);
-    set(pruneThreads({ ...project, ...patch, demo: false }));
+
+  function edit(changes, mergeKey = null) {
+    remember(project, mergeKey);
+    set(pruneThreads({ ...project, ...changes, demo: false }));
   }
+
   const stack = backdropStack(project);
   function saveStack(backdrops) {
-    edit({backdrops, backdrop: null});
+    edit({ backdrops, backdrop: null });
   }
   function toggleBackdrop(id) {
-    if (stack.some(b => b.id === id)) saveStack(stack.filter(b => b.id !== id));
-    else saveStack([...stack, {id, opacity: stack.length ? 50 : 100}]);
+    if (stack.some((b) => b.id === id)) saveStack(stack.filter((b) => b.id !== id));
+    else saveStack([...stack, { id, opacity: stack.length ? 50 : 100, blur: 0, brightness: 100 }]);
+  }
+  function patchBackdrop(id, changes, mergeKey = null) {
+    edit(
+      {
+        backdrops: stack.map((b) => (b.id === id ? { ...b, ...changes } : b)),
+        backdrop: null,
+      },
+      mergeKey,
+    );
   }
   function shiftBackdrop(i, step) {
     const next = [...stack];
     next.splice(i + step, 0, ...next.splice(i, 1));
     saveStack(next);
   }
+
   function undo(redo) {
     const h = history.current,
       from = redo ? h.future : h.past;
     if (!from.length) return;
     (redo ? h.past : h.future).push(project);
+    h.key = null;
     const next = from.pop();
     set({ ...next, demo: false });
     go(Math.min(page, next.count - 1));
-    select(null);
+    if (selected && !next.layers.some((l) => l.id === selected)) select(null);
   }
-  function patch(changes) {
-    if (active)
-      edit({
+
+  function patch(changes, mergeKey = null) {
+    if (!active) return;
+    const key = mergeKey ? `${active.id}:${mergeKey}` : null;
+    edit(
+      {
         layers: layers.map((l) => (l === active ? { ...l, ...changes } : l)),
-      });
+      },
+      key,
+    );
   }
+
   function insert(layer, extra = {}) {
+    const targetPage = layer.page != null ? layer.page : page;
     const item = {
       id: uid(),
-      x: 540 + page * 1080,
+      x: 540 + targetPage * 1080,
       y: height / 2,
       w: 360,
       h: 360,
       angle: 0,
       opacity: 100,
       ...layer,
-      page: independent ? page : undefined,
+      page: independent ? targetPage : undefined,
     };
     edit({ ...extra, layers: [...layers, item] });
     select(item.id);
     show("Edit");
   }
+
   function choose(id) {
     panning(false);
     select(id);
     show("Edit");
   }
+
   function openFile(kind) {
     action.current = kind;
     file.current.multiple = kind === "photos";
     file.current.click();
   }
+
   async function run(fn) {
     wait(true);
     try {
@@ -340,11 +614,10 @@ export default function PostStudio({
       note(err.message || "Could not finish that action.");
     } finally {
       wait(false);
+      setProgress("");
     }
   }
-  const photos = layers
-    .filter((l) => l.type === "photo" && l.src && !l.example)
-    .map((l) => l.src);
+
   function arrange(name, images = photos, v = variant) {
     style(name);
     vary(v);
@@ -354,9 +627,21 @@ export default function PostStudio({
         ...l,
         example: l.type === "photo",
       }));
-    edit({ ...design, threads: [] });
+    edit({ ...design, threads: [], slideBg: undefined });
     navigate(0);
   }
+
+  function tryTemplate(name, v = variant) {
+    const isDemo = project.demo || !layers.length || (layers.every((l) => l.type !== "text" && l.type !== "sticker" && !l.example) && !project.threads?.length);
+    if (!isDemo && layers.length > 0) {
+      const ok = window.confirm(
+        `Replace your current layout with the ${name} template? (You can Undo afterward, or use "Style only" to keep your text & stickers.)`,
+      );
+      if (!ok) return;
+    }
+    arrange(name, photos.length ? photos : sample, v);
+  }
+
   async function addImage(src, type = "photo", custom = false) {
     const img = await loadImage(src);
     const s = Math.min(
@@ -364,69 +649,133 @@ export default function PostStudio({
       (height * 0.75) / img.height,
       type === "sticker" ? 480 / Math.max(img.width, img.height) : Infinity,
     );
+    let nextCustom = project.custom || [];
+    if (custom) {
+      const item = await saveStickerToLibrary(scope, src);
+      setSharedStickers((prev) => [item, ...prev.filter((x) => x.src !== src)]);
+      nextCustom = [src, ...nextCustom.filter((x) => x !== src)].slice(0, 24);
+    }
     insert(
       { type, src, w: img.width * s, h: img.height * s },
-      custom
-        ? {
-            custom: [src, ...project.custom.filter((x) => x !== src)].slice(
-              0,
-              24,
-            ),
-          }
-        : {},
+      custom ? { custom: nextCustom } : {},
     );
   }
-  function upload(e) {
-    const files = Array.from(e.target.files);
-    e.target.value = "";
+
+  async function handleFiles(rawFiles, kind = "photos") {
+    const files = Array.from(rawFiles || []).filter((f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|heic|heif)$/i.test(f.name));
     if (!files.length) return;
-    run(async () => {
-      const kind = action.current;
-      if (files.length > 40) throw Error("Choose up to 40 photos at once.");
-      const images = [];
-      for (const f of files) images.push(await readPhoto(f));
-      if (kind === "cut") return cutout(images[0]);
-      if (kind === "sticker") return addImage(images[0], "sticker", true);
-      if (kind === "replace")
-        return patch({
-          src: images[0],
-          example: false,
-          zoom: 1,
-          panX: 0,
-          panY: 0,
-        });
-      if (
-        project.demo ||
-        (layers.some((l) => l.example) && !photos.length) ||
-        (!layers.length && images.length > 1)
-      )
-        return arrange(pack, images);
-      if (images.length === 1) return addImage(images[0]);
-      const added = images.map((src, i) => {
-        const k = (page + i) % count;
-        return {
-          id: uid(),
-          type: "photo",
-          src,
-          w: 640,
-          h: Math.min(720, height * 0.8),
-          angle: 0,
-          x: k * 1080 + 440 + (Math.floor(i / count) % 5) * 52,
-          y: height / 2 + ((Math.floor(i / count) % 5) - 2) * 44,
-          page: independent ? k : undefined,
-        };
+    if (files.length > 40) throw Error("Choose up to 40 photos at once.");
+    const images = [];
+    let skipped = 0;
+    for (const f of files) {
+      try {
+        images.push(await readPhoto(f));
+      } catch (err) {
+        skipped++;
+        if (files.length === 1) throw err;
+      }
+    }
+    if (!images.length) throw Error("Could not read those images. Try JPEG or PNG.");
+    if (kind === "backdrop") {
+      const id = "Custom:" + uid().slice(0, 6);
+      saveStack([...stack, { id, src: images[0], opacity: 100, blur: 0, brightness: 100 }]);
+      return note("Custom backdrop added.");
+    }
+    if (kind === "cut") return cutout(images[0]);
+    if (kind === "sticker") return addImage(images[0], "sticker", true);
+    if (kind === "replace")
+      return patch({
+        src: images[0],
+        example: false,
+        zoom: 1,
+        panX: 0,
+        panY: 0,
       });
-      edit({ layers: [...layers, ...added] });
-      select(null);
-      show("Photos");
-      note("Use Auto layout to arrange all photos.");
+    if (
+      project.demo ||
+      (layers.some((l) => l.example) && !photos.length) ||
+      (!layers.length && images.length > 1)
+    ) {
+      arrange(pack, images);
+      if (skipped) note(`Added ${images.length} photos (${skipped} skipped).`);
+      return;
+    }
+    if (images.length === 1) {
+      await addImage(images[0]);
+      return;
+    }
+    const added = images.map((src, i) => {
+      const k = (page + i) % count;
+      return {
+        id: uid(),
+        type: "photo",
+        src,
+        w: 640,
+        h: Math.min(720, height * 0.8),
+        angle: 0,
+        x: k * 1080 + 440 + (Math.floor(i / count) % 5) * 52,
+        y: height / 2 + ((Math.floor(i / count) % 5) - 2) * 44,
+        page: independent ? k : undefined,
+      };
     });
+    edit({ layers: [...layers, ...added] });
+    select(null);
+    show("Photos");
+    note(
+      skipped
+        ? `Added ${images.length} photos (${skipped} skipped). Use Auto layout to arrange.`
+        : "Use Auto layout to arrange all photos.",
+    );
   }
+
+  function upload(e) {
+    const files = e.target.files;
+    const kind = action.current;
+    e.target.value = "";
+    if (!files?.length) return;
+    run(() => handleFiles(files, kind));
+  }
+
+  function uploadBackdrop(e) {
+    const files = e.target.files;
+    e.target.value = "";
+    if (!files?.length) return;
+    run(() => handleFiles(files, "backdrop"));
+  }
+
   async function inbox(p) {
     const c = document.createElement("canvas");
     await paint(c, p);
-    await addImage(c.toDataURL());
+    await addImage(c.toDataURL("image/png"));
   }
+
+  async function inboxPhotoOnly(p) {
+    const img = await loadImage(p.src);
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    c.getContext("2d").drawImage(img, 0, 0);
+    const isPng = /^data:image\/png/i.test(p.src) || /\.png(\?|$)/i.test(p.src);
+    try {
+      await addImage(c.toDataURL(isPng ? "image/png" : "image/jpeg", 0.94));
+    } catch {
+      // Cross-origin fallback: insert original src directly.
+      await addImage(p.src);
+    }
+  }
+
+  function isOverTrash(clientX, clientY) {
+    const el = trashRef.current;
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return (
+      clientX >= r.left - 18 &&
+      clientX <= r.right + 18 &&
+      clientY >= r.top - 18 &&
+      clientY <= r.bottom + 18
+    );
+  }
+
   function start(e) {
     if (e.button !== 0 || fingers.current.size >= 2) return;
     const r = track.current.getBoundingClientRect();
@@ -436,25 +785,42 @@ export default function PostStudio({
     e.currentTarget.setPointerCapture(e.pointerId);
     if (points.size === 2) {
       const d = drag.current;
-      if (d && !d.layer && !pan && active && tool !== "Threads") {
+      if (d && !d.layer && !isPanning && active && !active.locked && tool !== "Threads") {
         d.layer = active;
         move(true);
       }
       if (d?.layer) {
         d.base = d.layer;
         d.pinch = pair([...points.values()]);
-        d.resize = false;
+        d.mode = "pinch";
       }
       return;
     }
-    const resize = !!e.target.dataset.resize;
+    const handleMode = e.target.dataset.handle || null;
     const { x, y } = point;
-    const layer = pan ? null : resize ? active : [...layers].reverse().find(o =>
-      (o.page == null || o.page === pageOf(x, count)) && hit(o, x, y));
+    const layer = isPanning
+      ? null
+      : handleMode && active && !active.locked && !active.hidden
+        ? active
+        : [...layers].reverse().find(
+            (o) =>
+              !o.hidden &&
+              !o.locked &&
+              (o.page == null || o.page === pageOf(x, count)) &&
+              hit(o, x, y),
+          );
     drag.current = {
-      before: project, layer, base: layer, point, resize, changed: false,
-      clientX: e.clientX, clientY: e.clientY, left: area.current.scrollLeft,
-      top: area.current.scrollTop, page,
+      before: project,
+      layer,
+      base: layer,
+      point,
+      mode: handleMode || "move",
+      changed: false,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      left: area.current.scrollLeft,
+      top: area.current.scrollTop,
+      page,
     };
     if (layer && tool === "Threads" && !closed) {
       threads.tap(layer);
@@ -467,11 +833,13 @@ export default function PostStudio({
       move(true);
     }
   }
+
   function motion(e) {
     const d = drag.current;
     const points = fingers.current;
     if (!d || !points.has(e.pointerId)) return;
-    const dx = e.clientX - d.clientX, dy = e.clientY - d.clientY;
+    const dx = e.clientX - d.clientX,
+      dy = e.clientY - d.clientY;
     if (!d.layer) {
       if (points.size > 1 || points.keys().next().value !== e.pointerId) return;
       if (Math.hypot(dx, dy) > 4) d.changed = true;
@@ -483,37 +851,77 @@ export default function PostStudio({
     const p = { x: (e.clientX - r.left) / factor, y: (e.clientY - r.top) / factor };
     points.set(e.pointerId, p);
     const l = d.base;
-    if (d.pinch) {
-      d.layer = transformLayer(l, d.pinch, pair([...points.values()]), count, height);
+    if (d.mode === "pinch" && d.pinch) {
+      const next = transformLayer(l, d.pinch, pair([...points.values()]), count, height);
+      const { angle, snapped } = snapAngle(next.angle, 45, 3);
+      d.layer = { ...next, angle };
+      setSnapGuide({ x: false, y: false, angle: snapped ? angle : null });
+      flashHud(`${Math.round(d.layer.w)}px · ${Math.round(d.layer.angle)}°`);
     } else {
       if (Math.hypot(p.x - d.point.x, p.y - d.point.y) * factor < 3 && !d.changed) return;
-      if (d.resize) {
-        const polar = q => ({ ...pair([l, q]), x: l.x, y: l.y });
-        d.layer = transformLayer(l, polar(d.point), polar(p), count, height);
+      if (d.mode === "rotate") {
+        const ang0 = (Math.atan2(d.point.y - l.y, d.point.x - l.x) * 180) / Math.PI;
+        const ang1 = (Math.atan2(p.y - l.y, p.x - l.x) * 180) / Math.PI;
+        const { angle, snapped } = snapAngle((l.angle || 0) + (ang1 - ang0), 45, 4.5);
+        d.layer = { ...l, angle };
+        setSnapGuide({ x: false, y: false, angle: snapped ? angle : null });
+        flashHud(`${angle}°`);
+      } else if (d.mode === "resizeW" || d.mode === "resizeH") {
+        const rad = (-(l.angle || 0) * Math.PI) / 180;
+        const localDx = (p.x - d.point.x) * Math.cos(rad) - (p.y - d.point.y) * Math.sin(rad);
+        const localDy = (p.x - d.point.x) * Math.sin(rad) + (p.y - d.point.y) * Math.cos(rad);
+        const w = d.mode === "resizeW" ? clamp(l.w + localDx * 2, 40, 2400) : l.w;
+        const h = d.mode === "resizeH" ? clamp(l.h + localDy * 2, 30, 2400) : l.h;
+        d.layer = { ...l, w, h };
+        flashHud(`${Math.round(w)} × ${Math.round(h)}`);
+      } else if (d.mode === "resize") {
+        const polar = (q) => ({ ...pair([l, q]), x: l.x, y: l.y });
+        const next = transformLayer(l, polar(d.point), polar(p), count, height);
+        const { angle, snapped } = snapAngle(next.angle, 45, 3);
+        d.layer = { ...next, angle };
+        setSnapGuide({ x: false, y: false, angle: snapped ? angle : null });
+        flashHud(`${Math.round(d.layer.w)} × ${Math.round(d.layer.h)} · ${Math.round(angle)}°`);
       } else {
         const left = (l.page ?? 0) * 1080;
-        d.layer = { ...l,
-          x: clamp(l.x + p.x - d.point.x, left + 1, l.page == null ? count * 1080 - 1 : left + 1079),
-          y: clamp(l.y + p.y - d.point.y, 0, height),
-        };
+        let nx = clamp(l.x + p.x - d.point.x, left + 1, l.page == null ? count * 1080 - 1 : left + 1079);
+        let ny = clamp(l.y + p.y - d.point.y, 0, height);
+        const slideIndex = pageOf(nx, count);
+        const centerX = slideIndex * 1080 + 540;
+        const snapX = Math.abs(nx - centerX) < 18;
+        const snapY = Math.abs(ny - height / 2) < 18;
+        if (snapX) nx = centerX;
+        if (snapY) ny = height / 2;
+        setSnapGuide({ x: snapX, y: snapY, angle: null });
+        setOverTrash(isOverTrash(e.clientX, e.clientY));
+        d.layer = { ...l, x: nx, y: ny };
       }
     }
     d.changed = true;
-    set({ ...d.before, demo: false,
-      layers: d.before.layers.map(o => o.id === l.id ? d.layer : o) });
+    set({
+      ...d.before,
+      demo: false,
+      layers: d.before.layers.map((o) => (o.id === l.id ? d.layer : o)),
+    });
   }
+
   function finish(e) {
     const d = drag.current;
     const points = fingers.current;
     if (!d || !points.has(e.pointerId)) return;
-    if (e.type === "pointerup" && !d.pinch && !d.changed &&
-        Math.hypot(e.clientX-d.clientX, e.clientY-d.clientY) > 4) motion(e);
+    if (
+      e.type === "pointerup" &&
+      d.mode !== "pinch" &&
+      !d.changed &&
+      Math.hypot(e.clientX - d.clientX, e.clientY - d.clientY) > 4
+    )
+      motion(e);
     points.delete(e.pointerId);
     if (e.type === "pointercancel") {
       points.clear();
       if (d.changed && d.layer) set(d.before);
     } else if (points.size) {
       d.pinch = null;
+      d.mode = "move";
       d.point = points.values().next().value;
       const r = track.current.getBoundingClientRect();
       d.clientX = r.left + d.point.x * factor;
@@ -523,24 +931,53 @@ export default function PostStudio({
       d.base = d.layer;
       return;
     } else if (!d.layer) {
-      if (!d.changed && !pan) select(null);
+      if (!d.changed && !isPanning) select(null);
       if (d.changed && count > 1 && zoom === 1) {
         const delta = area.current.scrollLeft - d.left;
-        const target = clamp(d.page + (Math.abs(delta) > Math.min(60, width * .2)
-          ? Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / width)) : 0), 0, count - 1);
-        area.current.scrollTo({ left: target * width,
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+        const target = clamp(
+          d.page +
+            (Math.abs(delta) > Math.min(60, width * 0.2)
+              ? Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / width))
+              : 0),
+          0,
+          count - 1,
+        );
+        area.current.scrollTo({
+          left: target * width,
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
+        });
       }
-    } else if (d.changed) remember(d.before);
-    else if (!d.resize) {
+    } else if (d.changed) {
+      if (d.mode === "move" && e.type === "pointerup" && isOverTrash(e.clientX, e.clientY)) {
+        edit({ layers: d.before.layers.filter((o) => o.id !== d.layer.id) });
+        select(null);
+        show("Layers");
+        note("Layer removed.");
+      } else {
+        remember(d.before);
+      }
+    } else if (d.mode === "move") {
+      const now = performance.now();
+      const isDouble = lastTap.current.id === d.layer.id && now - lastTap.current.time < 340;
+      lastTap.current = { time: isDouble ? 0 : now, id: isDouble ? null : d.layer.id };
       show("Edit");
+      if (isDouble && d.layer.type === "text") {
+        setTimeout(() => textAreaRef.current?.focus(), 40);
+      } else if (isDouble && d.layer.type === "photo") {
+        openFile("replace");
+      }
     }
+    setSnapGuide({ x: false, y: false, angle: null });
+    setOverTrash(false);
     drag.current = null;
     move(false);
   }
+
   useEffect(() => {
     const el = track.current;
-    if (!visible || !el || !active || pan) return;
+    if (!visible || !el || !active || active.locked || isPanning) return;
     function wheel(e) {
       if (drag.current || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       if (!e.ctrlKey && !e.shiftKey && (zoom > 1 || e.target.closest(".ps-slide") == null)) return;
@@ -550,19 +987,29 @@ export default function PostStudio({
       const continuing = prev?.next === project && prev.id === active.id && time - prev.time < 400;
       if (!continuing) remember(project);
       const from = { x: 0, y: 0, angle: 0, distance: 1 };
-      const to = { ...from, angle: e.shiftKey ? Math.sign(e.deltaY) * 5 : 0,
-        distance: e.shiftKey ? 1 : Math.exp(-e.deltaY * (e.ctrlKey ? .008 : .0018)) };
+      const to = {
+        ...from,
+        angle: e.shiftKey ? Math.sign(e.deltaY) * 5 : 0,
+        distance: e.shiftKey ? 1 : Math.exp(-e.deltaY * (e.ctrlKey ? 0.008 : 0.0018)),
+      };
       const layer = transformLayer(active, from, to, count, height);
-      const next = { ...project, demo: false, layers: layers.map(o => o === active ? layer : o) };
+      const next = {
+        ...project,
+        demo: false,
+        layers: layers.map((o) => (o === active ? layer : o)),
+      };
       wheelEdit.current = { time, next, id: active.id };
       set(next);
+      flashHud(`${Math.round(layer.w)} × ${Math.round(layer.h)} · ${Math.round(layer.angle || 0)}°`);
     }
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
-  }, [visible, project, active, pan, zoom]);
-  function openProject(p) {
+  }, [visible, project, active, isPanning, zoom]);
+
+  async function openProject(p) {
+    await persist();
     panning(false);
-    history.current = { past: [], future: [] };
+    history.current = { past: [], future: [], key: null, time: 0 };
     set(p);
     go(0);
     select(null);
@@ -570,40 +1017,81 @@ export default function PostStudio({
     magnify(1);
     draw({});
   }
+
   function show(name) {
     resizePanel("normal");
     setTool(name);
   }
+
   function menus(name) {
     panning(false);
     if (name === "Threads") select(null);
-    const compact = window.matchMedia("(max-width: 859px) and (min-height: 501px), (max-width: 579px)").matches;
+    const compact = window.matchMedia(
+      "(max-width: 859px) and (min-height: 501px), (max-width: 579px)",
+    ).matches;
     resizePanel(compact && name === tab && !closed ? "closed" : "normal");
     setTool(name);
     if (area.current)
       go(clamp(Math.round(area.current.scrollLeft / width), 0, count - 1));
   }
+
   function navigate(i) {
-    go(i);
-    area.current.scrollLeft = i * width;
+    const target = clamp(i, 0, count - 1);
+    go(target);
+    if (area.current) area.current.scrollLeft = target * width;
     select(null);
   }
-  function reorder(dir) {
-    const a = layers.indexOf(active),
-      b = clamp(a + dir, 0, layers.length - 1),
-      copy = layers.slice();
+
+  function reorder(dir, target = active) {
+    if (!target) return;
+    const a = layers.indexOf(target);
+    const b = clamp(a + dir, 0, layers.length - 1);
+    if (a === b) return;
+    const copy = layers.slice();
     copy.splice(a, 1);
-    copy.splice(b, 0, active);
+    copy.splice(b, 0, target);
     edit({ layers: copy });
   }
-  function slider(label, key, def, min, max) {
+
+  function sendTo(edge, target = active) {
+    if (!target) return;
+    const rest = layers.filter((l) => l !== target);
+    edit({ layers: edge === "front" ? [...rest, target] : [target, ...rest] });
+  }
+
+  function duplicateActive() {
+    if (!active) return;
+    const copyPage = active.page ?? pageOf(active.x, count);
+    const left = copyPage * 1080;
+    insert({
+      ...active,
+      id: uid(),
+      locked: false,
+      x: clamp(active.x + 40, left + 1, independent ? left + 1079 : count * 1080 - 1),
+      y: clamp(active.y + 40, 0, height),
+      page: independent ? copyPage : undefined,
+    });
+  }
+
+  function deleteLayer(target = active) {
+    if (!target) return;
+    edit({ layers: layers.filter((l) => l !== target) });
+    if (target.id === selected) {
+      select(null);
+      show("Layers");
+    }
+  }
+
+  function slider(label, key, def, min, max, step = 1, unit = "") {
     return (
       <Slider
         label={label}
         value={active[key] ?? def}
         min={min}
         max={max}
-        change={(val) => patch({ [key]: val })}
+        step={step}
+        unit={unit}
+        change={(val) => patch({ [key]: val }, key)}
       />
     );
   }
@@ -620,49 +1108,192 @@ export default function PostStudio({
   function color(label, key) {
     return (
       <div className="ps-choice">
-        {label}
-        <ColorButton label={label} value={active[key] || "#ffffff"}
-          onChange={value => patch({ [key]: value })} />
+        <span>{label}</span>
+        <ColorButton
+          label={label}
+          value={active[key] || "#ffffff"}
+          onChange={(value) => patch({ [key]: value })}
+        />
       </div>
     );
   }
-  React.useImperativeHandle(ref, () => ({ leave }));
+
+  function performExport(share = false) {
+    run(async () => {
+      if (layers.some((l) => l.type === "photo" && !l.src && !l.hidden))
+        throw Error("Replace empty photo slots before exporting.");
+      if (layers.some((l) => l.example && !l.hidden)) {
+        const ok = window.confirm(
+          "This post still contains sample scenes. Export anyway?",
+        );
+        if (!ok) return;
+      }
+      const res = await exportSlides(project, {
+        format: exportFmt,
+        scale: exportScale,
+        slideIndex: exportCurrentOnly && count > 1 ? page : null,
+        share,
+        onProgress: (done, total) => setProgress(`Exporting ${done}/${total}…`),
+      });
+      setExportOpen(false);
+      if (res.cancelled) return;
+      note(
+        res.shared
+          ? "Shared!"
+          : res.count === 1
+            ? `${res.filename} ready`
+            : `${res.count} slides ready in ${res.filename}`,
+      );
+    });
+  }
+
+  React.useImperativeHandle(ref, () => ({ leave, flush: () => persist() }));
+
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 859px) and (min-height: 501px), (max-width: 579px)");
+    const mq = window.matchMedia(
+      "(max-width: 859px) and (min-height: 501px), (max-width: 579px)",
+    );
     const reset = () => resizePanel("normal");
     mq.addEventListener("change", reset);
     return () => mq.removeEventListener("change", reset);
   }, []);
+
   const closed = panel === "closed";
   const threads = useThreads(project, edit, tool === "Threads" && !closed);
   const tab = tool === "Edit" && !active ? "Layers" : tool;
+  const activeIdx = active ? layers.indexOf(active) : -1;
+  const hasPerSlideBg = Boolean(project.slideBg?.[page]);
+
+  const filteredDrafts = useMemo(() => {
+    const q = draftSearch.trim().toLowerCase();
+    return q ? list.filter((d) => (d.name || "Untitled post").toLowerCase().includes(q)) : list;
+  }, [list, draftSearch]);
+
+  const filteredPosts = useMemo(
+    () => (inboxFilter === "All" ? posts : posts.filter((p) => p.type === inboxFilter)),
+    [posts, inboxFilter],
+  );
+
+  // Merge shared sticker library with any draft-only custom stickers.
+  const allCustomStickers = useMemo(() => {
+    const seen = new Set();
+    const merged = [];
+    for (const item of sharedStickers) {
+      if (!seen.has(item.src)) {
+        seen.add(item.src);
+        merged.push(item);
+      }
+    }
+    for (const src of project.custom || []) {
+      if (!seen.has(src)) {
+        seen.add(src);
+        merged.push({ id: null, src });
+      }
+    }
+    return merged;
+  }, [sharedStickers, project.custom]);
+
+  const threadStartLayer = threads.first;
+
   return (
     <div
       className="ps"
       hidden={!visible}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.target.closest("input,textarea,select") || cut || busy) return;
+        if (cut || busy) return;
+        const inField = !!e.target.closest("input,textarea,select");
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+          if (inField) return;
           e.preventDefault();
-          undo(e.shiftKey);
+          return undo(e.shiftKey);
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+          if (inField) return;
+          e.preventDefault();
+          return undo(true);
+        }
+        if (inField) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && active) {
+          e.preventDefault();
+          return duplicateActive();
+        }
+        if (e.key === "Escape") {
+          if (exportOpen) {
+            e.preventDefault();
+            return setExportOpen(false);
+          }
+          if (threadStartLayer) {
+            e.preventDefault();
+            return threads.tap(null);
+          }
+          if (selected) {
+            e.preventDefault();
+            return select(null);
+          }
+        }
+        if (!active || active.locked) return;
+        if (e.key === "Delete" || e.key === "Backspace") {
+          e.preventDefault();
+          return deleteLayer(active);
+        }
+        if (e.key === "[") {
+          e.preventDefault();
+          return e.shiftKey ? sendTo("back") : reorder(-1);
+        }
+        if (e.key === "]") {
+          e.preventDefault();
+          return e.shiftKey ? sendTo("front") : reorder(1);
+        }
+        const step = e.shiftKey ? 24 : 5;
+        const delta = {
+          ArrowLeft: [-step, 0],
+          ArrowRight: [step, 0],
+          ArrowUp: [0, -step],
+          ArrowDown: [0, step],
+        }[e.key];
+        if (delta) {
+          e.preventDefault();
+          const left = (active.page ?? 0) * 1080;
+          const right = active.page == null ? count * 1080 - 1 : left + 1079;
+          const nx = clamp(active.x + delta[0], left + 1, right);
+          const ny = clamp(active.y + delta[1], 0, height);
+          patch({ x: nx, y: ny }, "nudge");
+          flashHud(`${Math.round(nx - (active.page ?? pageOf(nx, count)) * 1080)}, ${Math.round(ny)}`);
         }
       }}
     >
       <StudioBar
         post
+        title={project.name || "Untitled post"}
         switchMode={(next) => {
-          if (!busy) switchMode(next);
+          if (busy) return;
+          if (!next) persist();
+          switchMode(next);
         }}
         close={leave}
         undo={history.current.past.length ? () => undo(false) : null}
         redo={history.current.future.length ? () => undo(true) : null}
       >
-        <small>{saved || "On this device"}</small>
+        <small className={saved.startsWith("Save failed") ? "ps-save-error" : ""}>
+          {project.demo ? "Sample post" : saved || "On this device"}
+        </small>
+        <span
+          className={
+            "ps-save-dot" +
+            (saved.startsWith("Save failed")
+              ? " is-error"
+              : saved.startsWith("Saving")
+                ? " is-saving"
+                : "")
+          }
+          title={project.demo ? "Sample post" : saved || "Saved locally"}
+          aria-hidden="true"
+        />
         <button
           onClick={async () => {
             if (await persist()) {
-              listing(await drafts(scope).catch(() => []));
+              await refreshDrafts();
               show("Drafts");
             }
           }}
@@ -672,20 +1303,92 @@ export default function PostStudio({
         <button
           className="ps-cta"
           disabled={busy || !layers.length}
-          onClick={() =>
-            run(async () => {
-              if (layers.some((l) => l.type === "photo" && !l.src))
-                throw Error("Replace empty photo slots before exporting.");
-              await exportSlides(project);
-              note(count === 1 ? "PNG ready" : "Slides ready in order");
-            })
-          }
+          aria-expanded={exportOpen}
+          onClick={() => setExportOpen((v) => !v)}
         >
-          {busy ? "Working…" : count === 1 ? "Save PNG" : "Save ZIP"}
+          {busy ? progress || "Working…" : "Export ▾"}
         </button>
       </StudioBar>
+
+      {exportOpen && (
+        <div className="ps-export-pop" role="dialog" aria-label="Export options">
+          <div className="ps-row">
+            <strong>Export</strong>
+            <div className="ps-space" />
+            <button aria-label="Close export options" onClick={() => setExportOpen(false)}>×</button>
+          </div>
+          <div className="ps-row" role="group" aria-label="Format">
+            {["png", "jpeg", "webp"].map((f) => (
+              <button
+                key={f}
+                aria-pressed={exportFmt === f}
+                onClick={() => setExportFmt(f)}
+              >
+                {f.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <div className="ps-row" role="group" aria-label="Resolution">
+            {[
+              [1, "1× · 1080px"],
+              [2, "2× · 2160px"],
+            ].map(([s, lbl]) => (
+              <button
+                key={s}
+                aria-pressed={exportScale === s}
+                onClick={() => setExportScale(s)}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+          {count > 1 && (
+            <div className="ps-row" role="group" aria-label="Export scope">
+              <button
+                aria-pressed={!exportCurrentOnly}
+                onClick={() => setExportCurrentOnly(false)}
+              >
+                All {count} slides (ZIP)
+              </button>
+              <button
+                aria-pressed={exportCurrentOnly}
+                onClick={() => setExportCurrentOnly(true)}
+              >
+                Slide {page + 1} only
+              </button>
+            </div>
+          )}
+          <div className="ps-row">
+            <button className="ps-cta" disabled={busy} onClick={() => performExport(false)}>
+              ↓ Save {count > 1 && !exportCurrentOnly ? "ZIP" : exportFmt.toUpperCase()}
+            </button>
+            <button disabled={busy} onClick={() => performExport(true)}>
+              Share ↗
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="ps-main" data-panel={panel} inert={!loaded || busy || !!cut}>
-        <section className="ps-work">
+        <section
+          className={"ps-work" + (dropActive ? " is-drop" : "")}
+          onDragOver={(e) => {
+            if (e.dataTransfer?.types?.includes("Files")) {
+              e.preventDefault();
+              setDropActive(true);
+            }
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setDropActive(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDropActive(false);
+            if (e.dataTransfer?.files?.length) {
+              run(() => handleFiles(e.dataTransfer.files, "photos"));
+            }
+          }}
+        >
           <div className="ps-row ps-format">
             <select
               aria-label="Post aspect ratio"
@@ -708,27 +1411,28 @@ export default function PostStudio({
                     : "Seamless"
               }
               onChange={(e) => {
-                const single = e.target.value === "Single";
-                if (single && count > 1) {
-                  edit({
-                    count: 1,
-                    layers: layers
-                      .filter((l) => pageOf(l.x, count) === page)
-                      .map((l) => ({
-                        ...l,
-                        x: l.x - page * 1080,
-                        page: undefined,
-                      })),
-                    independent: false,
-                  });
+                const mode = e.target.value;
+                if (mode === "Single" && count > 1) {
+                  const otherCount = layers.filter(
+                    (l) => (independent && l.page != null ? l.page : pageOf(l.x, count)) !== page,
+                  ).length;
+                  if (
+                    otherCount > 0 &&
+                    !window.confirm(
+                      `Switch to Single slide and remove ${otherCount} layer${otherCount === 1 ? "" : "s"} from other slides?`,
+                    )
+                  )
+                    return;
+                  edit(toSingleMode(project, page));
                   go(0);
-                } else
+                } else {
                   edit(
                     changeMode(
                       { ...project, count: Math.max(2, count) },
-                      e.target.value === "Independent",
+                      mode === "Independent",
                     ),
                   );
+                }
                 select(null);
               }}
             >
@@ -737,9 +1441,16 @@ export default function PostStudio({
               <option>Independent</option>
             </select>
             <button
+              aria-pressed={safeZone}
+              aria-label="Toggle Instagram safe zone guides"
+              onClick={() => setSafeZone((v) => !v)}
+            >
+              Grid
+            </button>
+            <button
               aria-label="Zoom out post"
               disabled={zoom <= 0.4}
-              onClick={() => magnify(Math.max(0.4, zoom - 0.2))}
+              onClick={() => magnify(Math.max(0.4, +(zoom - 0.2).toFixed(1)))}
             >
               −
             </button>
@@ -749,11 +1460,12 @@ export default function PostStudio({
             <button
               aria-label="Zoom in post"
               disabled={zoom >= 2}
-              onClick={() => magnify(Math.min(2, zoom + 0.2))}
+              onClick={() => magnify(Math.min(2, +(zoom + 0.2).toFixed(1)))}
             >
               +
             </button>
           </div>
+          <div className="ps-stage-wrap">
           <div
             className="ps-area"
             ref={area}
@@ -772,7 +1484,7 @@ export default function PostStudio({
               className="ps-track"
               ref={track}
               style={{
-                cursor: pan ? "grab" : undefined,
+                cursor: isPanning ? "grab" : undefined,
                 width: width * count,
                 height: (width * height) / 1080,
                 marginInline: Math.max(18, (size[0] - width) / 2),
@@ -787,18 +1499,64 @@ export default function PostStudio({
                 <div
                   className="ps-slide"
                   key={i}
-                  style={{ width, background: bg }}
+                  style={{ width, background: slideBgOf(project, i) }}
                 >
                   <Preview
                     project={project}
                     index={i}
                     width={Math.min(1080, Math.ceil(width * 1.5))}
                   />
+                  {safeZone && (
+                    <div className="ps-safe-overlay" aria-hidden="true">
+                      <div className="ps-safe-margin" />
+                      {height > 1080 && (
+                        <div
+                          className="ps-safe-square"
+                          style={{
+                            height: `${(1080 / height) * 100}%`,
+                          }}
+                        />
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
-              {active && (
+
+              {snapGuide.x && (
                 <div
-                  className="ps-selection"
+                  className="ps-guide-x"
+                  style={{ left: (page * 1080 + 540) * factor }}
+                  aria-hidden="true"
+                />
+              )}
+              {snapGuide.y && (
+                <div
+                  className="ps-guide-y"
+                  style={{ top: (height / 2) * factor }}
+                  aria-hidden="true"
+                />
+              )}
+
+              {threadStartLayer && tool === "Threads" && !closed && (
+                <div
+                  className="ps-thread-start"
+                  style={{
+                    left: threadStartLayer.x * factor,
+                    top: threadStartLayer.y * factor,
+                    width: threadStartLayer.w * factor,
+                    height: threadStartLayer.h * factor,
+                    transform:
+                      "translate(-50%,-50%) rotate(" +
+                      (threadStartLayer.angle || 0) +
+                      "deg)",
+                  }}
+                  aria-hidden="true"
+                />
+              )}
+
+              {active && !active.hidden && (
+                <div
+                  className={"ps-selection" + (active.locked ? " is-locked" : "")}
                   style={{
                     left: active.x * factor,
                     top: active.y * factor,
@@ -810,19 +1568,90 @@ export default function PostStudio({
                       "deg)",
                   }}
                 >
-                  <span data-resize="true">↘</span>
+                  {!active.locked && (
+                    <>
+                      <span className="ps-h-rotate" data-handle="rotate" title="Drag to rotate">↻</span>
+                      <span className="ps-h-resize" data-handle="resize" title="Drag to resize & rotate">↘</span>
+                      <span className="ps-h-edge-r" data-handle="resizeW" title="Drag to adjust width" />
+                      <span className="ps-h-edge-b" data-handle="resizeH" title="Drag to adjust height" />
+                    </>
+                  )}
                 </div>
               )}
             </div>
           </div>
-          <div className="ps-pages">
+
+            {hud && (
+              <div className="ps-hud" aria-live="polite">
+                {hud}
+              </div>
+            )}
+            {tool === "Threads" && !closed && (
+              <div className="ps-mode-banner" aria-live="polite">
+                {threadStartLayer
+                  ? "Now tap another layer to connect"
+                  : "Thread mode: tap two layers to link"}
+              </div>
+            )}
+            {project.demo && (
+              <div className="ps-demo-badge">Sample template · add your photos</div>
+            )}
+            {dropActive && (
+              <div className="ps-drop-overlay">Drop photos to add them</div>
+            )}
+            {moving && drag.current?.mode === "move" && (
+              <div
+                ref={trashRef}
+                className={"ps-trash" + (overTrash ? " is-over" : "")}
+                aria-hidden="true"
+              >
+                {overTrash ? "Release to delete" : "Drop here to delete"}
+              </div>
+            )}
+          </div>
+
+          <div className="ps-pages" ref={pageStripRef}>
             {(count > 1 || zoom > 1 || pan) && (
               <button aria-pressed={pan} onClick={() => panning(!pan)}>
                 {pan ? "Move layers" : "Pan"}
               </button>
             )}
+            {count > 1 && (
+              <>
+                <button
+                  aria-label="Move slide left"
+                  disabled={page === 0}
+                  onClick={() => {
+                    edit(moveSlide(project, page, page - 1));
+                    navigate(page - 1);
+                  }}
+                >
+                  ◀
+                </button>
+                <button
+                  aria-label="Move slide right"
+                  disabled={page >= count - 1}
+                  onClick={() => {
+                    edit(moveSlide(project, page, page + 1));
+                    navigate(page + 1);
+                  }}
+                >
+                  ▶
+                </button>
+              </>
+            )}
             <button
-              disabled={count >= 10}
+              aria-label="Duplicate current slide"
+              disabled={count >= MAX_SLIDES}
+              onClick={() => {
+                edit(duplicateSlide(project, page, uid));
+                navigate(page + 1);
+              }}
+            >
+              ⧉
+            </button>
+            <button
+              disabled={count >= MAX_SLIDES}
               onClick={() => {
                 edit({ count: count + 1 });
                 navigate(count);
@@ -834,6 +1663,7 @@ export default function PostStudio({
               <button
                 key={i}
                 aria-label={"Slide " + (i + 1)}
+                aria-current={page === i ? "true" : undefined}
                 aria-pressed={page === i}
                 onClick={() => navigate(i)}
               >
@@ -845,6 +1675,14 @@ export default function PostStudio({
               <button
                 aria-label="Remove current slide"
                 onClick={() => {
+                  const hasLayers = layers.some(
+                    (l) => (l.page ?? pageOf(l.x, count)) === page,
+                  );
+                  if (
+                    hasLayers &&
+                    !window.confirm(`Remove slide ${page + 1} and its layers?`)
+                  )
+                    return;
                   edit(removeSlide(project, page));
                   navigate(Math.min(page, count - 2));
                 }}
@@ -853,233 +1691,499 @@ export default function PostStudio({
               </button>
             )}
           </div>
+          <small className="ps-kbd-hint">
+            Drag to move · Double-tap text/photo · Space+drag pan · Arrows nudge · Ctrl+D copy · Del remove · [ ] order
+          </small>
         </section>
-        <nav className="ps-tools" aria-label="Post tools">
-          {tools.map((t, i) => (
-            <button key={t} aria-pressed={!closed && (t === tab || (t === "Layers" && tab === "Edit"))} onClick={() => menus(t)}>
-              <b>{["▦", "▧", "Aa", "✦", "✎", "⌁", "▤"][i]}</b>
-              {t}
-            </button>
-          ))}
+
+        <nav className="ps-tools" role="tablist" aria-label="Post tools">
+          {tools.map((t, i) => {
+            const activeTab = !closed && (t === tab || (t === "Layers" && tab === "Edit"));
+            return (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={activeTab}
+                aria-pressed={activeTab}
+                onClick={() => menus(t)}
+              >
+                <b>{["▦", "▧", "Aa", "✦", "✎", "⌁", "▤"][i]}</b>
+                <span>{t}</span>
+              </button>
+            );
+          })}
         </nav>
+
         <aside className="ps-panel" key={tab}>
-          <SheetGrip expanded={panel === "large"}
-            expand={v => resizePanel(v ? "large" : "normal")}
-            collapse={() => resizePanel("closed")} />
+          <SheetGrip
+            expanded={panel === "large"}
+            expand={(v) => resizePanel(v ? "large" : "normal")}
+            collapse={() => resizePanel("closed")}
+          />
           <div className="ps-heading">
             <strong>{tab}</strong>
             <small>
               {count} × 1080 × {height}
             </small>
           </div>
+
           {tab === "Drafts" && (
             <>
               <input
                 aria-label="Draft name"
+                placeholder="Post title…"
                 value={project.name}
-                onChange={(e) => edit({ name: e.target.value })}
+                onChange={(e) => edit({ name: e.target.value }, "draftName")}
                 maxLength={60}
               />
               <button
                 className="ps-cta"
                 onClick={async () => {
-                  if (await persist()) openProject(blank());
+                  if (await persist()) {
+                    await openProject(blank());
+                    await refreshDrafts();
+                    note("Started a new post.");
+                  }
                 }}
               >
                 + New post
               </button>
+              <input
+                aria-label="Search drafts"
+                placeholder="Search drafts…"
+                value={draftSearch}
+                onChange={(e) => setDraftSearch(e.target.value)}
+              />
               <small>
                 Autosaved in this browser. Clearing site data removes drafts.
               </small>
-              {list.map((d) => (
-                <button
-                  className="ps-draft"
-                  key={d.id}
-                  onClick={() => openProject(d.id === project.id ? project : d)}
-                >
-                  <Preview project={d} width={100} />
-                  {d.name || "Untitled"} · {d.count} slides
-                </button>
+              {!filteredDrafts.length && (
+                <small>{draftSearch ? "No matching drafts." : "No saved drafts yet."}</small>
+              )}
+              {filteredDrafts.map((d) => (
+                <div className="ps-draft-row" key={d.id}>
+                  <button
+                    className="ps-draft"
+                    aria-current={d.id === project.id ? "true" : undefined}
+                    onClick={() => openProject(d.id === project.id ? project : d)}
+                  >
+                    <Preview project={d} width={100} />
+                    <span className="ps-draft-meta">
+                      <strong>{d.name || "Untitled"}</strong>
+                      <small>
+                        {d.count} slide{d.count === 1 ? "" : "s"}
+                        {d.modified ? " · " + relativeTime(d.modified) : ""}
+                      </small>
+                    </span>
+                  </button>
+                  <button
+                    className="ps-mini-btn"
+                    aria-label={"Duplicate " + (d.name || "draft")}
+                    title="Duplicate draft"
+                    onClick={async () => {
+                      const copy = await duplicateDraft(scope, d.id === project.id ? project : d);
+                      await refreshDrafts();
+                      note(`Duplicated as "${copy.name}".`);
+                    }}
+                  >
+                    ⧉
+                  </button>
+                  <button
+                    className="ps-mini-btn is-danger"
+                    aria-label={"Delete " + (d.name || "draft")}
+                    title="Delete draft"
+                    onClick={async () => {
+                      if (!window.confirm(`Delete draft "${d.name || "Untitled"}"?`)) return;
+                      await deleteDraft(d.id);
+                      const remaining = await refreshDrafts();
+                      if (d.id === project.id) {
+                        set(remaining[0] || blank());
+                        go(0);
+                        select(null);
+                      }
+                      note("Draft deleted.");
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
               ))}
             </>
           )}
+
           {tab === "Design" && (
             <>
               <button className="ps-cta" onClick={() => openFile("photos")}>
                 + Add photos
               </button>
               <div className="ps-row" role="group" aria-label="Design options">
-                {["Paper", "Backdrops", "Templates"].map(name => (
-                  <button key={name} aria-pressed={designTab === name}
-                    onClick={() => setDesignTab(name)}>{name}</button>
+                {["Paper", "Backdrops", "Templates"].map((name) => (
+                  <button
+                    key={name}
+                    aria-pressed={designTab === name}
+                    onClick={() => setDesignTab(name)}
+                  >
+                    {name}
+                  </button>
                 ))}
               </div>
-              {designTab === "Paper" ? <>
-              <div className="ps-row">
-                <button
-                  onClick={() => {
-                    edit({ layers: [], bg: "#fff8ed", texture: "Plain", backdrop: null, backdrops: [] });
-                    select(null);
-                  }}
-                >
-                  Blank canvas
-                </button>
-                <div className="ps-choice">
-                  Paper
-                  <ColorButton label="Paper colour" value={bg} onChange={bg => edit({ bg })} />
-                </div>
-              </div>
-              <PaperPicker
-                bg={bg}
-                texture={project.texture}
-                strength={project.strength}
-                change={edit}
-              />
-              </> : designTab === "Backdrops" ? <>
-                <div className="ps-row">
-                  <button aria-pressed={!stack.length} onClick={() => saveStack([])}>Clear</button>
-                  {["Film", "Scrapbook"].map(name => (
-                    <button key={name} aria-pressed={stack.some(b => b.id === name)}
-                      onClick={() => toggleBackdrop(name)}>{name}</button>
-                  ))}
-                </div>
-                <small>Tap to stack or remove. Top layer first.</small>
-                {stack.map(({id, opacity}, i) => (
-                  <div className="ps-backdrop-layer" key={id}>
-                    <div className="ps-row">
-                      <strong>{id.replace(":", " · ")}</strong>
-                      <button aria-label={"Raise " + id} disabled={i === stack.length-1}
-                        onClick={() => shiftBackdrop(i, 1)}>↑</button>
-                      <button aria-label={"Lower " + id} disabled={!i}
-                        onClick={() => shiftBackdrop(i, -1)}>↓</button>
-                      <button aria-label={"Remove " + id} onClick={() => toggleBackdrop(id)}>×</button>
+              {designTab === "Paper" ? (
+                <>
+                  <div className="ps-row">
+                    <button
+                      onClick={() => {
+                        if (
+                          layers.length > 0 &&
+                          !window.confirm("Clear all layers, backdrops, and textures?")
+                        )
+                          return;
+                        edit({
+                          layers: [],
+                          bg: "#fff8ed",
+                          slideBg: undefined,
+                          texture: "Plain",
+                          backdrop: null,
+                          backdrops: [],
+                          threads: [],
+                        });
+                        select(null);
+                      }}
+                    >
+                      Blank canvas
+                    </button>
+                    <div className="ps-choice">
+                      <span>Paper</span>
+                      <ColorButton
+                        label="Paper colour"
+                        value={/^#/.test(effectiveBg) ? effectiveBg : "#f6ead6"}
+                        onChange={(colorVal) => edit({ bg: colorVal })}
+                      />
                     </div>
-                    <Slider label="Opacity" value={opacity}
-                      change={value => saveStack(stack.map(b => b.id === id ? {...b, opacity:value} : b))} />
                   </div>
-                )).reverse()}
-                {[["Wall", tiles], ["Scene", sceneUrls]].map(([group, images]) => (
-                  <React.Fragment key={group}>
-                    <b>{group === "Wall" ? "Wall tiles" : "Pixel scenes"}</b>
-                    <div className="ps-scenes ps-backdrops">
-                      {Object.entries(images).map(([name, src]) => {
-                        const id = group + ":" + name;
-                        return <button key={id} aria-label={group + " " + name}
-                          aria-pressed={stack.some(b => b.id === id)}
-                          onClick={() => toggleBackdrop(id)}>
-                          <img alt="" src={src} loading="lazy" />{name}
-                        </button>;
-                      })}
+                  {count > 1 && (
+                    <div className="ps-row">
+                      <button
+                        aria-pressed={hasPerSlideBg}
+                        onClick={() => {
+                          if (hasPerSlideBg) {
+                            const next = { ...(project.slideBg || {}) };
+                            delete next[page];
+                            edit({ slideBg: Object.keys(next).length ? next : undefined });
+                          } else {
+                            edit({ slideBg: { ...(project.slideBg || {}), [page]: bg } });
+                          }
+                        }}
+                      >
+                        {hasPerSlideBg ? `Slide ${page + 1} custom bg` : `Override slide ${page + 1} bg`}
+                      </button>
+                      {hasPerSlideBg && (
+                        <ColorButton
+                          label={`Slide ${page + 1} colour`}
+                          value={/^#/.test(effectiveBg) ? effectiveBg : "#f6ead6"}
+                          onChange={(c) =>
+                            edit({ slideBg: { ...(project.slideBg || {}), [page]: c } })
+                          }
+                        />
+                      )}
                     </div>
-                  </React.Fragment>
-                ))}
-                <small>Applies behind all layers on every slide. Adjust the paper colour and texture under Paper.</small>
-              </> : <>
-              <div className="ps-row">
-                <b>Variation</b>
-                <div className="ps-space" />
-                {pages(3).map((v) => (
-                  <button
-                    key={v}
-                    aria-pressed={v === variant}
-                    onClick={() => vary(v)}
-                  >
-                    {v + 1}
-                  </button>
-                ))}
-              </div>
-              <div className="ps-templates">
-                {templates.map((t) => (
-                  <button
-                    key={t.name}
-                    aria-pressed={pack === t.name}
-                    onClick={() =>
-                      arrange(t.name, photos.length ? photos : sample)
-                    }
-                  >
-                    <Preview project={t} width={240} />
-                    {t.name}
-                  </button>
-                ))}
-              </div>
-              <small>
-                Templates rebuild the layout from your photos. Tap a photo to
-                replace it. Undo restores your last design.
-              </small>
-              </>}
+                  )}
+                  <div className="ps-gradients" role="group" aria-label="Gradient presets">
+                    {gradientPresets.map((g) => (
+                      <button
+                        key={g.name}
+                        type="button"
+                        aria-pressed={effectiveBg === g.value}
+                        style={{ background: g.value }}
+                        onClick={() =>
+                          hasPerSlideBg
+                            ? edit({ slideBg: { ...(project.slideBg || {}), [page]: g.value } })
+                            : edit({ bg: g.value })
+                        }
+                      >
+                        {g.name}
+                      </button>
+                    ))}
+                  </div>
+                  <PaperPicker
+                    swatches
+                    bg={effectiveBg}
+                    texture={project.texture}
+                    strength={project.strength}
+                    change={(patchVal) => {
+                      if (patchVal.bg && hasPerSlideBg) {
+                        edit({ slideBg: { ...(project.slideBg || {}), [page]: patchVal.bg } });
+                      } else {
+                        edit(patchVal, patchVal.strength != null ? "paperStrength" : null);
+                      }
+                    }}
+                  />
+                </>
+              ) : designTab === "Backdrops" ? (
+                <>
+                  <div className="ps-row">
+                    <button aria-pressed={!stack.length} onClick={() => saveStack([])}>
+                      Clear
+                    </button>
+                    <button onClick={() => backdropFile.current.click()}>
+                      + Image
+                    </button>
+                    {["Film", "Scrapbook"].map((name) => (
+                      <button
+                        key={name}
+                        aria-pressed={stack.some((b) => b.id === name)}
+                        onClick={() => toggleBackdrop(name)}
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                  <small>Tap to stack or remove. Top layer first. Film connects cleanly across seamless carousels.</small>
+                  {[...stack]
+                    .map(({ id, opacity, blur = 0, brightness = 100 }, i) => (
+                      <div className="ps-backdrop-layer" key={id}>
+                        <div className="ps-row">
+                          <strong>{id.startsWith("Custom:") ? "Custom image" : id.replace(":", " · ")}</strong>
+                          <button
+                            aria-label={"Raise " + id}
+                            disabled={i === stack.length - 1}
+                            onClick={() => shiftBackdrop(i, 1)}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            aria-label={"Lower " + id}
+                            disabled={!i}
+                            onClick={() => shiftBackdrop(i, -1)}
+                          >
+                            ↓
+                          </button>
+                          <button
+                            aria-label={"Remove " + id}
+                            onClick={() => toggleBackdrop(id)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                        <Slider
+                          label="Opacity"
+                          value={opacity}
+                          unit="%"
+                          change={(value) => patchBackdrop(id, { opacity: value }, `bd-op-${id}`)}
+                        />
+                        <Slider
+                          label="Blur"
+                          min={0}
+                          max={24}
+                          unit="px"
+                          value={blur}
+                          change={(value) => patchBackdrop(id, { blur: value }, `bd-bl-${id}`)}
+                        />
+                        <Slider
+                          label="Bright"
+                          min={30}
+                          max={170}
+                          unit="%"
+                          value={brightness}
+                          change={(value) => patchBackdrop(id, { brightness: value }, `bd-br-${id}`)}
+                        />
+                      </div>
+                    ))
+                    .reverse()}
+                  {[
+                    ["Wall", tiles],
+                    ["Scene", sceneUrls],
+                  ].map(([group, images]) => (
+                    <React.Fragment key={group}>
+                      <b>{group === "Wall" ? "Wall tiles" : "Pixel scenes"}</b>
+                      <div className="ps-scenes ps-backdrops">
+                        {Object.entries(images).map(([name, src]) => {
+                          const id = group + ":" + name;
+                          return (
+                            <button
+                              key={id}
+                              aria-label={group + " " + name}
+                              aria-pressed={stack.some((b) => b.id === id)}
+                              onClick={() => toggleBackdrop(id)}
+                            >
+                              <img alt="" src={src} loading="lazy" />
+                              {name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </React.Fragment>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <div className="ps-row">
+                    <b>Variation</b>
+                    <div className="ps-space" />
+                    {pages(3).map((v) => (
+                      <button
+                        key={v}
+                        aria-pressed={v === variant}
+                        onClick={() => {
+                          vary(v);
+                          if (layers.length) {
+                            edit(applyThemeStyle(project, pack, v));
+                          }
+                        }}
+                      >
+                        {v + 1}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="ps-templates">
+                    {templates.map((t) => (
+                      <button
+                        key={t.name}
+                        aria-pressed={pack === t.name}
+                        onClick={() => tryTemplate(t.name)}
+                      >
+                        <Preview project={t} width={240} />
+                        {t.name}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="ps-row">
+                    <button
+                      disabled={!layers.length}
+                      onClick={() => {
+                        edit(applyThemeStyle(project, pack, variant));
+                        note(`Applied ${pack} style without replacing layers.`);
+                      }}
+                    >
+                      Apply style only
+                    </button>
+                  </div>
+                  <small>
+                    Templates rebuild the layout from your photos. Double-tap any photo to replace it. Variation updates the active theme style immediately.
+                  </small>
+                </>
+              )}
             </>
           )}
+
           {tab === "Photos" && (
             <>
-              <button className="ps-cta" onClick={() => openFile("photos")}>
-                + Upload photos
-              </button>
+              <div className="ps-row">
+                <button className="ps-cta" onClick={() => openFile("photos")}>
+                  + Upload
+                </button>
+                <button onClick={() => cameraInput.current.click()}>
+                  Camera
+                </button>
+              </div>
               <button
                 disabled={!photos.length}
-                onClick={() => arrange(pack, photos, (variant + 1) % 3)}
+                onClick={() => {
+                  const hasExtras = layers.some((l) => l.type === "text" || l.type === "sticker" || l.type === "scrap");
+                  if (
+                    hasExtras &&
+                    !window.confirm("Auto layout rebuilds the collage from your photos. Continue?")
+                  )
+                    return;
+                  arrange(pack, photos, (variant + 1) % 3);
+                }}
               >
                 Auto layout · {photos.length} photos
               </button>
               <small>
-                Choose several photos for a collage. Add slides first to spread
-                the layout across them.
+                Drag & drop files onto the canvas, or paste an image with Ctrl+V.
               </small>
               <b>Inbox cards</b>
-              {!posts.length && (
+              {posts.length > 0 && (
+                <div className="ps-filter-row" role="group" aria-label="Filter memories">
+                  {["All", "Note", "Photo", "Voice", "Doodle"].map((t) => (
+                    <button
+                      key={t}
+                      aria-pressed={inboxFilter === t}
+                      onClick={() => setInboxFilter(t)}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!filteredPosts.length && (
                 <small>
                   {handle
-                    ? "Your wall has no memories yet."
+                    ? posts.length
+                      ? `No ${inboxFilter.toLowerCase()} memories.`
+                      : "Your wall has no memories yet."
                     : "Open Post from your wall’s Studio to add private inbox cards."}
                 </small>
               )}
-              {posts.map((p) => (
-                <div key={p.id} className="ps-row">
-                  <button
-                    className="ps-memory"
-                    onClick={() => run(() => inbox(p))}
-                  >
-                    {p.type} · {p.author || "Anonymous"}
-                    <br />
-                    {(p.text || "").slice(0, 50)}
-                  </button>
-                  {p.type === "Photo" && (
+              <div className="ps-mem-grid">
+                {filteredPosts.map((p) => (
+                  <div key={p.id} className="ps-mem-wrap">
                     <button
-                      onClick={() =>
-                        run(async () => {
-                          const img = await loadImage(p.src),
-                            c = document.createElement("canvas");
-                          c.width = img.width;
-                          c.height = img.height;
-                          c.getContext("2d").drawImage(img, 0, 0);
-                          await addImage(c.toDataURL("image/jpeg", 0.94));
-                        })
-                      }
+                      className="ps-mem-tile"
+                      style={{
+                        background: p.style?.paper || "#ffe9cb",
+                        color: p.style?.ink || "#252033",
+                      }}
+                      onClick={() => run(() => inbox(p))}
                     >
-                      Photo only
+                      {["Photo", "Doodle"].includes(p.type) && p.src ? (
+                        <img src={p.src} alt="" />
+                      ) : (
+                        <span>{(p.text || p.type).slice(0, 48)}</span>
+                      )}
+                      <small>{p.author || p.type}</small>
                     </button>
-                  )}
-                </div>
-              ))}
+                    {["Photo", "Doodle"].includes(p.type) && p.src && (
+                      <button
+                        className="ps-mem-sub"
+                        onClick={() => run(() => inboxPhotoOnly(p))}
+                      >
+                        Image only
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
               <b>Pixel scenes</b>
-              <div className="ps-scenes">
+              <div className="ps-scenes ps-backdrops">
                 {Object.entries(sceneUrls).map(([name, src]) => (
                   <button key={name} onClick={() => run(() => addImage(src))}>
-                    <img alt={name} src={src} />
+                    <img alt={name} src={src} loading="lazy" />
+                    {name}
                   </button>
                 ))}
               </div>
             </>
           )}
+
           {tab === "Text" && (
             <>
-              {[
-                "Pixelify Sans",
-                "Georgia",
-                "Arial",
-                "monospace",
-                "cursive",
-                "Impact",
-              ].map((font) => (
+              <b>Presets</b>
+              <div className="ps-presets">
+                {textPresets.map((preset) => (
+                  <button
+                    key={preset.name}
+                    className="ps-type"
+                    style={{
+                      fontFamily: preset.font,
+                      fontStyle: preset.italic ? "italic" : "normal",
+                      fontWeight: preset.bold ? 700 : 500,
+                    }}
+                    onClick={() =>
+                      insert({
+                        type: "text",
+                        ...preset,
+                        text: preset.sample,
+                        color: preset.box === "dark" ? "#faf3df" : contrastInk(effectiveBg),
+                      })
+                    }
+                  >
+                    {preset.name}
+                  </button>
+                ))}
+              </div>
+              <b>Fonts</b>
+              {fontList.map((font) => (
                 <button
                   className="ps-type"
                   key={font}
@@ -1091,8 +2195,8 @@ export default function PostStudio({
                       text: "Your words",
                       w: 740,
                       h: 140,
-                      color: "#faf3df",
-                      shadow: true,
+                      color: contrastInk(effectiveBg),
+                      shadow: isDarkColor(effectiveBg),
                     })
                   }
                 >
@@ -1101,6 +2205,7 @@ export default function PostStudio({
               ))}
             </>
           )}
+
           {tab === "Stickers" && (
             <>
               <div className="ps-row">
@@ -1110,17 +2215,32 @@ export default function PostStudio({
                 <button onClick={() => openFile("sticker")}>+ PNG</button>
                 <button onClick={() => show("Draw")}>Draw</button>
               </div>
-              {project.custom.length > 0 && (
-                <div className="ps-scenes">
-                  {project.custom.map((src, i) => (
-                    <button
-                      key={i}
-                      onClick={() => run(() => addImage(src, "sticker"))}
-                    >
-                      <img src={src} alt={"My sticker " + (i + 1)} />
-                    </button>
-                  ))}
-                </div>
+              {allCustomStickers.length > 0 && (
+                <>
+                  <b>My stickers</b>
+                  <div className="ps-scenes ps-custom-stickers">
+                    {allCustomStickers.map((item, i) => (
+                      <div className="ps-custom-item" key={item.id || item.src.slice(0, 48) + i}>
+                        <button onClick={() => run(() => addImage(item.src, "sticker"))}>
+                          <img src={item.src} alt={"My sticker " + (i + 1)} />
+                        </button>
+                        <button
+                          className="ps-custom-del"
+                          aria-label="Remove custom sticker"
+                          onClick={async () => {
+                            if (item.id) await removeStickerFromLibrary(item.id);
+                            setSharedStickers((prev) => prev.filter((s) => s.src !== item.src));
+                            edit({
+                              custom: (project.custom || []).filter((x) => x !== item.src),
+                            });
+                          }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </>
               )}
               <StickerPicker
                 className="ps-stickers"
@@ -1129,32 +2249,40 @@ export default function PostStudio({
                 }
               />
               <b>Scrapbook</b>
-              <div className="ps-row ps-wrap">
-                {Object.entries(scrapSizes).map(([scrap, [w, h]]) => (
-                  <button
-                    key={scrap}
-                    onClick={() =>
-                      insert({
-                        type: "scrap",
-                        scrap,
-                        w,
-                        h,
-                        color: scrap === "Tape" ? "#edd299" : "#ed7147",
-                        angle: -8,
-                      })
-                    }
-                  >
-                    {scrap}
-                  </button>
-                ))}
+              <div className="ps-scraps">
+                {Object.entries(scrapSizes).map(([scrap, [w, h]]) => {
+                  const col = scrap === "Tape" ? "#edd299" : "#ed7147";
+                  return (
+                    <button
+                      key={scrap}
+                      onClick={() =>
+                        insert({
+                          type: "scrap",
+                          scrap,
+                          w,
+                          h,
+                          color: col,
+                          angle: -8,
+                        })
+                      }
+                    >
+                      <ScrapIcon kind={scrap} color={col} />
+                      <span>{scrap}</span>
+                    </button>
+                  );
+                })}
               </div>
             </>
           )}
+
           {tab === "Draw" && (
             <>
               <div className="guest ps-guest">
-                <Doodle media={drawing} set={draw} paper={bg} />
+                <Doodle key={project.id} media={drawing} set={draw} paper={/^#/.test(effectiveBg) ? effectiveBg : "#f6ead6"} />
               </div>
+              <small>
+                Background matches your current slide for contrast. Exported stickers stay transparent.
+              </small>
               <button
                 className="ps-cta"
                 disabled={!drawing.src}
@@ -1169,49 +2297,178 @@ export default function PostStudio({
               </button>
             </>
           )}
+
           {tab === "Threads" && <StudioThreads model={threads} />}
-          {tab === "Edit" && <small className="ps-gesture-hint">Drag to move · Pinch or scroll to resize · Twist or Shift+scroll to rotate</small>}
-          {tab === "Edit" && <button onClick={() => show("Layers")}>← All layers</button>}
+
           {tab === "Layers" && (
             <>
               {!layers.length && (
                 <small>Add photos, text or stickers to get started.</small>
               )}
-              {[...layers].reverse().map((l, i) => (
-                <button
-                  key={l.id}
-                  onClick={() => {
-                    navigate(l.page ?? pageOf(l.x, count));
-                    choose(l.id);
-                  }}
-                >
-                  {layers.length - i} ·{" "}
-                  {l.text || l.symbol || l.scrap || l.type} · Slide{" "}
-                  {(l.page ?? pageOf(l.x, count)) + 1}
-                </button>
-              ))}
+              <div className="ps-layer-list">
+                {[...layers].reverse().map((l) => {
+                  const idx = layers.indexOf(l);
+                  const slideNum = (l.page ?? pageOf(l.x, count)) + 1;
+                  const isActive = l.id === selected;
+                  return (
+                    <div
+                      className={"ps-layer-row" + (isActive ? " is-active" : "") + (l.hidden ? " is-hidden" : "")}
+                      key={l.id}
+                    >
+                      <button
+                        className="ps-layer-pick"
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          navigate(slideNum - 1);
+                          choose(l.id);
+                        }}
+                      >
+                        <span className="ps-layer-thumb" aria-hidden="true">
+                          {l.type === "photo" && l.src ? (
+                            <img src={l.src} alt="" />
+                          ) : l.type === "text" ? (
+                            "Aa"
+                          ) : l.type === "scrap" ? (
+                            "▱"
+                          ) : (
+                            "✦"
+                          )}
+                        </span>
+                        <span className="ps-layer-label">
+                          <strong>{l.text || l.symbol || l.scrap || l.type}</strong>
+                          <small>
+                            {idx + 1} · Slide {slideNum}
+                            {l.locked ? " · Locked" : ""}
+                          </small>
+                        </span>
+                      </button>
+                      <button
+                        className="ps-mini-btn"
+                        aria-label={l.hidden ? "Show layer" : "Hide layer"}
+                        aria-pressed={!!l.hidden}
+                        onClick={() =>
+                          edit({
+                            layers: layers.map((o) =>
+                              o.id === l.id ? { ...o, hidden: !o.hidden } : o,
+                            ),
+                          })
+                        }
+                      >
+                        {l.hidden ? "○" : "●"}
+                      </button>
+                      <button
+                        className="ps-mini-btn"
+                        aria-label={l.locked ? "Unlock layer" : "Lock layer"}
+                        aria-pressed={!!l.locked}
+                        onClick={() =>
+                          edit({
+                            layers: layers.map((o) =>
+                              o.id === l.id ? { ...o, locked: !o.locked } : o,
+                            ),
+                          })
+                        }
+                      >
+                        {l.locked ? "⚿" : "▢"}
+                      </button>
+                      <button
+                        className="ps-mini-btn is-danger"
+                        aria-label="Delete layer"
+                        onClick={() => deleteLayer(l)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </>
           )}
+
           {tab === "Edit" && active && (
             <>
+              <div className="ps-row">
+                <button onClick={() => show("Layers")}>← Layers</button>
+                <button
+                  aria-pressed={!!active.locked}
+                  onClick={() => patch({ locked: !active.locked })}
+                >
+                  {active.locked ? "Unlock" : "Lock"}
+                </button>
+                <button
+                  aria-pressed={!!active.hidden}
+                  onClick={() => patch({ hidden: !active.hidden })}
+                >
+                  {active.hidden ? "Show" : "Hide"}
+                </button>
+              </div>
+              <small className="ps-gesture-hint">
+                Drag to move · Handles or pinch to resize/rotate · Shift+scroll rotates
+              </small>
+
               {active.type === "text" && (
                 <>
                   <textarea
+                    ref={textAreaRef}
                     aria-label="Post text"
-                    rows={2}
-                    maxLength={220}
+                    rows={3}
+                    maxLength={300}
                     value={active.text}
-                    onChange={(e) => patch({ text: e.target.value })}
+                    onChange={(e) => patch({ text: e.target.value }, "text")}
                   />
-                  {choice("Font", "font", [
-                    "Pixelify Sans",
-                    "Georgia",
-                    "Arial",
-                    "monospace",
-                    "cursive",
-                    "Impact",
-                  ])}
+                  {choice("Font", "font", fontList)}
+                  <div className="ps-row" role="group" aria-label="Text alignment">
+                    {["left", "center", "right"].map((al) => (
+                      <button
+                        key={al}
+                        aria-pressed={(active.align || "center") === al}
+                        onClick={() => patch({ align: al })}
+                      >
+                        {al === "left" ? "Left" : al === "right" ? "Right" : "Center"}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="ps-row" role="group" aria-label="Text formatting">
+                    <button
+                      aria-pressed={!!active.bold}
+                      onClick={() => patch({ bold: !active.bold })}
+                    >
+                      B
+                    </button>
+                    <button
+                      aria-pressed={!!active.italic}
+                      onClick={() => patch({ italic: !active.italic })}
+                    >
+                      I
+                    </button>
+                    <button
+                      aria-pressed={!!active.uppercase}
+                      onClick={() => patch({ uppercase: !active.uppercase })}
+                    >
+                      AA
+                    </button>
+                  </div>
+                  <div className="ps-row" role="group" aria-label="Text box style">
+                    {[
+                      ["none", "Plain"],
+                      ["solid", "Fill"],
+                      ["dark", "Pill"],
+                      ["outline", "Edge"],
+                    ].map(([mode, lbl]) => (
+                      <button
+                        key={mode}
+                        aria-pressed={(active.box || "none") === mode}
+                        onClick={() => patch({ box: mode })}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
                   {color("Text colour", "color")}
+                  <SwatchRow
+                    label="Text colour"
+                    value={active.color}
+                    onChange={(c) => patch({ color: c })}
+                  />
                   <div className="ps-row">
                     <button
                       aria-pressed={!!active.outline}
@@ -1223,66 +2480,129 @@ export default function PostStudio({
                     </button>
                     {active.outline && color("Edge", "outline")}
                   </div>
-                  {slider("Curve", "curve", 0, -100, 100)}
+                  {active.outline && slider("Edge width", "outlineWidth", 8.5, 2, 22, 0.5, "%")}
+                  {slider("Line gap", "lineHeight", 1, 0.8, 1.8, 0.05)}
+                  {slider("Spacing", "letterSpacing", 0, -4, 18, 1, "px")}
+                  {slider("Curve", "curve", 0, -100, 100, 1, "%")}
                 </>
               )}
+
               {active.type === "photo" && (
                 <div className="ps-row">
-                  <button
-                    className="ps-cta"
-                    onClick={() => openFile("replace")}
-                  >
+                  <button className="ps-cta" onClick={() => openFile("replace")}>
                     Replace photo
                   </button>
-                  <button
-                    disabled={!active.src}
-                    onClick={() => cutout(active.src)}
-                  >
+                  <button disabled={!active.src} onClick={() => cutout(active.src)}>
                     Make sticker
                   </button>
                 </div>
               )}
-              {active.type === "scrap" && color("Colour", "color")}
+
+              {active.type === "scrap" && (
+                <>
+                  {color("Colour", "color")}
+                  <SwatchRow
+                    label="Scrap colour"
+                    value={active.color}
+                    onChange={(c) => patch({ color: c })}
+                  />
+                  {active.scrap === "Ticket" && (
+                    <label className="ps-choice">
+                      <span>Ticket text</span>
+                      <input
+                        type="text"
+                        maxLength={24}
+                        value={active.ticketText ?? "ADMIT ONE"}
+                        onChange={(e) => patch({ ticketText: e.target.value }, "ticketText")}
+                      />
+                    </label>
+                  )}
+                  {active.scrap === "Stamp" && (
+                    <label className="ps-choice">
+                      <span>Stamp text</span>
+                      <input
+                        type="text"
+                        maxLength={12}
+                        placeholder="e.g. 2026"
+                        value={active.stampText ?? ""}
+                        onChange={(e) => patch({ stampText: e.target.value }, "stampText")}
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+
               <div className="ps-row">
-                <button onClick={() => reorder(-1)}>Lower</button>
-                <button onClick={() => reorder(1)}>Raise</button>
-                <button
-                  onClick={() =>
-                    insert({
-                      ...active,
-                      id: uid(),
-                      x: clamp(active.x + 40, 0, count * 1080 - 1),
-                      y: clamp(active.y + 40, 0, height),
-                    })
-                  }
-                >
-                  Copy
+                <button disabled={activeIdx <= 0} onClick={() => sendTo("back")}>
+                  Back
+                </button>
+                <button disabled={activeIdx <= 0} onClick={() => reorder(-1)}>
+                  Lower
                 </button>
                 <button
-                  onClick={() => {
-                    edit({ layers: layers.filter((l) => l !== active) });
-                    select(null);
-                    show("Layers");
-                  }}
+                  disabled={activeIdx >= layers.length - 1}
+                  onClick={() => reorder(1)}
                 >
+                  Raise
+                </button>
+                <button
+                  disabled={activeIdx >= layers.length - 1}
+                  onClick={() => sendTo("front")}
+                >
+                  Front
+                </button>
+              </div>
+              <div className="ps-row">
+                <button onClick={duplicateActive}>Copy</button>
+                <button className="is-danger" onClick={() => deleteLayer(active)}>
                   Delete
                 </button>
               </div>
+
+              <div className="ps-row" role="group" aria-label="Align to slide">
+                {[
+                  ["left", "⇤", "Align left"],
+                  ["centerX", "↔", "Center horizontally"],
+                  ["right", "⇥", "Align right"],
+                  ["top", "⤒", "Align top"],
+                  ["centerY", "↕", "Center vertically"],
+                  ["bottom", "⤓", "Align bottom"],
+                ].map(([mode, icon, lbl]) => (
+                  <button
+                    key={mode}
+                    aria-label={lbl}
+                    title={lbl}
+                    onClick={() => patch(alignLayer(active, mode, height, count))}
+                  >
+                    {icon}
+                  </button>
+                ))}
+              </div>
+
               <Slider
                 label="Size"
                 min={35}
                 max={Math.max(2400, active.w)}
+                unit="px"
                 value={active.w}
-                change={(w) => patch({ w, h: (w * active.h) / active.w })}
+                change={(w) => patch({ w, h: (w * active.h) / active.w }, "size")}
               />
-              {slider("Rotate", "angle", 0, -180, 180)}
-              {slider("Opacity", "opacity", 100, 0, 100)}
+              {slider("Rotate", "angle", 0, -180, 180, 1, "°")}
+              {slider("Opacity", "opacity", 100, 0, 100, 1, "%")}
               <div className="ps-row">
                 <button
                   aria-pressed={!!active.flip}
+                  disabled={active.type === "text"}
                   onClick={() => patch({ flip: !active.flip })}
                 >
-                  Flip
+                  Flip H
+                </button>
+                <button
+                  aria-pressed={!!active.flipY}
+                  disabled={active.type === "text"}
+                  onClick={() => patch({ flipY: !active.flipY })}
+                >
+                  Flip V
                 </button>
                 <button
                   aria-pressed={!!active.shadow}
@@ -1290,65 +2610,142 @@ export default function PostStudio({
                 >
                   Shadow
                 </button>
-                {count > 1 && (
-                  <button
-                    onClick={() => {
-                      const dest =
-                        ((active.page ?? pageOf(active.x, count)) + 1) % count;
-                      patch({
-                        x: dest * 1080 + 540,
-                        page: independent ? dest : undefined,
-                      });
-                      navigate(dest);
-                      select(active.id);
-                    }}
-                  >
-                    Next slide
-                  </button>
-                )}
               </div>
+              {count > 1 && (
+                <button
+                  onClick={() => {
+                    const curPage = active.page ?? pageOf(active.x, count);
+                    const dest = (curPage + 1) % count;
+                    const relX = active.x - curPage * 1080;
+                    const hasThreads = (project.threads || []).some(
+                      (t) => t.a === active.id || t.b === active.id,
+                    );
+                    if (
+                      independent &&
+                      hasThreads &&
+                      !window.confirm("Moving this layer to another slide will remove its threads. Continue?")
+                    )
+                      return;
+                    patch({
+                      x: dest * 1080 + clamp(relX, 1, 1079),
+                      page: independent ? dest : undefined,
+                    });
+                    navigate(dest);
+                    select(active.id);
+                  }}
+                >
+                  Move to slide {(((active.page ?? pageOf(active.x, count)) + 1) % count) + 1} →
+                </button>
+              )}
+
               {active.type === "photo" && (
                 <>
-                  {choice("Frame", "frame", [
-                    "None",
-                    "White",
-                    "Polaroid",
-                    "Film",
-                  ])}
+                  {choice("Frame", "frame", ["None", "White", "Polaroid", "Film"])}
                   {choice("Shape", "mask", ["None", "Oval", "Torn", "Arch"])}
-                  <b>Crop</b>
-                  {slider("Width", "w", 800, 50, 2160)}
-                  {slider("Height", "h", 800, 50, 2160)}
+                  <div className="ps-row">
+                    <button
+                      aria-pressed={(active.fit || "cover") === "cover"}
+                      onClick={() => patch({ fit: "cover" })}
+                    >
+                      Fill
+                    </button>
+                    <button
+                      aria-pressed={active.fit === "contain"}
+                      onClick={() => patch({ fit: "contain" })}
+                    >
+                      Fit
+                    </button>
+                  </div>
+                  {slider("Corners", "radius", 0, 0, 140, 1, "px")}
+                  <div className="ps-row">
+                    <b>Crop</b>
+                    <div className="ps-space" />
+                    <button
+                      onClick={() => patch({ zoom: 1, panX: 0, panY: 0, fit: "cover" })}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  {slider("Width", "w", 800, 50, Math.max(2400, active.w), 1, "px")}
+                  {slider("Height", "h", 800, 50, Math.max(2400, active.h), 1, "px")}
                   <Slider
-                    label="Zoom %"
+                    label="Zoom"
                     min={100}
                     max={300}
+                    unit="%"
                     value={(active.zoom ?? 1) * 100}
-                    change={(v) => patch({ zoom: v / 100 })}
+                    change={(v) => patch({ zoom: v / 100 }, "zoom")}
                   />
-                  {slider("Pan X", "panX", 0, -100, 100)}
-                  {slider("Pan Y", "panY", 0, -100, 100)}
-                  {choice("Filter", "filter", [
-                    "Original",
-                    "Mono",
-                    "Warm",
-                    "Cool",
-                    "Vintage",
-                  ])}
-                  {slider("Brightness", "brightness", 100, 10, 200)}
-                  {slider("Contrast", "contrast", 100, 0, 200)}
-                  {slider("Grain", "grain", 0, 0, 100)}
+                  {slider("Pan X", "panX", 0, -100, 100, 1, "%")}
+                  {slider("Pan Y", "panY", 0, -100, 100, 1, "%")}
+                  <div className="ps-row">
+                    <b>Adjust</b>
+                    <div className="ps-space" />
+                    <button
+                      onClick={() =>
+                        patch({
+                          filter: "Original",
+                          brightness: 100,
+                          contrast: 100,
+                          saturation: 100,
+                          warmth: 0,
+                          fade: 0,
+                          vignette: 0,
+                          grain: 0,
+                        })
+                      }
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  <div className="ps-filter-chips" role="group" aria-label="Photo filter">
+                    {Object.keys(photoFilters).map((name) => (
+                      <button
+                        key={name}
+                        aria-pressed={(active.filter || "Original") === name}
+                        onClick={() => patch({ filter: name })}
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                  {slider("Brightness", "brightness", 100, 10, 200, 1, "%")}
+                  {slider("Contrast", "contrast", 100, 0, 200, 1, "%")}
+                  {slider("Saturation", "saturation", 100, 0, 200, 1, "%")}
+                  {slider("Warmth", "warmth", 0, -100, 100, 1)}
+                  {slider("Fade", "fade", 0, 0, 100, 1, "%")}
+                  {slider("Vignette", "vignette", 0, 0, 100, 1, "%")}
+                  {slider("Grain", "grain", 0, 0, 100, 1, "%")}
                 </>
               )}
-              <small>Drag to move. Pull the corner to resize.</small>
             </>
           )}
         </aside>
       </div>
+
       <input type="file" ref={file} hidden accept="image/*" onChange={upload} />
+      <input
+        type="file"
+        ref={cameraInput}
+        hidden
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => {
+          const files = e.target.files;
+          e.target.value = "";
+          if (files?.length) run(() => handleFiles(files, "photos"));
+        }}
+      />
+      <input
+        type="file"
+        ref={backdropFile}
+        hidden
+        accept="image/*"
+        onChange={uploadBackdrop}
+      />
       {(status || busy || saved.startsWith("Save failed")) && (
         <div role="status" className="ps-notice">
-          {busy ? "Working…" : status || saved}
+          {busy ? progress || "Working…" : status || saved}
         </div>
       )}
       {cut && (

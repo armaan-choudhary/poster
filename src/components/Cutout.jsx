@@ -10,23 +10,23 @@ function surface(w, h) {
   return c;
 }
 
-// Only clear pixels connected to a corner, keeping enclosed colors intact.
-function removeBackground(ctx, w, h, tolerance) {
+function floodFill(ctx, w, h, tolerance, seeds) {
   const pixels = ctx.getImageData(0, 0, w, h);
   const data = pixels.data;
   const queue = new Int32Array(w * h);
   const seen = new Uint8Array(w * h);
-  for (const seed of [0, w - 1, w * (h - 1), w * h - 1]) {
-    if (seen[seed] || !data[seed * 4 + 3]) continue;
+  for (const seed of seeds) {
+    if (seed < 0 || seed >= w * h || seen[seed] || !data[seed * 4 + 3]) continue;
+    const sr = data[seed * 4], sg = data[seed * 4 + 1], sb = data[seed * 4 + 2];
+    const tolSq = 3 * tolerance * tolerance;
     let tail = 0;
     function visit(i) {
       if (seen[i]) return;
-      const j = 4 * i,
-        k = 4 * seed;
-      const r = data[j] - data[k];
-      const g = data[j + 1] - data[k + 1];
-      const b = data[j + 2] - data[k + 2];
-      if (r * r + g * g + b * b > 3 * tolerance * tolerance) return;
+      const j = 4 * i;
+      const r = data[j] - sr;
+      const g = data[j + 1] - sg;
+      const b = data[j + 2] - sb;
+      if (r * r + g * g + b * b > tolSq) return;
       seen[i] = 1;
       queue[tail++] = i;
       data[j + 3] = 0;
@@ -72,9 +72,11 @@ export default function Cutout({ src, onAdd, onClose }) {
   const [image, setImage] = useState(null);
   const [mode, setMode] = useState("Auto");
   const [path, setPath] = useState(null);
+  const [wandPoints, setWandPoints] = useState([]);
   const [tolerance, setTolerance] = useState(32);
   const [width, setWidth] = useState(9);
   const [color, setColor] = useState("#ffffff");
+  const [feather, setFeather] = useState(0);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -96,16 +98,26 @@ export default function Cutout({ src, onAdd, onClose }) {
 
   const mask = useMemo(() => {
     if (!image) return null;
-    const scale = 768 / Math.max(image.naturalWidth, image.naturalHeight);
+    // Never upscale tiny images beyond their native resolution.
+    const scale = Math.min(1, 768 / Math.max(image.naturalWidth, image.naturalHeight));
     const w = Math.max(1, Math.round(image.naturalWidth * scale));
     const h = Math.max(1, Math.round(image.naturalHeight * scale));
     const c = surface(w, h);
     const ctx = c.getContext("2d");
     if (mode === "Lasso" && path) ctx.clip(path);
     ctx.drawImage(image, 0, 0, w, h);
-    if (mode === "Auto") removeBackground(ctx, w, h, tolerance);
+    if (mode === "Auto") {
+      floodFill(ctx, w, h, tolerance, [0, w - 1, w * (h - 1), w * h - 1]);
+    } else if (mode === "Tap" && wandPoints.length) {
+      const seeds = wandPoints.map(([px, py]) => {
+        const ix = Math.max(0, Math.min(w - 1, Math.round(px)));
+        const iy = Math.max(0, Math.min(h - 1, Math.round(py)));
+        return iy * w + ix;
+      });
+      floodFill(ctx, w, h, tolerance, seeds);
+    }
     return c;
-  }, [image, mode, path, tolerance]);
+  }, [image, mode, path, tolerance, wandPoints]);
 
   const drawing = mode === "Lasso" && !path;
   const result = useMemo(() => {
@@ -126,9 +138,13 @@ export default function Cutout({ src, onAdd, onClose }) {
       ctx.fillRect(0, 0, c.width, c.height);
       ctx.globalCompositeOperation = "source-over";
     }
+    if (feather > 0 && !drawing) {
+      ctx.filter = `blur(${feather * 0.4}px)`;
+    }
     ctx.drawImage(mask, pad, pad);
+    ctx.filter = "none";
     return { canvas: c, cropped: trim(c) };
-  }, [mask, width, color, drawing]);
+  }, [mask, width, color, drawing, feather]);
 
   function redraw() {
     if (!result || !preview.current) return;
@@ -148,6 +164,10 @@ export default function Cutout({ src, onAdd, onClose }) {
     ];
   }
   function start(e) {
+    if (mode === "Tap" && e.button === 0) {
+      setWandPoints((prev) => [...prev, point(e)]);
+      return;
+    }
     if (!drawing || drag.current || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const line = new Path2D();
@@ -186,11 +206,14 @@ export default function Cutout({ src, onAdd, onClose }) {
     drag.current = null;
     setMode(next);
     setPath(null);
+    if (next !== "Tap") setWandPoints([]);
     redraw();
   }
   function reset() {
     select("Original");
+    setWandPoints([]);
     setWidth(0);
+    setFeather(0);
     setColor("#ffffff");
     setTolerance(32);
   }
@@ -217,7 +240,7 @@ export default function Cutout({ src, onAdd, onClose }) {
           <canvas
             ref={preview}
             aria-label="Sticker preview"
-            style={{ cursor: drawing ? "crosshair" : "default" }}
+            style={{ cursor: drawing || mode === "Tap" ? "crosshair" : "default" }}
             onPointerDown={start}
             onPointerMove={move}
             onPointerUp={finish}
@@ -230,7 +253,7 @@ export default function Cutout({ src, onAdd, onClose }) {
         )}
       </div>
       <div className="cutout-tools">
-        {["Original", "Auto", "Lasso"].map((name) => (
+        {["Original", "Auto", "Tap", "Lasso"].map((name) => (
           <button
             key={name}
             type="button"
@@ -241,7 +264,7 @@ export default function Cutout({ src, onAdd, onClose }) {
           </button>
         ))}
       </div>
-      {mode === "Auto" && (
+      {(mode === "Auto" || mode === "Tap") && (
         <label>
           Tolerance
           <input
@@ -253,6 +276,22 @@ export default function Cutout({ src, onAdd, onClose }) {
           />
           <output>{tolerance}</output>
         </label>
+      )}
+      {mode === "Tap" && (
+        <div className="cutout-tools">
+          <span>
+            {wandPoints.length
+              ? `${wandPoints.length} spot${wandPoints.length === 1 ? "" : "s"} removed — tap more areas.`
+              : "Tap any background area to remove it."}
+          </span>
+          <button
+            type="button"
+            disabled={!wandPoints.length}
+            onClick={() => setWandPoints((prev) => prev.slice(0, -1))}
+          >
+            Undo tap
+          </button>
+        </div>
       )}
       {drawing ? (
         <span>Trace around your subject and release to close.</span>
@@ -268,6 +307,17 @@ export default function Cutout({ src, onAdd, onClose }) {
               onChange={(e) => setWidth(+e.target.value)}
             />
             <output>{width}</output>
+          </label>
+          <label>
+            Soft
+            <input
+              type="range"
+              min="0"
+              max="10"
+              value={feather}
+              onChange={(e) => setFeather(+e.target.value)}
+            />
+            <output>{feather}</output>
           </label>
           <ColorButton label="Outline color" value={color} onChange={setColor} />
         </div>

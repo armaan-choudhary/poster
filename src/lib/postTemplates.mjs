@@ -46,6 +46,69 @@ const themes = {
 
 export const packs = Object.keys(themes);
 
+export const gradientPresets = [
+  { name: "Sunset", value: "linear-gradient(160deg, #ff9966, #ff5e62)" },
+  { name: "Dusk", value: "linear-gradient(160deg, #2b1d42, #7a3e65, #f4a261)" },
+  { name: "Mint", value: "linear-gradient(160deg, #b8f2e6, #aed9e0, #faf3dd)" },
+  { name: "Matcha", value: "linear-gradient(160deg, #d8e2dc, #a3b18a)" },
+  { name: "Sky", value: "linear-gradient(180deg, #89c2ff, #e6f0ff)" },
+  { name: "Berry", value: "linear-gradient(155deg, #4a1942, #c8553d)" },
+];
+
+export const textPresets = [
+  {
+    name: "Title",
+    sample: "BIG MOMENT",
+    font: "Pixelify Sans",
+    w: 840,
+    h: 155,
+    bold: true,
+    shadow: true,
+    box: "none",
+  },
+  {
+    name: "Editorial",
+    sample: "The Weekend",
+    font: "Georgia",
+    w: 820,
+    h: 135,
+    italic: true,
+    shadow: false,
+    box: "none",
+  },
+  {
+    name: "Pill tag",
+    sample: "CHAPTER 01",
+    font: "monospace",
+    w: 560,
+    h: 88,
+    bold: true,
+    box: "dark",
+    shadow: false,
+  },
+  {
+    name: "Caption",
+    sample: "Shot on disposable · 2026",
+    font: "monospace",
+    w: 760,
+    h: 64,
+    letterSpacing: 3,
+    shadow: false,
+    box: "none",
+  },
+  {
+    name: "Quote",
+    sample: "“Days like these\nstay with you.”",
+    font: "Georgia",
+    w: 780,
+    h: 210,
+    italic: true,
+    lineHeight: 1.2,
+    shadow: false,
+    box: "none",
+  },
+];
+
 // Centers and sizes as fractions of the photo area.
 function slots(n, style, aspect) {
   if (n === 1) return [[0.5, 0.5, 1, 1]];
@@ -97,6 +160,45 @@ function slots(n, style, aspect) {
       ]);
   }
   return result;
+}
+
+export function applyThemeStyle(project, pack, variant = 0) {
+  const theme = themes[pack];
+  if (!theme) return project;
+  const v = ((variant % 3) + 3) % 3;
+  const [bg, ink, accent] = theme.colors[v];
+  const journal = pack === "Scrapbook";
+  const editorial = pack === "Editorial";
+  const pop = pack === "Y2K";
+  return {
+    ...project,
+    bg,
+    slideBg: undefined,
+    layers: project.layers.map((l) => {
+      if (l.type === "photo") {
+        return {
+          ...l,
+          frame: theme.frames[v],
+          shadow: journal || pop,
+          filter: journal ? "Warm" : editorial && v === 2 ? "Mono" : "Original",
+          grain: journal ? 12 : 0,
+        };
+      }
+      if (l.type === "text") {
+        return {
+          ...l,
+          font: theme.font,
+          color: ink,
+          outline: pop ? "#ffffff" : null,
+          curve: pop ? 12 : 0,
+        };
+      }
+      if (l.type === "scrap" && l.scrap !== "Tape") {
+        return { ...l, color: accent };
+      }
+      return l;
+    }),
+  };
 }
 
 export function compose(pack, photos, height, count, independent, variant = 0) {

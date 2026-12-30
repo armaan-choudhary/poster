@@ -52,7 +52,19 @@ test("changing wall tiles, scene opacity or carousel mode refreshes all previews
   }
 });
 
-import { backdropStack } from "../src/lib/postProject.mjs";
+import {
+  backdropStack,
+  moveSlide,
+  insertSlide,
+  duplicateSlide,
+  toSingleMode,
+  alignLayer,
+  slugName,
+  contrastInk,
+  isDarkColor,
+  snapAngle,
+} from "../src/lib/postProject.mjs";
+
 test("backdrop stacks preserve old drafts, opacity and paint order", () => {
   const old = {backdrop:"Wall:Brick", backdropOpacity:0};
   assert.deepEqual(backdropStack(old), [{id:"Wall:Brick",opacity:0}]);
@@ -61,4 +73,61 @@ test("backdrop stacks preserve old drafts, opacity and paint order", () => {
   const a = {...project,backdrops};
   assert.deepEqual(backdropStack(a),backdrops);
   assert.equal(samePreview({project:a},{project:{...a,backdrops:[...backdrops].reverse()}}),false);
+});
+
+test("slide move, insert, duplicate, and single conversion preserve pages and slideBg", () => {
+  const ind = { ...changeMode(project, true), slideBg: { 0: "#111111", 2: "#222222" } };
+  const moved = moveSlide(ind, 0, 2);
+  assert.deepEqual(moved.layers.map((l) => l.page), [2, 0, 1]);
+  assert.equal(moved.slideBg[2], "#111111");
+  assert.equal(moved.slideBg[1], "#222222");
+
+  const inserted = insertSlide(ind, 1);
+  assert.equal(inserted.count, 4);
+  assert.deepEqual(inserted.layers.map((l) => l.page), [0, 2, 3]);
+  assert.equal(inserted.slideBg[3], "#222222");
+
+  let seq = 0;
+  const duped = duplicateSlide(ind, 0, () => "copy-" + ++seq);
+  assert.equal(duped.count, 4);
+  assert.ok(duped.layers.some((l) => l.id === "copy-1" && l.page === 1 && l.x === 1620));
+  assert.equal(duped.slideBg[1], "#111111");
+
+  const single = toSingleMode(ind, 2);
+  assert.equal(single.count, 1);
+  assert.equal(single.independent, false);
+  assert.equal(single.bg, "#222222");
+  assert.equal(single.layers.length, 1);
+  assert.equal(single.layers[0].x, 2600 - 2160);
+  assert.equal(single.layers[0].page, undefined);
+});
+
+test("alignLayer, slugName, contrastInk, and snapAngle behave accurately", () => {
+  const layer = { x: 540, y: 540, w: 200, h: 100, angle: 0 };
+  assert.equal(alignLayer(layer, "left", 1080, 1, 40).x, 140);
+  assert.equal(alignLayer(layer, "right", 1080, 1, 40).x, 940);
+  assert.equal(alignLayer(layer, "top", 1080, 1, 40).y, 90);
+  assert.equal(alignLayer(layer, "bottom", 1080, 1, 40).y, 990);
+  assert.equal(alignLayer(layer, "centerX", 1080, 1).x, 540);
+  assert.equal(alignLayer(layer, "centerY", 1080, 1).y, 540);
+
+  assert.equal(slugName("Summer Trip! 2026"), "summer-trip-2026");
+  assert.equal(slugName("!!!"), "poster");
+
+  assert.equal(isDarkColor("#171928"), true);
+  assert.equal(isDarkColor("#fff8ed"), false);
+  assert.equal(contrastInk("#171928"), "#faf3df");
+  assert.equal(contrastInk("#fff8ed"), "#1c1824");
+
+  assert.deepEqual(snapAngle(44), { angle: 45, snapped: true });
+  assert.deepEqual(snapAngle(17), { angle: 17, snapped: false });
+});
+
+test("samePreview tracks hidden layers, threadsFront, and per-slide bg", () => {
+  const base = { ...project, layers: [{ id: "a", x: 540, y: 540, w: 100, h: 100 }] };
+  const hidden = { ...base, layers: [{ ...base.layers[0], hidden: true }] };
+  assert.equal(samePreview({ project: base, index: 0 }, { project: hidden, index: 0 }), false);
+  assert.equal(samePreview({ project: base, index: 0 }, { project: { ...base, threadsFront: true }, index: 0 }), false);
+  assert.equal(samePreview({ project: base, index: 0 }, { project: { ...base, slideBg: { 0: "#000000" } }, index: 0 }), false);
+  assert.equal(samePreview({ project: base, index: 1 }, { project: { ...base, slideBg: { 0: "#000000" } }, index: 1 }), true);
 });

@@ -1051,6 +1051,43 @@ dialog.studio-root::backdrop {
   background: #f17b45;
   color: #10121d;
 }
+.thread-list {
+  display: grid;
+  gap: 6px;
+}
+.thread-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #181e30;
+  border: 1px solid #343d56;
+  font-size: 12.5px;
+}
+.thread-item span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-root .thread-dot {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #ffe9cb88;
+  flex: none;
+}
+.studio-root .thread-del {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  flex: none;
+}
 @media (max-width: 859px) {
   .igs-dock {
     grid-template-columns: repeat(6, minmax(0, 1fr));

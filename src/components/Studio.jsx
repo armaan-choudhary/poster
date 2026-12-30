@@ -560,6 +560,7 @@ export default function Studio({
   const [hasPost, mountPost] = useState(startPost);
   const postEditor = useRef(null);
   function switchMode(post) {
+    if (!post) postEditor.current?.flush?.();
     if (post) mountPost(true);
     makePost(post);
   }

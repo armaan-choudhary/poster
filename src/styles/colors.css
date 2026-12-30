@@ -77,6 +77,23 @@ dialog.color-editor {
   font-size: 15px;
 }
 .color-editor .color-actions button { flex: 1; }
+.color-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.color-swatches button {
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  border: 2px solid #ffffff44;
+  cursor: pointer;
+}
+.color-swatches button[aria-pressed="true"] {
+  border-color: #ffe9cb;
+  outline: 2px solid #f68449;
+}
 .color-value i {
   width: 44px;
   height: 36px;

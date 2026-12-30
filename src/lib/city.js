@@ -65,7 +65,7 @@ function drawPixelScene(g, height, img) {
 }
 
 // All decoration lives on the output canvas so downloads match the editor.
-export function backdrop(g, height, style) {
+export function backdrop(g, height, style, edge = "both") {
   g.save();
   const img = decoded.get(style);
   if (img) {
@@ -84,19 +84,23 @@ export function backdrop(g, height, style) {
     glow.addColorStop(1, "#ac456200");
     g.fillStyle = glow;
     g.fillRect(0, 0, 1080, height);
-    for (const edge of [0, 1014]) {
+    const sides =
+      edge === "left" ? [0] : edge === "right" ? [1014] : edge === "none" ? [] : [0, 1014];
+    for (const side of sides) {
       g.fillStyle = "#090a12";
-      g.fillRect(edge, 0, 66, height);
+      g.fillRect(side, 0, 66, height);
       g.fillStyle = "#ffe4bb";
-      for (let y = 16; y < height; y += 64) g.fillRect(edge + 15, y, 36, 28);
+      for (let y = 16; y < height; y += 64) g.fillRect(side + 15, y, 36, 28);
     }
     g.fillStyle = "#f99e59";
     g.font = "bold 21px monospace";
-    g.fillText("POSTER  400    ▸   01", 88, 42);
-    g.fillText("36 EXP.    +", 812, height - 24);
+    if (edge === "both" || edge === "left") g.fillText("POSTER  400    ▸   01", 88, 42);
+    if (edge === "both" || edge === "right") g.fillText("36 EXP.    +", 812, height - 24);
     g.strokeStyle = "#ffd7ba40";
     g.lineWidth = 3;
-    g.strokeRect(83, 64, 914, height - 128);
+    const x0 = edge === "both" || edge === "left" ? 83 : 0;
+    const x1 = edge === "both" || edge === "right" ? 997 : 1080;
+    g.strokeRect(x0, 64, x1 - x0, height - 128);
   }
   if (style === "Scrapbook") {
     g.fillStyle = "#9484af33";

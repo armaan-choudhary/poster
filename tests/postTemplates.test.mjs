@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compose, packs } from "../src/lib/postTemplates.mjs";
+import { applyThemeStyle, compose, packs } from "../src/lib/postTemplates.mjs";
 import { stickers } from "../src/lib/stickerNames.mjs";
 
 for (const pack of packs) {
@@ -64,3 +64,21 @@ for (const pack of packs) {
     }
   });
 }
+
+test("applyThemeStyle preserves layer count, ids, text content and positions", () => {
+  const original = {
+    bg: "#ffffff",
+    layers: [
+      { id: "t1", type: "text", x: 300, y: 200, w: 400, h: 80, text: "Keep me" },
+      { id: "p1", type: "photo", x: 540, y: 540, w: 600, h: 600, src: "x" },
+      { id: "s1", type: "sticker", x: 100, y: 100, w: 120, h: 120, symbol: "Star" },
+    ],
+  };
+  const styled = applyThemeStyle(original, "Pixel", 1);
+  assert.equal(styled.layers.length, 3);
+  assert.deepEqual(styled.layers.map((l) => l.id), ["t1", "p1", "s1"]);
+  assert.equal(styled.layers[0].text, "Keep me");
+  assert.equal(styled.layers[0].x, 300);
+  assert.equal(styled.layers[0].font, "Pixelify Sans");
+  assert.notEqual(styled.bg, original.bg);
+});

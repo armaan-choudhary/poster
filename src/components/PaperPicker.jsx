@@ -7,14 +7,27 @@ import {
 } from "../lib/postTexture.mjs";
 import { loadImage } from "../lib/art";
 
+const quickPapers = [
+  "#fff8ed",
+  "#f6ead6",
+  "#eedfc3",
+  "#f7d5d7",
+  "#cedbd0",
+  "#c8ebff",
+  "#cbc0ff",
+  "#272049",
+  "#171717",
+  "#b52817",
+];
+
 function Sample({ bg, texture }) {
   const ref = useRef();
   useEffect(() => {
     let alive = true;
     function draw(sheet) {
-      if (!alive) return;
+      if (!alive || !ref.current) return;
       const g = ref.current.getContext("2d");
-      g.fillStyle = bg;
+      g.fillStyle = /^#/.test(bg) ? bg : "#f6ead6";
       g.fillRect(0, 0, 160, 80);
       paintTexture(
         g,
@@ -41,9 +54,24 @@ export default function PaperPicker({
   texture = "Plain",
   strength = 55,
   change,
+  swatches = false,
 }) {
   return (
     <>
+      {swatches && (
+        <div className="ps-swatches" role="group" aria-label="Paper colour presets">
+          {quickPapers.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-label={"Paper " + c}
+              aria-pressed={(bg || "").toLowerCase() === c.toLowerCase()}
+              style={{ background: c }}
+              onClick={() => change({ bg: c })}
+            />
+          ))}
+        </div>
+      )}
       <div className="ps-finishes" role="group" aria-label="Paper texture">
         {finishes.map((name) => (
           <button

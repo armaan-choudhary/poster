@@ -3,6 +3,14 @@
 export const materials = ["Crumple", "Kraft", "Linen", "Grunge"];
 export const finishes = ["Plain", ...materials, "Grid", "Dots", "Ruled"];
 export const sheetURL = "/post-textures.webp";
+
+function contrastFor(bg = "#f6ead6") {
+  const match = /#([a-f0-9]{6})/i.exec(bg);
+  if (!match) return "#fff2d6";
+  const [r, green, b] = match[1].match(/../g).map((v) => parseInt(v, 16));
+  return r * 0.3 + green * 0.6 + b * 0.1 > 135 ? "#25334e" : "#fff2d6";
+}
+
 export function paintTexture(g, project, index, width, sheet) {
   const { texture, strength = 55 } = project;
   if (!texture || texture === "Plain" || !strength) return;
@@ -10,6 +18,10 @@ export function paintTexture(g, project, index, width, sheet) {
   g.save();
   g.scale(width / 1080, width / 1080);
   if (cell >= 0) {
+    if (!sheet) {
+      g.restore();
+      return;
+    }
     const side = sheet.naturalWidth / 2;
     const sx = (cell % 2) * side + 4;
     const sy = Math.floor(cell / 2) * side + 4;
@@ -29,11 +41,7 @@ export function paintTexture(g, project, index, width, sheet) {
       }
     }
   } else {
-    const [r, green, b] = project.bg
-      .slice(1)
-      .match(/../g)
-      .map((v) => parseInt(v, 16));
-    g.fillStyle = r * 0.3 + green * 0.6 + b * 0.1 > 135 ? "#25334e" : "#fff2d6";
+    g.fillStyle = contrastFor(project.slideBg?.[index] || project.bg);
     g.globalAlpha = strength / (texture === "Dots" ? 145 : 260);
     for (let x = 27; x < 1080; x += 54) {
       if (texture === "Grid") g.fillRect(x, 0, 2, project.height);
