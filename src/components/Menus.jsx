@@ -2,11 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import "../styles/menus.css";
 import keys from "../../assets/key.webp";
 import { inviteLink } from "../lib/links.mjs";
-import { compressImage, formatBytes } from "../lib/compress.mjs";
 import { getQrDataUrl } from "../lib/qr.js";
-import Colors from "./Colors";
-import { accents, lettering } from "../lib/colors.mjs";
-const MEMORY_TYPES = ["Note", "Photo", "Voice", "Doodle"];
 
 export function Modal({ title, children, close, back }) {
   const ref = useRef();
@@ -117,417 +113,109 @@ export function Copy({ value, children, primary = false }) {
     </>
   );
 }
-export function LinkBox({ secret, open, publicLink, token, wallTitle, wallAccent }) {
-  const [show, toggle] = useState(false);
+export function GuestInviteLink({
+  publicLink,
+  wallTitle,
+  wallAccent,
+  onDesignInvite,
+}) {
   const [qr, setQr] = useState("");
-  const link = secret ? publicLink + "#" + token : inviteLink(publicLink);
+  const link = inviteLink(publicLink);
   useEffect(() => {
-    if (secret) return;
     let alive = true;
     getQrDataUrl(link, { size: 320 })
       .then((src) => {
         if (alive) setQr(src);
       })
-      .catch(() => { });
+      .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [secret, link]);
+  }, [link]);
   return (
     <>
-      {secret ? (
-        <>
-          <img className="keys" src={keys} alt="" />
-          <p>
-            Anyone with this link can manage your wall. Save it privately and
-            keep a separate recovery code.
-          </p>
-        </>
-      ) : (
-        <>
-          {wallTitle && (
-            <span
-              className="invite-wall-title"
-              style={wallAccent ? { "--g-accent": wallAccent } : undefined}
+      {wallTitle && (
+        <span
+          className="invite-wall-title"
+          style={wallAccent ? { "--g-accent": wallAccent } : undefined}
+        >
+          {wallTitle}
+        </span>
+      )}
+      <p>Share this link or scan the QR code to leave a memory.</p>
+      {qr && (
+        <div className="invite-top">
+          <img
+            className="invite-qr"
+            src={qr}
+            alt="QR code for guest link"
+          />
+          <div className="invite-side-actions">
+            <a
+              className="menu-link"
+              href={qr}
+              download={(publicLink.split("/").pop() || "poster") + "-qr.png"}
             >
-              {wallTitle}
-            </span>
-          )}
-          <p>
-            Share this link or scan the QR code to leave a memory.
-          </p>
-          {qr && (
-            <div className="invite-top">
-              <img
-                className="invite-qr"
-                src={qr}
-                alt="QR code for guest link"
-              />
-              <div className="invite-side-actions">
-                <a
-                  className="menu-link"
-                  href={qr}
-                  download={(publicLink.split("/").pop() || "poster") + "-qr.png"}
-                >
-                  Save QR ↓
-                </a>
-                <button onClick={() => open("invitation")}>
-                  Design invite
-                </button>
-              </div>
-            </div>
-          )}
-        </>
+              Save QR ↓
+            </a>
+            {onDesignInvite && (
+              <button type="button" onClick={onDesignInvite}>
+                Design invite
+              </button>
+            )}
+          </div>
+        </div>
       )}
       <div className="link-field">
         <input
-          type={secret && !show ? "password" : "text"}
-          aria-label={secret ? "Owner link" : "Guest link"}
+          type="text"
+          aria-label="Guest link"
           readOnly
           value={link}
           onFocus={(e) => e.target.select()}
         />
-        {secret && (
-          <button onClick={() => toggle(!show)}>
-            {show ? "Hide" : "Show"}
-          </button>
-        )}
       </div>
       <Copy primary value={link}>
-        {secret ? "Copy owner link" : "Copy guest link"}
+        Copy guest link
       </Copy>
-      {secret ? (
-        <button onClick={() => open("backup")}>Set up recovery</button>
-      ) : (
-        ["127.0.0.1", "localhost"].includes(location.hostname) && (
-          <small>Local links work on this device only.</small>
-        )
+      {["127.0.0.1", "localhost"].includes(location.hostname) && (
+        <small>Local links work on this device only.</small>
       )}
     </>
   );
 }
-export function Style({ wall, commit, tiles }) {
-  const [theme, change] = useState({
-    name: "Rooftops",
-    dim: 20,
-    title: "",
-    welcome: "",
-    prompt: "",
-    thanks: "",
-    accent: "#f17b45",
-    types: MEMORY_TYPES,
-    guestBg: false,
-    requireName: false,
-    ...wall.theme,
-  });
-  const allowedTypes =
-    Array.isArray(theme.types) && theme.types.length
-      ? MEMORY_TYPES.filter((t) => theme.types.includes(t))
-      : MEMORY_TYPES;
-  const accent = theme.accent || "#f17b45";
-  const accentInk = lettering(accent);
-  const toggleType = (t) => {
-    const has = allowedTypes.includes(t);
-    if (has && allowedTypes.length === 1) return;
-    const next = has
-      ? allowedTypes.filter((x) => x !== t)
-      : MEMORY_TYPES.filter((x) => x === t || allowedTypes.includes(x));
-    change({ ...theme, types: next });
-  };
-  const [custom, setCustom] = useState(wall.theme?.image);
-  const [sizeNote, setSizeNote] = useState("");
-  const [error, warn] = useState(""),
-    [busy, wait] = useState(false);
-  const input = useRef();
-  async function upload(e) {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    wait(true);
-    warn("");
-    setSizeNote("");
-    try {
-      const out = await compressImage(file, {
-        maxDim: 900,
-        maxChars: 780000,
-        startQuality: 0.78,
-        minQuality: 0.36,
-      });
-      setCustom(out.src);
-      change((t) => ({ ...t, name: "Custom", image: out.src }));
-      if (out.originalBytes > out.bytes * 1.15)
-        setSizeNote(
-          `Compressed ${formatBytes(out.originalBytes)} → ${formatBytes(out.bytes)}`,
-        );
-    } catch (err) {
-      warn(err.message || "Choose a valid photo.");
-    } finally {
-      wait(false);
-    }
-  }
-  const initialRef = useRef({
-    name: wall.theme?.name || "Rooftops",
-    dim: wall.theme?.dim ?? 20,
-    image: wall.theme?.image || null,
-    title: wall.theme?.title || "",
-    welcome: wall.theme?.welcome || "",
-    prompt: wall.theme?.prompt || "",
-    thanks: wall.theme?.thanks || "",
-    accent: wall.theme?.accent || "#f17b45",
-    types:
-      Array.isArray(wall.theme?.types) && wall.theme.types.length
-        ? MEMORY_TYPES.filter((t) => wall.theme.types.includes(t))
-        : MEMORY_TYPES,
-    guestBg: Boolean(wall.theme?.guestBg),
-    requireName: Boolean(wall.theme?.requireName),
-  });
-  const init = initialRef.current;
-  const isDirty =
-    theme.name !== init.name ||
-    theme.dim !== init.dim ||
-    (theme.name === "Custom" ? theme.image : null) !== init.image ||
-    (theme.title || "") !== init.title ||
-    (theme.welcome || "") !== init.welcome ||
-    (theme.prompt || "") !== init.prompt ||
-    (theme.thanks || "") !== init.thanks ||
-    accent.toLowerCase() !== init.accent.toLowerCase() ||
-    allowedTypes.join(",") !== init.types.join(",") ||
-    Boolean(theme.guestBg) !== init.guestBg ||
-    Boolean(theme.requireName) !== init.requireName;
-  const bg = theme.image || tiles[theme.name] || tiles.Rooftops;
+
+export function OwnerLinkSection({ publicLink, token, onSetupRecovery }) {
+  const [show, toggle] = useState(false);
+  const link = publicLink + "#" + token;
   return (
     <>
-      <div
-        className="wall-sample"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgb(5 7 17 / " +
-            theme.dim +
-            "%),rgb(5 7 17 / " +
-            theme.dim +
-            "%)),url(" +
-            bg +
-            ")",
-        }}
-      >
-        <span>{theme.name}</span>
-      </div>
-      <div className="menu-group">
-        <h3>Wallpaper</h3>
-        <div className="tile-options">
-          {Object.entries(tiles).map(([name, url]) => (
-            <button
-              key={name}
-              aria-pressed={theme.name === name}
-              onClick={() => change({ ...theme, name, image: null })}
-            >
-              <span style={{ backgroundImage: "url(" + url + ")" }} />
-              {name}
-            </button>
-          ))}
-        </div>
+      <img className="keys" src={keys} alt="" />
+      <p>
+        Anyone with this link can manage your wall. Save it privately and keep
+        a separate recovery code.
+      </p>
+      <div className="link-field">
         <input
-          ref={input}
-          hidden
-          type="file"
-          accept="image/*"
-          onChange={upload}
+          type={show ? "text" : "password"}
+          aria-label="Owner link"
+          readOnly
+          value={link}
+          onFocus={(e) => e.target.select()}
         />
-        <div className="upload-row">
-          {custom && (
-            <button
-              aria-pressed={theme.name === "Custom"}
-              onClick={() =>
-                change({ ...theme, name: "Custom", image: custom })
-              }
-            >
-              Custom
-            </button>
-          )}
-          <button disabled={busy} onClick={() => input.current.click()}>
-            {busy ? "Compressing…" : custom ? "Replace image" : "↑ Upload wallpaper"}
-          </button>
-        </div>
-        {sizeNote && <small>{sizeNote}</small>}
-      </div>
-      <label className="dimmer">
-        <span>
-          Dim background <output>{theme.dim}%</output>
-        </span>
-        <input
-          type="range"
-          value={theme.dim}
-          aria-label="Dim background"
-          min="0"
-          max="100"
-          onChange={(e) => change({ ...theme, dim: +e.target.value })}
-        />
-      </label>
-      <div className="menu-group">
-        <h3>Guest page</h3>
-        <div
-          className="guest-preview-card"
-          style={{
-            "--g-accent": accent,
-            "--g-accent-ink": accentInk,
-            ...(theme.guestBg
-              ? {
-                  backgroundImage:
-                    "linear-gradient(rgb(5 7 17 / " +
-                    theme.dim +
-                    "%),rgb(5 7 17 / " +
-                    theme.dim +
-                    "%)),url(" +
-                    bg +
-                    ")",
-                }
-              : {}),
-          }}
-        >
-          <div className="gp-inner">
-            <span className="gp-tag">For guest link · 1 / 3</span>
-            <strong>{theme.title?.trim() || "Pick a memory"}</strong>
-            {theme.welcome?.trim() && <small>{theme.welcome.trim()}</small>}
-            <span className="gp-prompt">
-              {theme.prompt?.trim() || "What still makes you laugh together?"}
-            </span>
-            <span className="gp-cta">
-              {allowedTypes.length === 1
-                ? `Leave a ${allowedTypes[0].toLowerCase()}`
-                : `${allowedTypes.length} types enabled`}{" "}
-              →
-            </span>
-          </div>
-        </div>
-        <label className="menu-check">
-          <input
-            type="checkbox"
-            checked={Boolean(theme.guestBg)}
-            onChange={(e) => change({ ...theme, guestBg: e.target.checked })}
-          />
-          <span>Match wall wallpaper on guest page</span>
-        </label>
-        <div className="g-color-row menu-accent-row">
-          <span>Accent</span>
-          <Colors
-            label="Guest accent"
-            colors={accents}
-            value={accent}
-            onChange={(value) => change({ ...theme, accent: value })}
-          />
-        </div>
-        <label>
-          <span className="menu-field-head">
-            <small>Wall title</small>
-            <small className="menu-count">{(theme.title || "").length}/60</small>
-          </span>
-          <input
-            type="text"
-            maxLength={60}
-            placeholder="e.g. Maya's 22nd birthday"
-            value={theme.title || ""}
-            onChange={(e) => change({ ...theme, title: e.target.value })}
-          />
-        </label>
-        <label>
-          <span className="menu-field-head">
-            <small>Welcome note</small>
-            <small className="menu-count">{(theme.welcome || "").length}/160</small>
-          </span>
-          <textarea
-            rows={2}
-            maxLength={160}
-            placeholder="e.g. Drop a note before Sunday night!"
-            value={theme.welcome || ""}
-            onChange={(e) => change({ ...theme, welcome: e.target.value })}
-          />
-        </label>
-        <label>
-          <span className="menu-field-head">
-            <small>Custom guest prompt</small>
-            <small className="menu-count">{(theme.prompt || "").length}/140</small>
-          </span>
-          <input
-            type="text"
-            maxLength={140}
-            placeholder="e.g. Drop your favorite memory from this year"
-            value={theme.prompt || ""}
-            onChange={(e) => change({ ...theme, prompt: e.target.value })}
-          />
-        </label>
-        <label>
-          <span className="menu-field-head">
-            <small>Thank-you message after sending</small>
-            <small className="menu-count">{(theme.thanks || "").length}/160</small>
-          </span>
-          <input
-            type="text"
-            maxLength={160}
-            placeholder="e.g. Thanks for signing — see you at the party!"
-            value={theme.thanks || ""}
-            onChange={(e) => change({ ...theme, thanks: e.target.value })}
-          />
-        </label>
-        <div>
-          <small>Allowed memory types</small>
-          <div className="menu-type-toggles" role="group" aria-label="Allowed memory types">
-            {MEMORY_TYPES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={allowedTypes.includes(t)}
-                onClick={() => toggleType(t)}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
-        <label className="menu-check">
-          <input
-            type="checkbox"
-            checked={Boolean(theme.requireName)}
-            onChange={(e) => change({ ...theme, requireName: e.target.checked })}
-          />
-          <span>Require guest name</span>
-        </label>
-      </div>
-      <div className="menu-sticky-footer">
-        {isDirty && !error && (
-          <small className="menu-dirty-note">Unsaved changes</small>
-        )}
-        {error && <small role="alert">{error}</small>}
-        <button
-          className="hot"
-          disabled={busy}
-          onClick={async () => {
-            wait(true);
-            try {
-              const payload = {
-                name: theme.name,
-                dim: theme.dim,
-                image: theme.name === "Custom" ? theme.image : null,
-              };
-              if (theme.title?.trim()) payload.title = theme.title.trim();
-              if (theme.welcome?.trim()) payload.welcome = theme.welcome.trim();
-              if (theme.prompt?.trim()) payload.prompt = theme.prompt.trim();
-              if (theme.thanks?.trim()) payload.thanks = theme.thanks.trim();
-              if (accent && accent.toLowerCase() !== "#f17b45")
-                payload.accent = accent;
-              if (allowedTypes.length < MEMORY_TYPES.length)
-                payload.types = allowedTypes;
-              if (theme.guestBg) payload.guestBg = true;
-              if (theme.requireName) payload.requireName = true;
-              await commit("theme", { theme: payload });
-            } catch (e) {
-              warn(e.message);
-            } finally {
-              wait(false);
-            }
-          }}
-        >
-          {busy ? "Saving…" : "Save style"}
+        <button type="button" onClick={() => toggle(!show)}>
+          {show ? "Hide" : "Show"}
         </button>
+      </div>
+      <div className="page-actions-row">
+        <Copy primary value={link}>
+          Copy owner link
+        </Copy>
+        {onSetupRecovery && (
+          <button type="button" onClick={onSetupRecovery}>
+            Set up recovery
+          </button>
+        )}
       </div>
     </>
   );
@@ -609,7 +297,7 @@ export function Verify({ wall, api, handle, reload, close }) {
           <button
             onClick={async () => {
               const result = await reload();
-              if (result?.verified) close();
+              if (result?.verified) close?.();
               else
                 message(
                   "No matching message yet. Check your sending account and try again.",

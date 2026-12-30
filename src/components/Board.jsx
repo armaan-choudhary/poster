@@ -4,6 +4,7 @@ import { animateView } from "../lib/motion.mjs";
 import { Sticker, StickerPicker } from "./Sticker";
 import { gridPositions, boardCards } from "../lib/boardLayout.mjs";
 import Minimap from "./Minimap";
+import WallExportMenu from "./WallExportMenu";
 import { initialCamera, fitCamera, edgeHints } from "../lib/reading.mjs";
 
 import Colors from "./Colors";
@@ -23,7 +24,11 @@ function zoomAt(v, from, to, factor) {
 }
 export default function Board({
   wall,
-  open,
+  onOpenMemory,
+  onOpenShare,
+  onRefresh,
+  onExportStickersPoster,
+  onExportGrid,
   api,
   onLayout,
   Card,
@@ -406,7 +411,7 @@ export default function Board({
     } else if (tool === "Edit" || !o.p) {
       setTool("Edit");
       select(o.id);
-    } else open(o.p);
+    } else onOpenMemory(o.p);
   }
   function point(e) {
     const rect = stage.current.getBoundingClientRect();
@@ -633,7 +638,9 @@ export default function Board({
         <section className="pb-empty">
           <h2>Your wall is ready</h2>
           <p>Invite friends to leave a memory.</p>
-          <button onClick={() => open("share")}>Get guest link ↗</button>
+          <button type="button" onClick={onOpenShare}>
+            Get guest link ↗
+          </button>
         </section>
       )}
       {hints.map(({ side, count, target }) => {
@@ -681,16 +688,22 @@ export default function Board({
         <button
           className="pb-fit"
           onClick={() => {
-            if (cards.length) tidyGrid();
-            else {
-              auto.current = "overview";
-              fit(true);
-            }
+            auto.current = "overview";
+            fit(true);
           }}
-          title="Tidy grid and fit all"
+          title="Fit all items in view (F)"
         >
-          Fit all
+          Fit
         </button>
+        {cards.length > 1 && (
+          <button
+            className="pb-fit"
+            onClick={tidyGrid}
+            title="Arrange cards into a neat grid (undoable)"
+          >
+            Tidy
+          </button>
+        )}
         {(history.past.length > 0 || history.future.length > 0) && (
           <div className="pb-history">
             <button
@@ -711,6 +724,24 @@ export default function Board({
             </button>
           </div>
         )}
+        <div className="pb-utility">
+          {onRefresh && (
+            <button
+              type="button"
+              aria-label="Refresh wall"
+              title="Refresh wall"
+              onClick={onRefresh}
+            >
+              ↻
+            </button>
+          )}
+          <WallExportMenu
+            hasPosts={wall.posts.length > 0}
+            hasStickers={Boolean(layout.stickers?.length)}
+            onExportStickersPoster={onExportStickersPoster}
+            onExportGrid={onExportGrid}
+          />
+        </div>
       </div>
       <Minimap {...{ boxes, items, view, size, jump }} lines={layout.lines} />
       {error && (
@@ -831,11 +862,6 @@ export default function Board({
                   <button title="Add a section banner label" onClick={addLabel}>
                     + Label
                   </button>
-                  {cards.length > 1 && (
-                    <button title="Arrange cards in a neat grid" onClick={tidyGrid}>
-                      Tidy grid
-                    </button>
-                  )}
                 </>
               )}
             </div>

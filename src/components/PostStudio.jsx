@@ -289,6 +289,8 @@ export default function PostStudio({
   onPinToWall,
   initialStoryPreset = null,
   initialPost = null,
+  globalTrack = null,
+  onOpenAudio = null,
 }) {
   const scope = handle ? "wall:" + handle : "standalone";
   const area = useRef(),
@@ -310,6 +312,7 @@ export default function PostStudio({
     saveTimer = useRef(null);
   const fingers = useRef(new Map());
   const wheelEdit = useRef(null);
+  const projectMenuRef = useRef(null);
 
   const [designTab, setDesignTab] = useState("Paper");
   const [panel, resizePanel] = useState("normal");
@@ -360,7 +363,8 @@ export default function PostStudio({
     [vibes, setVibes] = useState(loadVibes),
     [extractedPalette, setExtractedPalette] = useState([]),
     [captionDraft, setCaptionDraft] = useState(""),
-    [soundtrack, setSoundtrack] = useState("Lo-fi"),
+    [projectMenuOpen, setProjectMenuOpen] = useState(false),
+    [chooserOpen, setChooserOpen] = useState(false),
     [editTab, setEditTab] = useState("Style"),
     [multiIds, setMultiIds] = useState([]),
     [dragLayerIdx, setDragLayerIdx] = useState(null),
@@ -569,6 +573,33 @@ export default function PostStudio({
       return false;
     }
   }
+
+  useEffect(() => {
+    if (!projectMenuOpen && !chooserOpen) return;
+    function onDocDown(e) {
+      if (projectMenuOpen && !projectMenuRef.current?.contains(e.target)) {
+        setProjectMenuOpen(false);
+      }
+    }
+    function onKey(e) {
+      if (e.key !== "Escape") return;
+      if (chooserOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        setChooserOpen(false);
+      } else if (projectMenuOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        setProjectMenuOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", onDocDown);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDocDown);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [projectMenuOpen, chooserOpen]);
 
   async function leave() {
     if (busy) return;
@@ -1470,20 +1501,149 @@ export default function PostStudio({
       }}
     >
       <StudioBar
-        post={height !== 1920}
-        title={project.name || (height === 1920 ? "Untitled story" : "Untitled post")}
-        switchMode={(wantPost) => {
-          if (busy) return;
-          const nextH = wantPost ? 1350 : 1920;
-          if (height !== nextH) {
-            edit(resizePost(project, nextH));
-            magnify(1);
-            note(wantPost ? "Switched to 4:5 Post" : "Switched to 9:16 Story");
-          }
-        }}
         close={leave}
         undo={history.current.past.length ? () => undo(false) : null}
         redo={history.current.future.length ? () => undo(true) : null}
+        projectMenu={
+          <div className="ps-project-menu-wrap" ref={projectMenuRef}>
+            <button
+              type="button"
+              className="ps-project-btn"
+              aria-expanded={projectMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => setProjectMenuOpen((v) => !v)}
+            >
+              <strong>
+                {project.name || (height === 1920 ? "Untitled story" : "Untitled post")}
+              </strong>
+              <span aria-hidden="true"> ▾</span>
+            </button>
+            {projectMenuOpen && (
+              <div
+                className="ps-project-pop"
+                role="menu"
+                aria-label="Project menu"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setProjectMenuOpen(false);
+                    setChooserOpen(true);
+                  }}
+                >
+                  + New post…
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    setProjectMenuOpen(false);
+                    if (await persist()) {
+                      await refreshDrafts();
+                      show("Drafts");
+                    }
+                  }}
+                >
+                  Drafts &amp; snapshots
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setProjectMenuOpen(false);
+                    const label = window.prompt(
+                      "Snapshot name:",
+                      `Checkpoint ${(project.snapshots?.length || 0) + 1}`,
+                    );
+                    if (!label) return;
+                    const snap = {
+                      id: uid(),
+                      name: label.slice(0, 36),
+                      at: Date.now(),
+                      layers: project.layers,
+                      bg: project.bg,
+                      slideBg: project.slideBg,
+                      texture: project.texture,
+                      strength: project.strength,
+                      overlays: project.overlays,
+                      count: project.count,
+                      height: project.height,
+                      independent: project.independent,
+                      threads: project.threads,
+                    };
+                    edit({
+                      snapshots: [snap, ...(project.snapshots || [])].slice(0, 12),
+                    });
+                    note(`Saved "${snap.name}".`);
+                  }}
+                >
+                  Save snapshot
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setProjectMenuOpen(false);
+                    importFile.current?.click();
+                  }}
+                >
+                  Import .poster.json
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={
+                    busy ||
+                    (!layers.length &&
+                      count === 1 &&
+                      !stack.length &&
+                      !project.slideBg &&
+                      !project.overlays?.leak &&
+                      !project.overlays?.dust &&
+                      !project.overlays?.halftone &&
+                      (!project.texture || project.texture === "Plain"))
+                  }
+                  onClick={() => {
+                    setProjectMenuOpen(false);
+                    if (
+                      layers.length > 0 &&
+                      !project.demo &&
+                      !window.confirm(
+                        "Reset this post to a blank single slide? (You can Undo afterward.)",
+                      )
+                    )
+                      return;
+                    edit({
+                      bg: "#f6ead6",
+                      slideBg: undefined,
+                      height: 1080,
+                      count: 1,
+                      independent: false,
+                      layers: [],
+                      threads: [],
+                      threadsFront: false,
+                      texture: "Plain",
+                      strength: 55,
+                      backdrop: null,
+                      backdrops: [],
+                      overlays: {},
+                    });
+                    setMultiIds([]);
+                    setInlineEdit(false);
+                    setExtractedPalette([]);
+                    navigate(0);
+                    show("Design");
+                    magnify(1);
+                    note("Post reset. Undo restores it.");
+                  }}
+                >
+                  Reset canvas
+                </button>
+              </div>
+            )}
+          </div>
+        }
       >
         <small className={saved.startsWith("Save failed") ? "ps-save-error" : ""}>
           {project.demo ? "Sample post" : saved || "On this device"}
@@ -1500,61 +1660,6 @@ export default function PostStudio({
           title={project.demo ? "Sample post" : saved || "Saved locally"}
           aria-hidden="true"
         />
-        <button
-          disabled={
-            busy ||
-            (!layers.length &&
-              count === 1 &&
-              !stack.length &&
-              !project.slideBg &&
-              !project.overlays?.leak &&
-              !project.overlays?.dust &&
-              !project.overlays?.halftone &&
-              (!project.texture || project.texture === "Plain"))
-          }
-          onClick={() => {
-            if (
-              layers.length > 0 &&
-              !project.demo &&
-              !window.confirm("Reset this post to a blank single slide? (You can Undo afterward.)")
-            )
-              return;
-            edit({
-              bg: "#f6ead6",
-              slideBg: undefined,
-              height: 1080,
-              count: 1,
-              independent: false,
-              layers: [],
-              threads: [],
-              threadsFront: false,
-              texture: "Plain",
-              strength: 55,
-              backdrop: null,
-              backdrops: [],
-              overlays: {},
-            });
-            setMultiIds([]);
-            setInlineEdit(false);
-            setExtractedPalette([]);
-            navigate(0);
-            show("Design");
-            magnify(1);
-            note("Post reset. Undo restores it.");
-          }}
-        >
-          Reset
-        </button>
-        <button
-          onClick={async () => {
-            if (await persist()) {
-              await refreshDrafts();
-              show("Drafts");
-            }
-          }}
-        >
-          Drafts
-        </button>
         <button
           className="ps-cta"
           disabled={busy || !layers.length}
@@ -1579,8 +1684,8 @@ export default function PostStudio({
           setExportScale={setExportScale}
           exportCurrentOnly={exportCurrentOnly}
           setExportCurrentOnly={setExportCurrentOnly}
-          soundtrack={soundtrack}
-          setSoundtrack={setSoundtrack}
+          globalTrack={globalTrack}
+          onOpenAudio={onOpenAudio}
           captionDraft={captionDraft}
           setCaptionDraft={setCaptionDraft}
           onClose={() => setExportOpen(false)}
@@ -1607,10 +1712,33 @@ export default function PostStudio({
       <div className="ps-main" data-panel={panel} inert={!loaded || busy || !!cut}>
         <section className={"ps-work" + (dropActive ? " is-drop" : "")}>
           <div className="ps-row ps-format">
+            <div className="ps-ratio-quick" role="group" aria-label="Quick format">
+              {[
+                ["Story", 1920],
+                ["Post", 1350],
+              ].map(([lbl, hVal]) => (
+                <button
+                  key={lbl}
+                  type="button"
+                  aria-pressed={height === hVal}
+                  onClick={() => {
+                    if (busy || height === hVal) return;
+                    edit(resizePost(project, hVal));
+                    magnify(1);
+                    note(lbl === "Story" ? "Switched to 9:16 Story" : "Switched to 4:5 Post");
+                  }}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
             <select
               aria-label="Post aspect ratio"
               value={height}
-              onChange={(e) => edit(resizePost(project, +e.target.value))}
+              onChange={(e) => {
+                edit(resizePost(project, +e.target.value));
+                magnify(1);
+              }}
             >
               {Object.entries(ratios).map(([name, h]) => (
                 <option key={h} value={h}>
@@ -2110,13 +2238,7 @@ export default function PostStudio({
               />
               <button
                 className="ps-cta"
-                onClick={async () => {
-                  if (await persist()) {
-                    await openProject(blank());
-                    await refreshDrafts();
-                    note("Started a new post.");
-                  }
-                }}
+                onClick={() => setChooserOpen(true)}
               >
                 + New post
               </button>
@@ -2605,30 +2727,8 @@ export default function PostStudio({
                       Apply style only
                     </button>
                   </div>
-                  <div className="ps-row">
-                    <button className="ps-cta" onClick={() => setYearlyOpen(true)}>
-                      Yearly dump
-                    </button>
-                    {handle && (
-                      <button
-                        onClick={() => {
-                          if (
-                            layers.length > 0 &&
-                            !project.demo &&
-                            !window.confirm("Generate a Wall Recap carousel? This replaces the current draft.")
-                          )
-                            return;
-                          const url = inviteLink(location.origin + "/w/" + handle);
-                          const recap = buildRecapCarousel(posts, handle, url, height, uid);
-                          edit(recap);
-                          navigate(0);
-                          note(`Built ${recap.count}-slide wall recap!`);
-                        }}
-                      >
-                        Wall recap
-                      </button>
-                    )}
-                    {count > 1 && !independent && (
+                  {count > 1 && !independent && (
+                    <div className="ps-row">
                       <button
                         onClick={() => {
                           edit(autoSeamAccents(project, "#f68449", uid));
@@ -2637,57 +2737,10 @@ export default function PostStudio({
                       >
                         Seam accents
                       </button>
-                    )}
-                  </div>
-                  <Fold title="Quick Story presets (9:16)" badge={STORY_PRESETS.length}>
-                    <div className="ps-story-grid">
-                      {STORY_PRESETS.map((preset) => (
-                        <button
-                          key={preset}
-                          onClick={() => {
-                            if (
-                              layers.length > 0 &&
-                              !project.demo &&
-                              !window.confirm(`Load the ${preset} Story preset? (You can Undo afterward.)`)
-                            )
-                              return;
-                            const url = handle ? inviteLink(location.origin + "/w/" + handle) : "";
-                            edit(
-                              buildStoryPreset(preset, {
-                                posts,
-                                initialPost,
-                                handle: handle || "poster",
-                                inviteUrl: url,
-                                makeId: uid,
-                              }),
-                            );
-                            navigate(0);
-                            note(`Loaded ${preset} Story.`);
-                          }}
-                        >
-                          {preset}
-                        </button>
-                      ))}
                     </div>
-                  </Fold>
-                  <Fold title="Canvas size shortcuts">
-                    <div className="ps-story-grid">
-                      {Object.entries(ratios).map(([lbl, hVal]) => (
-                        <button
-                          key={lbl}
-                          aria-pressed={height === hVal}
-                          onClick={() => {
-                            edit(resizePost(project, hVal));
-                            magnify(1);
-                          }}
-                        >
-                          {lbl === "1920" ? "9:16" : lbl}
-                        </button>
-                      ))}
-                    </div>
-                  </Fold>
+                  )}
                   <small>
-                    Templates rebuild the layout from your photos. Double-tap any photo to replace it. Variation updates the active theme style immediately.
+                    Templates rebuild the layout from your photos. Double-tap any photo to replace it. Variation updates the active theme style immediately. Use the project menu for New post generators.
                   </small>
                 </>
               )}
@@ -2756,7 +2809,7 @@ export default function PostStudio({
                 )}
                 <small>You can also drag & drop files or paste with Ctrl+V.</small>
               </Fold>
-              <b>Inbox cards</b>
+              <b>Memories</b>
               {posts.length > 0 && (
                 <div className="ps-filter-row" role="group" aria-label="Filter memories">
                   {["All", "Note", "Photo", "Voice", "Doodle"].map((t) => (
@@ -2936,7 +2989,6 @@ export default function PostStudio({
                   Make sticker
                 </button>
                 <button onClick={() => openFile("sticker")}>+ PNG</button>
-                <button onClick={() => show("Draw")}>Draw</button>
               </div>
               {allCustomStickers.length > 0 && (
                 <>
@@ -3690,6 +3742,133 @@ export default function PostStudio({
           });
         }}
       />
+      {chooserOpen && (
+        <div
+          className="ps-chooser-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="New post chooser"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setChooserOpen(false);
+          }}
+        >
+          <div className="ps-chooser">
+            <div className="ps-row">
+              <strong>New post</strong>
+              <div className="ps-space" />
+              <button
+                type="button"
+                aria-label="Close new post chooser"
+                onClick={() => setChooserOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="ps-chooser-grid">
+              <button
+                type="button"
+                onClick={async () => {
+                  setChooserOpen(false);
+                  if (await persist()) {
+                    await openProject(blank());
+                    await refreshDrafts();
+                    note("Started a new blank post.");
+                  }
+                }}
+              >
+                <strong>Blank canvas</strong>
+                <small>Start fresh on an empty slide</small>
+              </button>
+              {handle && posts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setChooserOpen(false);
+                    if (await persist()) {
+                      const url = inviteLink(location.origin + "/w/" + handle);
+                      const recap = buildRecapCarousel(posts, handle, url, height, uid);
+                      await openProject({ ...blank(), ...recap });
+                      await refreshDrafts();
+                      note(`Built ${recap.count}-slide wall recap!`);
+                    }
+                  }}
+                >
+                  <strong>Wall recap</strong>
+                  <small>Multi-slide carousel from your wall</small>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setChooserOpen(false);
+                  setYearlyOpen(true);
+                }}
+              >
+                <strong>Yearly dump</strong>
+                <small>12-month timeline or grid collage</small>
+              </button>
+              {handle && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setChooserOpen(false);
+                    if (await persist()) {
+                      const url = inviteLink(location.origin + "/w/" + handle);
+                      await openProject({
+                        ...blank(),
+                        ...buildStoryPreset("Invite", {
+                          posts,
+                          initialPost,
+                          handle,
+                          inviteUrl: url,
+                          makeId: uid,
+                        }),
+                      });
+                      await refreshDrafts();
+                      note("Loaded Invite Story.");
+                    }
+                  }}
+                >
+                  <strong>Invite Story</strong>
+                  <small>9:16 QR card for your guest link</small>
+                </button>
+              )}
+              {STORY_PRESETS.filter((p) => {
+                if (p === "Invite") return false;
+                if (p === "Recap") return Boolean(handle && posts.length > 0);
+                if (p === "Reply") return Boolean(initialPost);
+                return true;
+              }).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={async () => {
+                    setChooserOpen(false);
+                    if (await persist()) {
+                      const url = handle ? inviteLink(location.origin + "/w/" + handle) : "";
+                      await openProject({
+                        ...blank(),
+                        ...buildStoryPreset(preset, {
+                          posts,
+                          initialPost,
+                          handle: handle || "poster",
+                          inviteUrl: url,
+                          makeId: uid,
+                        }),
+                      });
+                      await refreshDrafts();
+                      note(`Loaded ${preset} Story.`);
+                    }
+                  }}
+                >
+                  <strong>{preset} Story</strong>
+                  <small>9:16 ready-made layout</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {igPreview && (
         <IgPreviewModal
           project={project}

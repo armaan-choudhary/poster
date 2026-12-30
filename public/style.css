@@ -102,7 +102,6 @@ small {
 header,
 nav,
 .row,
-.dock,
 .transport {
   display: flex;
   align-items: center;
@@ -342,59 +341,6 @@ dialog::backdrop {
   gap: 10px;
   align-items: center;
 }
-.owner {
-  height: 100dvh;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-.owner header {
-  padding: max(12px, env(safe-area-inset-top)) max(4%, env(safe-area-inset-right))
-    12px max(4%, env(safe-area-inset-left));
-  border-bottom: 1px solid #242a3c;
-}
-.owner .brand {
-  font-size: 32px;
-}
-.owner nav button {
-  padding: 7px 11px;
-}
-.owner .board {
-  background-image:
-    linear-gradient(rgb(5 7 17 / var(--dim)), rgb(5 7 17 / var(--dim))),
-    var(--wallpaper);
-  background-size: 384px auto;
-  image-rendering: pixelated;
-}
-.owner .card {
-  image-rendering: auto;
-}
-.dock {
-  justify-content: center;
-  gap: 0;
-  border-top: 1px solid #34394b;
-  padding: 4px max(0px, env(safe-area-inset-right))
-    max(6px, env(safe-area-inset-bottom)) max(0px, env(safe-area-inset-left));
-}
-.dock button {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  width: min(24%, 130px);
-  font-size: 16px;
-  padding: 6px;
-}
-.dock span {
-  display: block;
-  font-size: 22px;
-  line-height: 1.1;
-  margin-bottom: 3px;
-}
-.dock button[aria-current="true"],
-.dock button:hover {
-  color: var(--accent);
-}
 dialog label {
   display: block;
   margin-top: 18px;
@@ -516,9 +462,7 @@ dialog label {
   }
 }
 .replay {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
+  position: relative;
   background: linear-gradient(#05071766, #05071766), var(--wallpaper);
   background-size: 380px;
   display: flex;
@@ -627,32 +571,6 @@ dialog label {
   .intro h1 {
     font-size: clamp(29px, 7.6vw, 40px);
     margin: 2px;
-  }
-  .owner header {
-    gap: 6px;
-    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
-      10px max(10px, env(safe-area-inset-left));
-  }
-  .owner nav {
-    gap: 5px;
-    flex-shrink: 0;
-  }
-  .owner nav button {
-    padding: 6px 8px;
-    min-height: 36px;
-    min-width: 34px;
-    font-size: 15px;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .owner .brand {
-    font-size: clamp(20px, 5.6vw, 28px);
-    gap: 6px;
-    white-space: nowrap;
-    min-width: 0;
-  }
-  .add-label {
-    display: none;
   }
   dialog {
     padding: 16px;

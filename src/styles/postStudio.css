@@ -183,6 +183,126 @@
   flex-direction: column;
 }
 
+.ps-project-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ps-project-btn {
+  max-width: 240px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ps-project-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 220px;
+  background: #101421;
+  border: 2px solid var(--edge);
+  border-radius: 6px;
+  padding: 6px;
+  display: grid;
+  gap: 4px;
+  box-shadow: 4px 6px #050811dd;
+  z-index: 80;
+}
+
+.ps-project-pop button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 8px 10px;
+  min-height: 38px;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.ps-project-pop button:hover:not(:disabled) {
+  background: #1e253b;
+}
+
+.ps-ratio-quick {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 4px;
+  background: #161b2c;
+  border: 1px solid var(--edge);
+}
+
+.ps-ratio-quick button {
+  border: 0;
+  box-shadow: none;
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: 13px;
+  background: transparent;
+}
+
+.ps-ratio-quick button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #160e0d;
+}
+
+.ps-chooser-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #050711bb;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 120;
+}
+
+.ps-chooser {
+  width: min(520px, 100%);
+  max-height: min(86dvh, 640px);
+  overflow-y: auto;
+  background: #101421;
+  border: 2px solid var(--edge);
+  border-radius: 8px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  box-shadow: 6px 8px #050811dd;
+}
+
+.ps-chooser-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ps-chooser-grid button {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  padding: 12px;
+  background: #171d2f;
+  border: 1px solid var(--edge);
+  box-shadow: none;
+}
+
+.ps-chooser-grid button small {
+  color: #b7bcd0;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+@media (max-width: 480px) {
+  .ps-chooser-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .ps-area {
   flex: 1;
   overflow: auto;

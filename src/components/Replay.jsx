@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { reduceMotion } from "../lib/motion.mjs";
 import { exportVideo, totals, estimateDuration } from "../lib/recapVideo.js";
-import { soundtrack } from "../lib/soundscape.mjs";
 import Cassette from "./Cassette";
 import "../styles/replay.css";
 
@@ -17,11 +16,10 @@ function shuffle(list) {
 export default function Replay({
   musicSrc,
   track,
-  setTrack,
+  onSelectPreset,
   posts: sourcePosts,
   favorites,
   handle,
-  close,
   Card,
   onMediaError,
   recap,
@@ -119,7 +117,6 @@ export default function Replay({
     function onKey(e) {
       if (progress || e.target.closest?.("input,select,textarea,button,a"))
         return;
-      if (e.key === "Escape") return close();
       if (e.key === "ArrowRight") move(1);
       else if (e.key === "ArrowLeft") move(-1);
       else if (e.key === " ") {
@@ -151,11 +148,8 @@ export default function Replay({
   }, [musicSrc, paused, end, index, muted]);
 
   function pickTrack(name) {
-    if (!setTrack) return;
-    try {
-      localStorage.setItem("poster:track", name === "Off" ? "Off" : name);
-    } catch {}
-    setTrack(soundtrack(name, sourcePosts));
+    if (!onSelectPreset) return;
+    onSelectPreset(name);
   }
 
   async function record() {
@@ -224,7 +218,6 @@ export default function Replay({
     >
       {musicSrc && <audio ref={music} src={musicSrc} loop hidden />}
       <div className="row">
-        <button onClick={close}>← Wall</button>
         <b>Replay / @{handle}</b>
         <button
           className="rp-mute"
@@ -373,7 +366,7 @@ export default function Replay({
                     )}
                     {end && !progress && (
                       <button className="hot" onClick={recap}>
-                        Make a recap poster ↗
+                        Make recap in Studio ↗
                       </button>
                     )}
                   </>

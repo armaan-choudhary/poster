@@ -15,8 +15,8 @@ export default function PostExportPopover({
   setExportScale,
   exportCurrentOnly,
   setExportCurrentOnly,
-  soundtrack,
-  setSoundtrack,
+  globalTrack,
+  onOpenAudio,
   captionDraft,
   setCaptionDraft,
   onClose,
@@ -27,6 +27,11 @@ export default function PostExportPopover({
   setProgress,
   note,
 }) {
+  const presetNames = ["Off", "Rain", "Lo-fi", "Chiptune"];
+  const trackName = globalTrack?.name || "Off";
+  const isPreset = presetNames.includes(trackName);
+  const soundtrack = isPreset ? trackName : "Off";
+
   return (
     <div className="ps-export-pop" role="dialog" aria-label="Export options">
       <div className="ps-row">
@@ -116,18 +121,23 @@ export default function PostExportPopover({
           <span>More export options</span>
         </summary>
         <div className="ps-fold-body">
-          <div className="ps-row">
-            <select
-              aria-label="Video soundtrack"
-              value={soundtrack}
-              onChange={(e) => setSoundtrack(e.target.value)}
-            >
-              {["Off", "Lo-fi", "Chiptune", "Rain"].map((m) => (
-                <option key={m} value={m}>
-                  Audio: {m}
-                </option>
-              ))}
-            </select>
+          <div className="ps-row" style={{ alignItems: "center" }}>
+            <small>
+              Video audio:{" "}
+              <strong>{isPreset ? soundtrack : "Off (local audio active)"}</strong>
+            </small>
+            <div className="ps-space" />
+            {onOpenAudio && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAudio();
+                }}
+              >
+                Audio ♪
+              </button>
+            )}
             <button
               disabled={busy}
               onClick={() =>
@@ -144,6 +154,11 @@ export default function PostExportPopover({
               Video
             </button>
           </div>
+          {!isPreset && globalTrack?.src && (
+            <small>
+              Local audio isn’t available for Studio video — using Off.
+            </small>
+          )}
           <div className="ps-row">
             <button
               disabled={busy}

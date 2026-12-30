@@ -11,6 +11,8 @@ export default function Studio({
   initialPost = null,
   handle = "",
   onPinToWall = null,
+  globalTrack = null,
+  onOpenAudio = null,
 }) {
   const dialog = useRef(null);
   const editor = useRef(null);
@@ -49,6 +51,8 @@ export default function Studio({
         initialStoryPreset={initialStoryPreset}
         initialPost={initialPost}
         onPinToWall={onPinToWall}
+        globalTrack={globalTrack}
+        onOpenAudio={onOpenAudio}
         close={close}
       />
     </dialog>

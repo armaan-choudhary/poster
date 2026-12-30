@@ -1,12 +1,28 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { formatDate } from "../lib/art";
 import Cassette from "./Cassette";
 import "../styles/inbox.css";
 
-export default function Inbox({ wall, favorites, toggleFavorite, open }) {
+export default function Inbox({
+  wall,
+  favorites,
+  toggleFavorite,
+  onOpenMemory,
+  onOpenShare,
+  onAddMemory,
+  initialFilter = null,
+}) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("All");
+  const [filter, setFilter] = useState(
+    initialFilter === "public" && wall.visible ? "Public" : "All",
+  );
   const [sort, setSort] = useState("Newest");
+
+  useEffect(() => {
+    if (initialFilter === "public" && wall.visible) setFilter("Public");
+    else if (!initialFilter && filter === "Public" && !wall.visible)
+      setFilter("All");
+  }, [initialFilter, wall.visible]);
 
   const chips = [
     "All",
@@ -42,6 +58,17 @@ export default function Inbox({ wall, favorites, toggleFavorite, open }) {
   return (
     <main className="inbox">
       <div className="inbox-inner">
+        <header className="owner-page-head">
+          <div>
+            <h1 className="inbox-heading" tabIndex={-1}>
+              Memories
+            </h1>
+            <p>
+              {wall.posts.length}{" "}
+              {wall.posts.length === 1 ? "memory" : "memories"} on your wall
+            </p>
+          </div>
+        </header>
         <div className="inbox-toolbar">
           <input
             type="search"
@@ -77,9 +104,16 @@ export default function Inbox({ wall, favorites, toggleFavorite, open }) {
           <section className="inbox-empty">
             <h2>No memories yet</h2>
             <p>Invite friends to leave notes, photos, voice clips, or doodles.</p>
-            <button className="hot" onClick={() => open("share")}>
-              Get guest link ↗
-            </button>
+            <div className="page-actions-row" style={{ justifyContent: "center" }}>
+              <button type="button" className="hot" onClick={onOpenShare}>
+                Get guest link ↗
+              </button>
+              {!wall.locked && onAddMemory && (
+                <button type="button" onClick={onAddMemory}>
+                  + Add a memory
+                </button>
+              )}
+            </div>
           </section>
         ) : !items.length ? (
           <section className="inbox-empty">
@@ -107,7 +141,7 @@ export default function Inbox({ wall, favorites, toggleFavorite, open }) {
                   <button
                     type="button"
                     className="inbox-main"
-                    onClick={() => open(p)}
+                    onClick={() => onOpenMemory(p)}
                   >
                     <div className="inbox-thumb">
                       {["Photo", "Doodle"].includes(p.type) ? (

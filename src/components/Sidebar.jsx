@@ -1,0 +1,230 @@
+import React, { useEffect, useState } from "react";
+
+function useFullscreen() {
+  const [supported, setSupported] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      Boolean(
+        document.fullscreenEnabled ||
+          document.webkitFullscreenEnabled ||
+          document.documentElement.requestFullscreen,
+      ),
+  );
+  const [active, setActive] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      Boolean(document.fullscreenElement || document.webkitFullscreenElement),
+  );
+  useEffect(() => {
+    const sync = () =>
+      setActive(
+        Boolean(document.fullscreenElement || document.webkitFullscreenElement),
+      );
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("webkitfullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("webkitfullscreenchange", sync);
+    };
+  }, []);
+  const toggle = async () => {
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } else {
+        const el = document.documentElement;
+        if (el.requestFullscreen)
+          await el.requestFullscreen({ navigationUI: "hide" });
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        else setSupported(false);
+      }
+    } catch {
+      setSupported(false);
+    }
+  };
+  return { supported, active, toggle };
+}
+
+export default function Sidebar({
+  sidebarRef,
+  handle,
+  verified,
+  postCount,
+  locked,
+  pending,
+  onRetryPending,
+  page,
+  onNavigate,
+  onAddMemory,
+  collapsed,
+  onToggleCollapse,
+  onCloseMobile,
+}) {
+  const fullscreen = useFullscreen();
+
+  const item = ({ id, label, icon, badge, disabled, title }) => {
+    const isCurrent = page === id;
+    return (
+      <button
+        key={id}
+        type="button"
+        className="sidebar-item"
+        aria-current={isCurrent ? "page" : undefined}
+        aria-label={collapsed ? label : undefined}
+        disabled={disabled}
+        title={title || label}
+        onClick={() => onNavigate(id)}
+      >
+        <span className="sidebar-item-icon" aria-hidden="true">
+          {icon}
+        </span>
+        <span className="sidebar-item-label">{label}</span>
+        {badge !== undefined && badge !== null && (
+          <span className="sidebar-badge">{badge}</span>
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <aside
+      ref={sidebarRef}
+      className="sidebar"
+      aria-label="Workspace navigation"
+    >
+      <div className="sidebar-top">
+        <a
+          className="sidebar-brand"
+          href="/"
+          title="Poster home"
+          aria-label="Poster home"
+        >
+          <img className="sidebar-brand-mark" src="/mark.png" alt="" />
+          <span className="sidebar-brand-text">
+            <strong>Poster</strong>
+            <span className="sidebar-handle">
+              @{handle}
+              {verified && (
+                <span className="is-verified" aria-label="Verified">
+                  ✓
+                </span>
+              )}
+            </span>
+          </span>
+        </a>
+        <button
+          type="button"
+          className="sidebar-close-mobile"
+          aria-label="Close navigation menu"
+          onClick={onCloseMobile}
+        >
+          ×
+        </button>
+      </div>
+
+      <button
+        type="button"
+        className="sidebar-cta"
+        disabled={locked}
+        title={
+          locked
+            ? "Guest form is closed — reopen in Share & invite → Guest form"
+            : "Add a memory"
+        }
+        aria-label={collapsed ? "Add a memory" : undefined}
+        onClick={onAddMemory}
+      >
+        <span className="sidebar-cta-icon" aria-hidden="true">
+          +
+        </span>
+        <span className="sidebar-cta-label">Add a memory</span>
+      </button>
+      {locked && (
+        <p className="sidebar-cta-hint">
+          Guest form closed. Reopen in Share → Guest form.
+        </p>
+      )}
+
+      {pending && (
+        <button
+          type="button"
+          className="sidebar-pending"
+          title="Changes pending · Retry sync"
+          aria-label="Changes pending · Retry sync"
+          onClick={onRetryPending}
+        >
+          <span className="sidebar-pending-dot" aria-hidden="true" />
+          <span className="sidebar-pending-label">Changes pending · Retry</span>
+        </button>
+      )}
+
+      <nav className="sidebar-nav" aria-label="Primary">
+        <div className="sidebar-group">
+          <div className="sidebar-group-label">Wall</div>
+          {item({ id: "wall", label: "Wall", icon: "▦" })}
+          {item({
+            id: "memories",
+            label: "Memories",
+            icon: "☰",
+            badge: postCount,
+          })}
+        </div>
+
+        <div className="sidebar-group">
+          <div className="sidebar-group-label">Create</div>
+          {item({ id: "studio", label: "Studio", icon: "✎" })}
+          {item({
+            id: "replay",
+            label: "Replay",
+            icon: "▶",
+            disabled: postCount === 0,
+            title: postCount === 0 ? "Add a memory to play Replay" : "Replay",
+          })}
+        </div>
+
+        <div className="sidebar-group">
+          <div className="sidebar-group-label">Wall settings</div>
+          {item({ id: "share", label: "Share & invite", icon: "↗" })}
+          {item({ id: "appearance", label: "Appearance", icon: "◩" })}
+        </div>
+      </nav>
+
+      <div className="sidebar-footer">
+        {item({ id: "audio", label: "Audio", icon: "♪" })}
+        {item({ id: "settings", label: "Settings", icon: "⚙" })}
+        <div className="sidebar-util-row">
+          {fullscreen.supported && (
+            <button
+              type="button"
+              className="sidebar-item"
+              aria-label={
+                fullscreen.active ? "Exit fullscreen" : "Enter fullscreen"
+              }
+              aria-pressed={fullscreen.active}
+              title={fullscreen.active ? "Exit fullscreen" : "Fullscreen"}
+              onClick={fullscreen.toggle}
+            >
+              <span className="sidebar-item-icon" aria-hidden="true">
+                {fullscreen.active ? "⤡" : "⤢"}
+              </span>
+              <span className="sidebar-item-label">
+                {fullscreen.active ? "Exit full" : "Fullscreen"}
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="sidebar-icon-btn sidebar-collapse-btn"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={onToggleCollapse}
+          >
+            ◧
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}

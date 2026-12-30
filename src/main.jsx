@@ -1,6 +1,8 @@
 import { inviteLink, wallAccess } from "./lib/links.mjs";
 import { sameFeed, watchFeed } from "./lib/live.mjs";
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import { parseOwnerRoute, buildOwnerUrl, ownerPageTitle } from "./lib/nav.mjs";
+import { mergeThemePayload } from "./lib/themeSettings.mjs";
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import { downloadBoard } from "./lib/downloadBoard";
 import { paint, download, formatDate } from "./lib/art";
@@ -9,7 +11,7 @@ const handle = location.pathname.split("/")[2],
   publicLink = location.origin + "/w/" + handle;
 const key = "owner:" + handle;
 let { token, fragment } = wallAccess(location, handle, localStorage);
-if (fragment) history.replaceState(null, "", location.pathname);
+if (fragment) history.replaceState(null, "", location.pathname + location.search);
 const pendingKey = "pending:" + handle + ":";
 async function api(action, fields = {}) {
   const persist = token && ["theme", "layout"].includes(action);
@@ -214,6 +216,12 @@ import Inbox from "./components/Inbox";
 import Guest from "./components/Guest";
 import Studio from "./components/Studio";
 import Replay from "./components/Replay";
+import AppShell from "./components/AppShell";
+import SharePage from "./components/SharePage";
+import AppearancePage from "./components/AppearancePage";
+import AudioPage from "./components/AudioPage";
+import SettingsPage from "./components/SettingsPage";
+import MemoryDetail from "./components/MemoryDetail";
 import { tiles } from "./lib/wallpaper";
 import HeroWall from "./components/HeroWall";
 import LandingSections from "./components/LandingSections";
@@ -222,27 +230,11 @@ import {
   Toast,
   ConfirmDialog,
   Copy,
-  LinkBox,
-  Style,
-  Recovery,
-  Verify,
+  OwnerLinkSection,
 } from "./components/Menus";
-import { SoundMenu } from "./components/SoundMenu";
 import Cassette from "./components/Cassette";
 import { Sticker } from "./components/Sticker";
 import { lettering } from "./lib/colors.mjs";
-const titles = {
-  settings: "Settings",
-  key: "Owner link",
-  share: "Invite friends",
-  style: "Style",
-  add: "Add a memory",
-  sound: "Audio",
-  privacy: "Privacy",
-  access: "Owner access",
-  backup: "Recovery code",
-  verify: "Instagram",
-};
 
 const viewing = new URLSearchParams(location.search).has("view");
 document.documentElement.style.setProperty(
@@ -401,77 +393,159 @@ function PublicGallery({ wall, handle, publicLink, tiles, Card, onMediaError }) 
   );
 }
 
-function FullscreenButton() {
-  const [supported, setSupported] = useState(
-    () =>
-      typeof document !== "undefined" &&
-      Boolean(
-        document.fullscreenEnabled ||
-          document.webkitFullscreenEnabled ||
-          document.documentElement.requestFullscreen,
-      ),
-  );
-  const [active, setActive] = useState(
-    () =>
-      typeof document !== "undefined" &&
-      Boolean(document.fullscreenElement || document.webkitFullscreenElement),
-  );
-  useEffect(() => {
-    const sync = () =>
-      setActive(
-        Boolean(document.fullscreenElement || document.webkitFullscreenElement),
-      );
-    document.addEventListener("fullscreenchange", sync);
-    document.addEventListener("webkitfullscreenchange", sync);
-    return () => {
-      document.removeEventListener("fullscreenchange", sync);
-      document.removeEventListener("webkitfullscreenchange", sync);
-    };
-  }, []);
-  if (!supported) return null;
-  const toggle = async () => {
-    try {
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
-        if (document.exitFullscreen) await document.exitFullscreen();
-        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-      } else {
-        const el = document.documentElement;
-        if (el.requestFullscreen)
-          await el.requestFullscreen({ navigationUI: "hide" });
-        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-        else setSupported(false);
-      }
-    } catch {
-      setSupported(false);
-    }
-  };
-  return (
-    <button
-      aria-label={active ? "Exit fullscreen" : "Enter fullscreen"}
-      aria-pressed={active}
-      title={active ? "Exit fullscreen" : "Fullscreen"}
-      onClick={toggle}
-    >
-      {active ? "⤡" : "⛶"}
-    </button>
-  );
-}
 function App() {
   const cardRef = useRef(null);
   const [pending, showPending] = useState(false);
   const [wall, set] = useState(null),
-    [viewMode, setViewMode] = useState("wall"),
-    [modal, open] = useState(null),
+    [route, setRoute] = useState(() => parseOwnerRoute(location.search)),
+    [studioIntent, setStudioIntent] = useState(null),
+    [memory, setMemory] = useState(null),
+    [overlay, setOverlay] = useState(null),
     [sent, finish] = useState(false),
     [error, fail] = useState(""),
     [toast, setToast] = useState(null),
-    [confirmPrompt, setConfirmPrompt] = useState(null);
+    [confirmPrompt, setConfirmPrompt] = useState(null),
+    [drawerOpen, setDrawerOpen] = useState(false),
+    [dirty, setDirty] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      const saved = localStorage.getItem("poster:sidebar");
+      if (saved === "collapsed") return true;
+      if (saved === "expanded") return false;
+    } catch {}
+    return typeof window !== "undefined" && window.innerWidth >= 768 && window.innerWidth < 1024;
+  });
   const [sfx, sound] = useState(localStorage.getItem("poster:sfx") === "on");
   const [track, setTrack] = useState({ name: "Off", src: "" });
   const loadedAt = useRef(0),
     mediaWarned = useRef(false),
     toastTimer = useRef(null),
-    trackRestored = useRef(false);
+    trackRestored = useRef(false),
+    lastNonStudioRef = useRef({
+      page: route.page === "studio" ? "wall" : route.page,
+      shareSection: route.shareSection,
+      settingsSection: route.settingsSection,
+      memoriesFilter: route.memoriesFilter,
+    }),
+    dirtyRef = useRef(false),
+    routeRef = useRef(route);
+  dirtyRef.current = dirty;
+  routeRef.current = route;
+
+  const toggleCollapse = useCallback(() => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      if (window.innerWidth >= 1024) {
+        try {
+          localStorage.setItem("poster:sidebar", next ? "collapsed" : "expanded");
+        } catch {}
+      }
+      return next;
+    });
+  }, []);
+
+  const navigate = useCallback((patch, options = {}) => {
+    const { replace = false, intent = null, skipDirty = false } = options;
+    const current = routeRef.current;
+    const next = {
+      page: patch.page ?? current.page,
+      shareSection:
+        patch.shareSection !== undefined
+          ? patch.shareSection
+          : patch.page === "share"
+            ? "invite"
+            : current.shareSection,
+      settingsSection:
+        patch.settingsSection !== undefined
+          ? patch.settingsSection
+          : patch.page === "settings"
+            ? "access"
+            : current.settingsSection,
+      memoriesFilter:
+        patch.memoriesFilter !== undefined
+          ? patch.memoriesFilter
+          : null,
+    };
+    if (
+      !skipDirty &&
+      dirtyRef.current &&
+      next.page !== current.page &&
+      !window.confirm("You have unsaved changes. Discard them and leave this page?")
+    ) {
+      return;
+    }
+    if (next.page !== current.page) {
+      setDirty(false);
+    }
+    if (current.page !== "studio" && next.page === "studio") {
+      lastNonStudioRef.current = current;
+    } else if (next.page !== "studio") {
+      lastNonStudioRef.current = next;
+    }
+    routeRef.current = next;
+    setStudioIntent(next.page === "studio" ? intent : null);
+    setRoute(next);
+    const url = buildOwnerUrl(location.pathname, next, location.search);
+    if (url !== location.pathname + location.search) {
+      if (replace) history.replaceState(null, "", url);
+      else history.pushState(null, "", url);
+    }
+    if (next.page !== current.page) {
+      document.title = `${ownerPageTitle(next.page)} · @${handle || "Poster"}`;
+      requestAnimationFrame(() => {
+        document.querySelector(".owner-page-head h1, .inbox-heading")?.focus({
+          preventScroll: true,
+        });
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!handle || viewing) return;
+    function onPopState() {
+      const next = parseOwnerRoute(location.search);
+      routeRef.current = next;
+      setDirty(false);
+      setStudioIntent(null);
+      setRoute(next);
+      if (next.page !== "studio") lastNonStudioRef.current = next;
+      document.title = `${ownerPageTitle(next.page)} · @${handle || "Poster"}`;
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const openStudio = useCallback(
+    (intent = null) => {
+      setMemory(null);
+      setOverlay(null);
+      navigate({ page: "studio" }, { intent });
+    },
+    [navigate],
+  );
+
+  const closeStudio = useCallback(() => {
+    const back = lastNonStudioRef.current || { page: "wall" };
+    setStudioIntent(null);
+    navigate(back, { replace: true, skipDirty: true });
+  }, [navigate]);
+
+  const selectPresetTrack = useCallback(
+    (name, postsOverride) => {
+      try {
+        localStorage.setItem("poster:track", name);
+      } catch {}
+      setTrack(soundtrack(name, postsOverride || wall?.posts || []));
+    },
+    [wall?.posts],
+  );
+
+  const selectLocalAudio = useCallback((file) => {
+    try {
+      localStorage.setItem("poster:track", "Off");
+    } catch {}
+    setTrack({ name: file.name, src: URL.createObjectURL(file) });
+  }, []);
 
   function notify(message, isError = false, memoryId) {
     clearTimeout(toastTimer.current);
@@ -519,7 +593,7 @@ function App() {
       worker.terminate();
     };
   }, [track]);
-  const close = () => open(null);
+  const closeOverlay = () => setOverlay(null);
   async function reload(silent = false) {
     try {
       const w = await api("read", { view: viewing });
@@ -548,7 +622,7 @@ function App() {
         }
         if (localStorage.getItem("new:" + handle)) {
           localStorage.removeItem("new:" + handle);
-          open("key");
+          setOverlay("key");
         }
       } else if (token) {
         fail("Owner key expired. Open your latest owner link.");
@@ -581,7 +655,13 @@ function App() {
     }, Math.max(0, 450 - performance.now()));
     return () => clearTimeout(timer);
   }, [ready]);
-  const live = wall && !error && (wall.mine || viewing) && !modal;
+  const live =
+    wall &&
+    !error &&
+    (wall.mine || viewing) &&
+    !overlay &&
+    !memory &&
+    route.page !== "studio";
   useEffect(() => {
     if (!live) return;
     return watchFeed(async (signal) => {
@@ -624,8 +704,14 @@ function App() {
     await api(action, fields);
     await reload(true);
     if (msg) notify(msg);
-    close();
   });
+  const saveTheme = async (patch, msg) => {
+    const merged = mergeThemePayload(wall?.theme, patch);
+    await api("theme", { theme: merged });
+    set((old) => (old ? { ...old, theme: merged } : old));
+    showPending(false);
+    if (msg) notify(msg);
+  };
   const favorites = useMemo(
     () => new Set(wall?.layout?.favorites || []),
     [wall?.layout?.favorites],
@@ -643,23 +729,37 @@ function App() {
     await api("layout", { layout });
     notify(added ? "Starred memory ★" : "Removed star");
   });
-  const activePosts = wall?.posts || [];
-  const modalIndex =
-    modal && typeof modal === "object" && modal.id
-      ? activePosts.findIndex((p) => p.id === modal.id)
-      : -1;
+  // Alt+1..6 destination shortcuts for owner shell.
   useEffect(() => {
-    if (modalIndex < 0) return;
-    function onKey(e) {
-      if (e.target.closest?.("input,textarea,select")) return;
-      if (e.key === "ArrowRight" && modalIndex < activePosts.length - 1)
-        open(activePosts[modalIndex + 1]);
-      else if (e.key === "ArrowLeft" && modalIndex > 0)
-        open(activePosts[modalIndex - 1]);
+    if (!wall?.mine || viewing) return;
+    function onNavKey(e) {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (e.target.closest?.("input,textarea,select,[contenteditable]")) return;
+      const map = {
+        "1": "wall",
+        "2": "memories",
+        "3": "studio",
+        "4": "replay",
+        "5": "share",
+        "6": "appearance",
+      };
+      const target = map[e.key];
+      if (!target) return;
+      if (target === "replay" && !wall.posts?.length) return;
+      e.preventDefault();
+      if (target === "studio") openStudio();
+      else navigate({ page: target });
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [modalIndex, activePosts]);
+    window.addEventListener("keydown", onNavKey);
+    return () => window.removeEventListener("keydown", onNavKey);
+  }, [wall?.mine, wall?.posts?.length, navigate, openStudio]);
+  const activePosts = wall?.posts || [];
+  const activeMemory = useMemo(
+    () =>
+      memory ? activePosts.find((p) => p.id === memory.id) || null : null,
+    [memory, activePosts],
+  );
   const guestMeta =
     wall?.meta ||
     (wall?.theme
@@ -693,7 +793,7 @@ function App() {
       done={() => {
         if (wall?.mine) {
           notify("Memory added!");
-          close();
+          closeOverlay();
           reload(true);
         } else finish(true);
       }}
@@ -782,6 +882,7 @@ function App() {
   }
   const { posts, theme = {} } = wall;
   const bg = theme.image || tiles[theme.name] || tiles.Rooftops;
+  const isStudioOpen = route.page === "studio";
   const save = safeRun(async (story) => {
     const cards = story
       ? [document.querySelector(".preview")]
@@ -796,98 +897,200 @@ function App() {
     await download(cards, handle, story);
     notify(story ? "Story PNG saved." : "Wall poster PNG saved.");
   });
+  const exportStickersPoster = safeRun(async () => {
+    await downloadBoard(wall, bg, handle, cardRef.current);
+    notify("Wall poster PNG saved.");
+  });
+  const handleNavFromSidebar = (target) => {
+    if (target === "studio") openStudio();
+    else navigate({ page: target });
+  };
+  const mobileAction =
+    route.page === "wall" && !wall.locked ? (
+      <button
+        type="button"
+        className="mobile-topbar-action hot"
+        onClick={() => setOverlay("add")}
+      >
+        + Add
+      </button>
+    ) : null;
+
   return (
-    <div
-      className="owner"
+    <AppShell
       style={{
         "--wallpaper": "url(" + bg + ")",
         "--dim": (theme.dim ?? 20) / 100,
       }}
+      handle={handle}
+      verified={wall.verified}
+      postCount={posts.length}
+      locked={wall.locked}
+      pending={pending}
+      onRetryPending={() => reload(true)}
+      page={route.page}
+      studioOpen={isStudioOpen}
+      onNavigate={handleNavFromSidebar}
+      onAddMemory={() => setOverlay("add")}
+      collapsed={collapsed}
+      onToggleCollapse={toggleCollapse}
+      drawerOpen={drawerOpen}
+      setDrawerOpen={setDrawerOpen}
+      mobileAction={mobileAction}
     >
-      <header>
-        {brand}
-        <nav>
-          <FullscreenButton />
-          <button aria-label="Refresh wall" onClick={() => reload(true)}>
-            ↻
-          </button>
-          {!wall.locked && (
-            <button aria-label="Add a memory" onClick={() => open("add")}>
-              +<span className="add-label"> Add</span>
-            </button>
-          )}
-          <button className="hot" onClick={() => open("share")}>
-            Invite
-          </button>
-          <button aria-label="Settings" onClick={() => open("settings")}>
-            ⚙
-          </button>
-        </nav>
-      </header>
-      {pending && (
-        <button className="retry" onClick={() => reload(true)}>
-          Local changes pending · Retry sync
-        </button>
-      )}
-      {viewMode === "inbox" ? (
+      {route.page === "memories" ? (
         <Inbox
           wall={wall}
           favorites={favorites}
           toggleFavorite={toggleFavorite}
-          open={open}
+          initialFilter={route.memoriesFilter}
+          onOpenMemory={(p) => setMemory(p)}
+          onOpenShare={() => navigate({ page: "share", shareSection: "invite" })}
+          onAddMemory={() => setOverlay("add")}
+        />
+      ) : route.page === "replay" ? (
+        posts.length > 0 ? (
+          <Replay
+            posts={posts}
+            handle={handle}
+            track={track}
+            musicSrc={track.src}
+            onSelectPreset={selectPresetTrack}
+            favorites={favorites}
+            Card={Card}
+            onMediaError={onMediaError}
+            recap={() => openStudio({ kind: "recap" })}
+          />
+        ) : (
+          <main className="owner-page">
+            <div className="owner-page-inner">
+              <section className="page-card" style={{ textAlign: "center" }}>
+                <h2>No memories to replay yet</h2>
+                <p>Add or collect a memory first to play your wall in rewind.</p>
+                <div className="page-actions-row" style={{ justifyContent: "center" }}>
+                  <button
+                    type="button"
+                    className="hot"
+                    onClick={() => navigate({ page: "share", shareSection: "invite" })}
+                  >
+                    Get guest link ↗
+                  </button>
+                </div>
+              </section>
+            </div>
+          </main>
+        )
+      ) : route.page === "share" ? (
+        <SharePage
+          wall={wall}
+          tiles={tiles}
+          publicLink={publicLink}
+          section={route.shareSection}
+          onSectionChange={(shareSection) =>
+            navigate({ page: "share", shareSection }, { replace: true })
+          }
+          saveTheme={saveTheme}
+          commit={commit}
+          onDesignInvite={() => openStudio({ kind: "invite" })}
+          onOpenPublicMemories={() =>
+            navigate({ page: "memories", memoriesFilter: "public" })
+          }
+          onDirtyChange={setDirty}
+        />
+      ) : route.page === "appearance" ? (
+        <AppearancePage
+          wall={wall}
+          tiles={tiles}
+          saveTheme={saveTheme}
+          onEditGuestPage={() =>
+            navigate({ page: "share", shareSection: "guest" })
+          }
+          onDirtyChange={setDirty}
+        />
+      ) : route.page === "audio" ? (
+        <AudioPage
+          track={track}
+          onSelectPreset={selectPresetTrack}
+          onSelectLocalAudio={selectLocalAudio}
+          sfx={sfx}
+          onToggleSfx={() => {
+            localStorage.setItem("poster:sfx", sfx ? "off" : "on");
+            sound(!sfx);
+          }}
+        />
+      ) : route.page === "settings" ? (
+        <SettingsPage
+          wall={wall}
+          handle={handle}
+          publicLink={publicLink}
+          token={token}
+          api={api}
+          reload={() => reload(true)}
+          section={route.settingsSection}
+          onSectionChange={(settingsSection) =>
+            navigate({ page: "settings", settingsSection }, { replace: true })
+          }
+          onRotateToken={() =>
+            setConfirmPrompt({
+              title: "Replace owner link?",
+              message:
+                "This immediately revokes the previous link on all devices.",
+              confirmLabel: "Replace link",
+              onConfirm: safeRun(async () => {
+                const r = await api("rotate");
+                token = r.token;
+                localStorage.setItem(key, token);
+                notify("New owner link created.");
+              }),
+            })
+          }
+          onForgetDevice={() =>
+            setConfirmPrompt({
+              title: "Forget access here?",
+              message:
+                "Save your owner link or recovery code before continuing. Local drafts will be removed.",
+              confirmLabel: "Forget access",
+              danger: true,
+              onConfirm: () => {
+                for (const action of ["layout", "theme"])
+                  localStorage.removeItem(pendingKey + action);
+                localStorage.removeItem(key);
+                location.reload();
+              },
+            })
+          }
         />
       ) : (
         <Board
           cardRef={cardRef}
-          {...{ wall, open, api, favorites, Card, onMediaError }}
+          wall={wall}
+          api={api}
+          favorites={favorites}
+          Card={Card}
+          onMediaError={onMediaError}
+          onOpenMemory={(p) => setMemory(p)}
+          onOpenShare={() => navigate({ page: "share", shareSection: "invite" })}
+          onRefresh={() => reload(true)}
+          onExportStickersPoster={exportStickersPoster}
+          onExportGrid={() => save(false)}
           onLayout={(layout) => set((old) => ({ ...old, layout }))}
           onNotify={(msg) => notify(msg, true)}
         />
       )}
-      <footer className="dock">
-        {[
-          ["Wall", "wall", "▦"],
-          ["Inbox", "inbox", "☰"],
-          ["Studio", "studio", "✎"],
-          ["Replay", "replay", "▶"],
-          ["Style", "style", "◩"],
-        ].map(([label, target, icon]) => {
-          const isCurrent =
-            target === "wall"
-              ? !modal && viewMode === "wall"
-              : target === "inbox"
-                ? !modal && viewMode === "inbox"
-                : modal === target;
-          return (
-            <button
-              key={label}
-              aria-current={isCurrent ? "true" : undefined}
-              disabled={target === "replay" && !posts.length}
-              onClick={() => {
-                if (target === "wall" || target === "inbox") {
-                  close();
-                  setViewMode(target);
-                } else open(target);
-              }}
-            >
-              <span>{icon}</span>
-              {label}
-            </button>
-          );
-        })}
-      </footer>
-      {modal === "replay" ? (
-        <Replay
-          {...{ posts, handle, close, track, setTrack, favorites, Card, onMediaError }}
-          musicSrc={track.src}
-          recap={() => open("recap")}
-        />
-      ) : ["studio", "invitation", "recap"].includes(modal) || modal?.reply ? (
+
+      {isStudioOpen && (
         <Studio
-          {...{ posts, handle, close }}
-          initialPost={modal.reply}
-          invite={modal === "invitation"}
-          recap={modal === "recap"}
+          posts={posts}
+          handle={handle}
+          close={closeStudio}
+          initialPost={studioIntent?.kind === "reply" ? studioIntent.post : null}
+          invite={studioIntent?.kind === "invite"}
+          recap={studioIntent?.kind === "recap"}
+          globalTrack={track}
+          onOpenAudio={() => {
+            setStudioIntent(null);
+            navigate({ page: "audio" }, { skipDirty: true });
+          }}
           onPinToWall={async ({ src, text }) => {
             await api("post", {
               post: {
@@ -903,295 +1106,68 @@ function App() {
                 },
               },
             });
-            await reload();
+            await reload(true);
           }}
         />
-      ) : (
-        modal && (
-          <Modal
-            key={typeof modal === "string" ? modal : modal.id}
-            title={titles[modal] || modal.type || "Memory"}
-            close={close}
-            back={
-              ["verify", "access", "sound", "privacy"].includes(modal)
-                ? () => open("settings")
-                : modal === "backup"
-                  ? () => {
-                      reload();
-                      open("access");
-                    }
-                  : null
-            }
-          >
-            {modal === "key" || modal === "share" ? (
-              <LinkBox
-                secret={modal === "key"}
-                wallTitle={modal === "share" ? theme.title : undefined}
-                wallAccent={modal === "share" ? theme.accent : undefined}
-                {...{ open, publicLink, token }}
-              />
-            ) : modal === "style" ? (
-              <Style
-                wall={wall}
-                tiles={tiles}
-                commit={async (action, fields) => {
-                  await api(action, fields);
-                  await reload();
-                  close();
-                }}
-              />
-            ) : modal === "settings" ? (
-              <>
-                <p>
-                  @{handle} · {posts.length}{" "}
-                  {posts.length === 1 ? "memory" : "memories"}
-                </p>
-                <section className="menu-group">
-                  <h3>Wall</h3>
-                  <button
-                    className="menu-option"
-                    onClick={() => open("privacy")}
-                  >
-                    Privacy & submissions{" "}
-                    <span>{wall.visible ? "Public" : "Private"} ›</span>
-                  </button>
-                  <button className="menu-option" onClick={() => open("style")}>
-                    Wallpaper <span>{theme.name || "Rooftops"} ›</span>
-                  </button>
-                  <button className="menu-option" onClick={() => open("sound")}>
-                    Audio{" "}
-                    <span>{track.name === "Off" ? "Settings" : "On"} ›</span>
-                  </button>
-                  {!!wall.layout?.stickers?.length && (
-                    <button
-                      onClick={safeRun(async () => {
-                        await downloadBoard(wall, bg, handle, cardRef.current);
-                        notify("Wall poster PNG saved.");
-                      })}
-                    >
-                      Download wall poster with stickers
-                    </button>
-                  )}
-                  <button disabled={!posts.length} onClick={() => save(false)}>
-                    {wall.layout?.stickers?.length
-                      ? "Download memories grid"
-                      : "Download wall poster"}
-                  </button>
-                </section>
-                <section className="menu-group">
-                  <h3>Access</h3>
-                  <button
-                    className="menu-option"
-                    onClick={() => open("access")}
-                  >
-                    Owner access <span>Manage ›</span>
-                  </button>
-                  <button
-                    className="menu-option"
-                    onClick={() => open("verify")}
-                  >
-                    Instagram{" "}
-                    <span>{wall.verified ? "Verified" : "Unverified"} ›</span>
-                  </button>
-                </section>
-              </>
-            ) : modal === "sound" ? (
-              <SoundMenu {...{ track, setTrack, sfx, sound, posts }} />
-            ) : modal === "verify" ? (
-              <Verify {...{ wall, handle, api, reload, close }} />
-            ) : modal === "backup" ? (
-              <Recovery {...{ wall, api }} />
-            ) : modal === "privacy" ? (
-              <>
-                <section className="menu-group">
-                  <h3>Submissions</h3>
-                  <p>
-                    {wall.locked
-                      ? "Your guest form is closed."
-                      : "Anyone with your guest link can send a memory."}
-                  </p>
-                  <button onClick={() => commit("lock")}>
-                    {wall.locked ? "Reopen guest form" : "Close guest form"}
-                  </button>
-                </section>
-                <section className="menu-group">
-                  <h3>Public gallery</h3>
-                  <p>
-                    {wall.visible
-                      ? "Tap individual memories on your wall to choose what to share."
-                      : "Memories are private. You can open a separate public gallery for selected posts."}
-                  </p>
-                  {wall.visible && (
-                    <>
-                      <a
-                        className="menu-link"
-                        href={publicLink + "?view=1"}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        View public gallery ↗
-                      </a>
-                      <Copy primary value={publicLink + "?view=1"}>
-                        Copy gallery link
-                      </Copy>
-                    </>
-                  )}
-                  <button
-                    onClick={() =>
-                      commit("visibility", { visible: !wall.visible })
-                    }
-                  >
-                    {wall.visible ? "Make private" : "Enable public gallery"}
-                  </button>
-                </section>
-              </>
-            ) : modal === "access" ? (
-              <>
-                <button className="hot" onClick={() => open("key")}>
-                  View owner link
-                </button>
-                <button onClick={() => open("backup")}>Recovery code</button>
-                <button
-                  onClick={() =>
-                    setConfirmPrompt({
-                      title: "Replace owner link?",
-                      message:
-                        "This immediately revokes the previous link on all devices.",
-                      confirmLabel: "Replace link",
-                      onConfirm: safeRun(async () => {
-                        const r = await api("rotate");
-                        token = r.token;
-                        localStorage.setItem(key, token);
-                        open("key");
-                        notify("New owner link created.");
-                      }),
-                    })
-                  }
-                >
-                  Replace owner link
-                </button>
-                <button
-                  className="danger"
-                  onClick={() =>
-                    setConfirmPrompt({
-                      title: "Forget access here?",
-                      message:
-                        "Save your owner link or recovery code before continuing. Local drafts will be removed.",
-                      confirmLabel: "Forget access",
-                      danger: true,
-                      onConfirm: () => {
-                        for (const action of ["layout", "theme"])
-                          localStorage.removeItem(pendingKey + action);
-                        localStorage.removeItem(key);
-                        location.reload();
-                      },
-                    })
-                  }
-                >
-                  Forget access on this device
-                </button>
-              </>
-            ) : modal === "add" ? (
-              guest
-            ) : (
-              <>
-                {modalIndex >= 0 && activePosts.length > 1 && (
-                  <div className="reader-nav">
-                    <button
-                      disabled={modalIndex <= 0}
-                      onClick={() => open(activePosts[modalIndex - 1])}
-                    >
-                      ← Prev
-                    </button>
-                    <span>
-                      {modalIndex + 1} / {activePosts.length}
-                    </span>
-                    <button
-                      disabled={modalIndex >= activePosts.length - 1}
-                      onClick={() => open(activePosts[modalIndex + 1])}
-                    >
-                      Next →
-                    </button>
-                  </div>
-                )}
-                <Card p={modal} className="preview" hidden onError={onMediaError} />
-                <article
-                  className={"reader reader-" + modal.type.toLowerCase()}
-                  style={readerStyle(modal)}
-                >
-                  {modal.style?.sticker && (
-                    <Sticker symbol={modal.style.sticker} className="reader-sticker" />
-                  )}
-                  <div className="reader-meta">
-                    <strong>{modal.author || "Anonymous"}</strong>
-                    {modal.created && <time>{formatDate(modal.created)}</time>}
-                  </div>
-                  {["Photo", "Doodle"].includes(modal.type) && (
-                    <img src={modal.src} alt={modal.type} />
-                  )}
-                  {modal.text && <p dir="auto">{modal.text}</p>}
-                </article>
-                {modal.type === "Voice" && (
-                  <Cassette
-                    src={modal.src}
-                    tape={modal.style?.tape}
-                    seconds={modal.seconds}
-                  />
-                )}
-                <div className="settings">
-                  <button className="hot" onClick={() => save(true)}>
-                    Save story
-                  </button>
-                  <button onClick={() => open({ reply: modal })}>Reply</button>
-                  <button onClick={() => toggleFavorite(modal.id)}>
-                    {favorites.has(modal.id) ? "★ Starred" : "☆ Star"}
-                  </button>
-                  {modal.text && <Copy value={modal.text}>Copy text</Copy>}
-                  {wall.visible && (
-                    <button
-                      onClick={() =>
-                        commit(
-                          "publish",
-                          {
-                            id: modal.id,
-                            published: !modal.published,
-                          },
-                          modal.published
-                            ? "Hidden from public wall."
-                            : "Added to public wall.",
-                        )
-                      }
-                    >
-                      {modal.published
-                        ? "Remove from public wall"
-                        : "Show publicly"}
-                    </button>
-                  )}
-                  <button
-                    className="danger"
-                    onClick={() =>
-                      setConfirmPrompt({
-                        title: "Delete memory?",
-                        message: "This removes the memory permanently.",
-                        confirmLabel: "Delete",
-                        danger: true,
-                        onConfirm: () =>
-                          commit(
-                            "delete",
-                            { id: modal.id },
-                            "Memory deleted.",
-                          ),
-                      })
-                    }
-                  >
-                    Delete
-                  </button>
-                </div>
-              </>
-            )}
-          </Modal>
-        )
       )}
+
+      {overlay === "add" && (
+        <Modal title="Add a memory" close={closeOverlay}>
+          {guest}
+        </Modal>
+      )}
+
+      {overlay === "key" && (
+        <Modal title="Save your owner link" close={closeOverlay}>
+          <OwnerLinkSection
+            publicLink={publicLink}
+            token={token}
+            onSetupRecovery={() => {
+              closeOverlay();
+              navigate({ page: "settings", settingsSection: "access" });
+            }}
+          />
+        </Modal>
+      )}
+
+      {activeMemory && (
+        <MemoryDetail
+          memory={activeMemory}
+          posts={posts}
+          favorites={favorites}
+          wallVisible={Boolean(wall.visible)}
+          Card={Card}
+          readerStyle={readerStyle}
+          onMediaError={onMediaError}
+          onClose={() => setMemory(null)}
+          onSelect={(p) => setMemory(p)}
+          onSaveStory={() => save(true)}
+          onReply={() => openStudio({ kind: "reply", post: activeMemory })}
+          onToggleFavorite={toggleFavorite}
+          onTogglePublish={(m) =>
+            commit(
+              "publish",
+              { id: m.id, published: !m.published },
+              m.published
+                ? "Hidden from public wall."
+                : "Added to public wall.",
+            )
+          }
+          onDelete={(m) =>
+            setConfirmPrompt({
+              title: "Delete memory?",
+              message: "This removes the memory permanently.",
+              confirmLabel: "Delete",
+              danger: true,
+              onConfirm: async () => {
+                await commit("delete", { id: m.id }, "Memory deleted.");
+                setMemory(null);
+              },
+            })
+          }
+        />
+      )}
+
       <ConfirmDialog
         prompt={confirmPrompt}
         close={() => setConfirmPrompt(null)}
@@ -1199,9 +1175,13 @@ function App() {
       <Toast
         toast={toast}
         dismiss={() => setToast(null)}
-        onView={() => open(posts.find((p) => p.id === toast.memoryId) || null)}
+        onView={() => {
+          const found = posts.find((p) => p.id === toast.memoryId);
+          navigate({ page: "memories" });
+          if (found) setMemory(found);
+        }}
       />
-    </div>
+    </AppShell>
   );
 }
 createRoot(document.getElementById("root")).render(<App />);
