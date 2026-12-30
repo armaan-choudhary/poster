@@ -1,7 +1,7 @@
 {
   "outputDirectory": "public",
   "buildCommand": "npm run build",
-  "rewrites": [{ "source": "/w/:handle", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/create", "destination": "/index.html" }, { "source": "/w/:handle", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

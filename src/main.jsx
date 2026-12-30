@@ -1,3 +1,4 @@
+import PostStudio from "./components/PostStudio";
 import { inviteLink, wallAccess } from "./lib/links.mjs";
 import { sameFeed, watchFeed } from "./lib/live.mjs";
 import React, { useState, useRef, useEffect, useMemo } from "react";
@@ -685,10 +686,11 @@ function App() {
       <span>Poster</span>
     </a>
   );
+  if (location.pathname === "/create") return <PostStudio close={() => location.assign("/")} />;
   if (!handle)
     return (
       <>
-        <header>{brand}</header>
+        <header>{brand}<a className="menu-link" href="/create">Create post ↗</a></header>
         <Home />
       </>
     );

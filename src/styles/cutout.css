@@ -1,0 +1,94 @@
+dialog.cutout {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 520px);
+  height: min(95dvh, 760px);
+  max-height: 95dvh;
+  max-width: 94vw;
+  overflow: auto;
+  border: 2px solid #343951;
+  border-radius: 18px;
+  background: #0c0e1b;
+  color: #ffe9cb;
+  padding: clamp(10px, 3vw, 18px);
+  font:
+    500 16px "Pixelify Sans",
+    monospace;
+}
+.cutout[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cutout::backdrop {
+  background: #04050be8;
+}
+.cutout header,
+.cutout footer,
+.cutout-tools,
+.cutout label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cutout strong {
+  font-size: 20px;
+}
+.cutout-stage {
+  flex: 1;
+  min-height: 130px;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  background: repeating-conic-gradient(#222637 0 25%, #191c2b 0 50%) 0 0 / 24px
+    24px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.cutout-stage canvas {
+  max-width: 100%;
+  max-height: 100%;
+  touch-action: none;
+}
+dialog.cutout button {
+  font: inherit;
+  border-radius: 9px;
+  border: 1px solid #42465b;
+  background: #1b2031;
+  color: inherit;
+  padding: 8px 10px;
+  min-height: 40px;
+  cursor: pointer;
+}
+dialog.cutout button:is([aria-pressed="true"], .cutout-add) {
+  background: #ff993f;
+  border-color: #ffb477;
+  color: #180f09;
+  font-weight: 700;
+}
+dialog.cutout button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cutout-tools button,
+.cutout label,
+.cutout input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: #ff993f;
+}
+.cutout output {
+  min-width: 3ch;
+  text-align: right;
+}
+.cutout input[type="color"] {
+  width: 40px;
+  height: 36px;
+  border: 1px solid #42465b;
+  border-radius: 8px;
+  background: #1b2031;
+  cursor: pointer;
+}

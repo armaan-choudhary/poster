@@ -1,3 +1,4 @@
+import PostStudio from "./PostStudio";
 import { backdrop, loadBackdrop, sceneUrls } from "../lib/city";
 import React, { useState, useRef, useEffect } from "react";
 import { accents } from "../lib/colors.mjs";
@@ -576,6 +577,7 @@ export default function Studio({
   initialPost,
   handle,
 }) {
+  const [makingPost, makePost] = useState(false);
   const url = inviteLink(location.origin + "/w/" + handle);
   const initial = recap
     ? "Recap"
@@ -899,6 +901,7 @@ export default function Studio({
   // Keyboard shortcuts for desktop precision
   useEffect(() => {
     function onKey(e) {
+      if (document.querySelector("dialog.ps[open]")) return;
       if (sheet === "text" || e.target.closest?.("input,textarea,select")) return;
       if (e.ctrlKey || e.metaKey) {
         const k = e.key.toLowerCase();
@@ -1218,6 +1221,7 @@ export default function Studio({
       }}
       aria-label={mode === "Reply" ? "Reply studio" : "Poster studio"}
     >
+      {makingPost && <PostStudio posts={posts} handle={handle} close={() => makePost(false)} />}
       <input
         hidden
         type="file"
@@ -1259,6 +1263,7 @@ export default function Studio({
                 <Icon name="redo" />
               </button>
               <b className="igs-title">{mode === "Reply" ? "Reply Studio" : "Poster Studio"}</b>
+              <button type="button" className="igs-post-entry" onClick={() => makePost(true)}>Post ↗</button>
             </div>
 
             <button
