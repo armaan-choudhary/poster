@@ -574,3 +574,11 @@
   border-radius: 4px;
 }
 .ps .ps-backdrops { grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); }
+.ps-backdrop-layer {
+  padding: 8px;
+  border-radius: 10px;
+  background: #181e30;
+  border: 1px solid #343d56;
+}
+.ps .ps-backdrop-layer .ps-row button { flex: 0 0 34px; }
+.ps .ps-backdrop-layer .ps-row strong { white-space: normal; }

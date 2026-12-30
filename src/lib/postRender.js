@@ -1,3 +1,4 @@
+import { backdropStack } from "./postProject.mjs";
 import { tiles } from "./wallpaper";
 import { backdrop, loadBackdrop } from "./city";
 import { paintThreads } from "./studioThreads.mjs";
@@ -334,12 +335,16 @@ export async function renderSlide(canvas, project, index, width = 1080, signal) 
   requests.set(canvas, request);
   const start = index * 1080;
   const layers = slideLayers(project, index);
-  const [kind, name] = (project.backdrop || "").split(":");
-  const [assets, sheet, tile] = await Promise.all([
+  const stack = backdropStack(project).filter(b => b.opacity > 0);
+  const [assets, sheet, backgrounds] = await Promise.all([
     Promise.all(layers.map(load)),
     materials.includes(project.texture) ? load({ src: sheetURL }) : null,
-    kind === "Wall" ? load({src: tiles[name]}) : null,
-    kind === "Scene" ? loadBackdrop(name) : null,
+    Promise.all(stack.map(async ({id, opacity}) => {
+      const [kind, name] = id.split(":");
+      if (kind === "Scene") await loadBackdrop(name);
+      const tile = kind === "Wall" ? await load({src: tiles[name]}) : null;
+      return {kind, name, opacity, tile};
+    })),
   ]);
   if (signal?.aborted || requests.get(canvas) !== request) return;
   const height = Math.round((width * project.height) / 1080);
@@ -348,9 +353,9 @@ export async function renderSlide(canvas, project, index, width = 1080, signal) 
   const g = canvas.getContext("2d");
   g.fillStyle = project.bg;
   g.fillRect(0, 0, width, canvas.height);
-  if (kind) {
+  for (const {kind, name, opacity, tile} of backgrounds) {
     g.save();
-    g.globalAlpha = (project.backdropOpacity ?? 100) / 100;
+    g.globalAlpha = opacity / 100;
     g.scale(width / 1080, width / 1080);
     if (tile?.naturalWidth && tile.naturalHeight) {
       g.imageSmoothingEnabled = false;

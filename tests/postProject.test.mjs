@@ -51,3 +51,14 @@ test("changing wall tiles, scene opacity or carousel mode refreshes all previews
     assert.equal(samePreview({project:before,index:1}, {project:after,index:1}), false);
   }
 });
+
+import { backdropStack } from "../src/lib/postProject.mjs";
+test("backdrop stacks preserve old drafts, opacity and paint order", () => {
+  const old = {backdrop:"Wall:Brick", backdropOpacity:0};
+  assert.deepEqual(backdropStack(old), [{id:"Wall:Brick",opacity:0}]);
+  assert.deepEqual(backdropStack({...old,backdrops:[]}), []);
+  const backdrops = [{id:"Wall:Brick",opacity:100},{id:"Film",opacity:50}];
+  const a = {...project,backdrops};
+  assert.deepEqual(backdropStack(a),backdrops);
+  assert.equal(samePreview({project:a},{project:{...a,backdrops:[...backdrops].reverse()}}),false);
+});

@@ -1,3 +1,4 @@
+import { backdropStack } from "../lib/postProject.mjs";
 import ColorButton from "./ColorButton";
 import { tiles } from "../lib/wallpaper";
 import StudioThreads, { useThreads } from "./StudioThreads";
@@ -275,6 +276,19 @@ export default function PostStudio({
   function edit(patch) {
     remember(project);
     set(pruneThreads({ ...project, ...patch, demo: false }));
+  }
+  const stack = backdropStack(project);
+  function saveStack(backdrops) {
+    edit({backdrops, backdrop: null});
+  }
+  function toggleBackdrop(id) {
+    if (stack.some(b => b.id === id)) saveStack(stack.filter(b => b.id !== id));
+    else saveStack([...stack, {id, opacity: stack.length ? 50 : 100}]);
+  }
+  function shiftBackdrop(i, step) {
+    const next = [...stack];
+    next.splice(i + step, 0, ...next.splice(i, 1));
+    saveStack(next);
   }
   function undo(redo) {
     const h = history.current,
@@ -904,7 +918,7 @@ export default function PostStudio({
               <div className="ps-row">
                 <button
                   onClick={() => {
-                    edit({ layers: [], bg: "#fff8ed", texture: "Plain", backdrop: null });
+                    edit({ layers: [], bg: "#fff8ed", texture: "Plain", backdrop: null, backdrops: [] });
                     select(null);
                   }}
                 >
@@ -923,14 +937,27 @@ export default function PostStudio({
               />
               </> : designTab === "Backdrops" ? <>
                 <div className="ps-row">
-                  <button aria-pressed={!project.backdrop} onClick={() => edit({backdrop: null})}>None</button>
+                  <button aria-pressed={!stack.length} onClick={() => saveStack([])}>Clear</button>
                   {["Film", "Scrapbook"].map(name => (
-                    <button key={name} aria-pressed={project.backdrop === name}
-                      onClick={() => edit({backdrop: name})}>{name}</button>
+                    <button key={name} aria-pressed={stack.some(b => b.id === name)}
+                      onClick={() => toggleBackdrop(name)}>{name}</button>
                   ))}
                 </div>
-                {project.backdrop && <Slider label="Opacity" value={project.backdropOpacity ?? 100}
-                  change={backdropOpacity => edit({backdropOpacity})} />}
+                <small>Tap to stack or remove. Top layer first.</small>
+                {stack.map(({id, opacity}, i) => (
+                  <div className="ps-backdrop-layer" key={id}>
+                    <div className="ps-row">
+                      <strong>{id.replace(":", " · ")}</strong>
+                      <button aria-label={"Raise " + id} disabled={i === stack.length-1}
+                        onClick={() => shiftBackdrop(i, 1)}>↑</button>
+                      <button aria-label={"Lower " + id} disabled={!i}
+                        onClick={() => shiftBackdrop(i, -1)}>↓</button>
+                      <button aria-label={"Remove " + id} onClick={() => toggleBackdrop(id)}>×</button>
+                    </div>
+                    <Slider label="Opacity" value={opacity}
+                      change={value => saveStack(stack.map(b => b.id === id ? {...b, opacity:value} : b))} />
+                  </div>
+                )).reverse()}
                 {[["Wall", tiles], ["Scene", sceneUrls]].map(([group, images]) => (
                   <React.Fragment key={group}>
                     <b>{group === "Wall" ? "Wall tiles" : "Pixel scenes"}</b>
@@ -938,8 +965,8 @@ export default function PostStudio({
                       {Object.entries(images).map(([name, src]) => {
                         const id = group + ":" + name;
                         return <button key={id} aria-label={group + " " + name}
-                          aria-pressed={project.backdrop === id}
-                          onClick={() => edit({backdrop: id})}>
+                          aria-pressed={stack.some(b => b.id === id)}
+                          onClick={() => toggleBackdrop(id)}>
                           <img alt="" src={src} loading="lazy" />{name}
                         </button>;
                       })}

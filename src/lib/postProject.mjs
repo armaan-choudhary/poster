@@ -60,7 +60,7 @@ export function samePreview(a, b) {
   const p = a.project, q = b.project;
   if (p === q) return true;
   if (p.bg !== q.bg || p.height !== q.height ||
-      p.backdrop !== q.backdrop || p.backdropOpacity !== q.backdropOpacity ||
+      p.backdrops !== q.backdrops || p.backdrop !== q.backdrop || p.backdropOpacity !== q.backdropOpacity ||
       p.independent !== q.independent || p.texture !== q.texture || p.strength !== q.strength) return false;
   if (p.threads !== q.threads) return false;
   // A moved endpoint may change a curve crossing slides with no local layers.
@@ -73,4 +73,8 @@ export function samePreview(a, b) {
   const before = slideLayers(p, a.index ?? 0);
   const after = slideLayers(q, b.index ?? 0);
   return before.length === after.length && before.every((l, i) => l === after[i]);
+}
+
+export function backdropStack(p) {
+  return p.backdrops ?? (p.backdrop ? [{id:p.backdrop, opacity:p.backdropOpacity ?? 100}] : []);
 }
