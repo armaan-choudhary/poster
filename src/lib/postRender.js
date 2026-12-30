@@ -5,6 +5,7 @@ import { paintThreads } from "./studioThreads.mjs";
 import { materials, paintTexture, sheetURL } from "./postTexture.mjs";
 import { loadStickers, drawSticker } from "./stickers.js";
 import { getQrCanvas } from "./qr.js";
+import { renderScore } from "./soundscape.mjs";
 
 const images = new Map();
 const requests = new WeakMap();
@@ -259,15 +260,17 @@ function photo(g, l, image, failed = false) {
   const scale = zoom * baseScale;
   const dw = image.naturalWidth * scale,
     dh = image.naturalHeight * scale;
-  const sat = l.saturation ?? 100;
-  const warm = l.warmth ?? 0;
+  const skipAdj = Boolean(l.compareOriginal);
+  const sat = skipAdj ? 100 : (l.saturation ?? 100);
+  const warm = skipAdj ? 0 : (l.warmth ?? 0);
   const warmFilter = warm > 0
     ? `sepia(${(warm / 100) * 0.45}) saturate(${1 + (warm / 100) * 0.2})`
     : warm < 0
       ? `hue-rotate(${(warm / 100) * 18}deg) saturate(${1 + (Math.abs(warm) / 100) * 0.1})`
       : "";
-  g.filter =
-    `brightness(${l.brightness ?? 100}%) contrast(${l.contrast ?? 100}%) saturate(${sat}%) ${photoFilters[l.filter] || ""} ${warmFilter}`.trim();
+  g.filter = skipAdj
+    ? "none"
+    : `brightness(${l.brightness ?? 100}%) contrast(${l.contrast ?? 100}%) saturate(${sat}%) ${photoFilters[l.filter] || ""} ${warmFilter}`.trim();
   g.drawImage(
     image,
     -dw / 2 + ((dw - width) * panX) / 200,
@@ -276,11 +279,11 @@ function photo(g, l, image, failed = false) {
     dh,
   );
   g.filter = "none";
-  if (l.fade) {
+  if (!skipAdj && l.fade) {
     g.fillStyle = `rgba(246, 238, 224, ${(l.fade / 100) * 0.34})`;
     g.fillRect(-width / 2, -height / 2, width, height);
   }
-  if (l.vignette) {
+  if (!skipAdj && l.vignette) {
     const r = Math.hypot(width, height) / 2;
     const vg = g.createRadialGradient(0, 0, r * 0.35, 0, 0, r);
     vg.addColorStop(0, "rgba(0,0,0,0)");
@@ -288,7 +291,7 @@ function photo(g, l, image, failed = false) {
     g.fillStyle = vg;
     g.fillRect(-width / 2, -height / 2, width, height);
   }
-  grain(g, l.grain, width, height);
+  if (!skipAdj) grain(g, l.grain, width, height);
 }
 
 function measureWithSpacing(g, text, spacing = 0) {
@@ -884,12 +887,16 @@ export async function exportSlides(project, options = {}) {
     ? [slideIndex]
     : Array.from({ length: project.count }, (_, i) => i);
 
+  const base = {
+    ...project,
+    layers: project.layers.map((l) => (l.compareOriginal ? { ...l, compareOriginal: false } : l)),
+  };
   const canvas = document.createElement("canvas");
   const files = [];
   for (let step = 0; step < indices.length; step++) {
     const i = indices[step];
     onProgress?.(step + 1, indices.length);
-    await renderSlide(canvas, project, i, targetWidth);
+    await renderSlide(canvas, base, i, targetWidth);
     const blob = await new Promise((resolve) =>
       canvas.toBlob(resolve, mime, format === "png" ? undefined : 0.94),
     );
@@ -926,7 +933,90 @@ export async function exportSlides(project, options = {}) {
   return { shared: false, count: files.length, filename };
 }
 
-export async function exportCarouselVideo(project, { onProgress } = {}) {
+export async function exportPrintSheet(project, { onProgress } = {}) {
+  const sheetW = 2480;
+  const sheetH = 3508;
+  const pad = 120;
+  const headerH = 160;
+  const gap = 56;
+  const count = project.count;
+  const cols = count === 1 ? 1 : count <= 4 ? 2 : count <= 9 ? 3 : 4;
+  const rows = Math.ceil(count / cols);
+  const availW = sheetW - pad * 2 - gap * (cols - 1);
+  const availH = sheetH - pad * 2 - headerH - gap * (rows - 1);
+  const slideAspect = 1080 / project.height;
+  const cellW = Math.min(availW / cols, (availH / rows) * slideAspect);
+  const cellH = cellW / slideAspect;
+  const gridW = cols * cellW + (cols - 1) * gap;
+  const startX = (sheetW - gridW) / 2;
+  const startY = pad + headerH;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = sheetW;
+  canvas.height = sheetH;
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#faf6ee";
+  g.fillRect(0, 0, sheetW, sheetH);
+
+  g.fillStyle = "#1c1824";
+  g.font = 'bold 58px "Pixelify Sans", Georgia, serif';
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  g.fillText(project.name || "Untitled post", pad, pad + 44, sheetW - pad * 2 - 260);
+  g.font = "600 32px monospace";
+  g.textAlign = "right";
+  g.fillStyle = "#6c6370";
+  g.fillText(`${count} ${count === 1 ? "slide" : "slides"} · contact sheet`, sheetW - pad, pad + 46);
+
+  const tmp = document.createElement("canvas");
+  for (let i = 0; i < count; i++) {
+    onProgress?.(`Sheet ${i + 1}/${count}…`);
+    await renderSlide(tmp, project, i, Math.min(1080, Math.ceil(cellW)));
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = startX + col * (cellW + gap);
+    const y = startY + row * (cellH + gap);
+
+    g.drawImage(tmp, x, y, cellW, cellH);
+
+    // Subtle corner crop marks
+    g.strokeStyle = "#8a818f";
+    g.lineWidth = 2;
+    const m = 18;
+    for (const [cx, cy, dx, dy] of [
+      [x, y, -1, -1],
+      [x + cellW, y, 1, -1],
+      [x, y + cellH, -1, 1],
+      [x + cellW, y + cellH, 1, 1],
+    ]) {
+      g.beginPath();
+      g.moveTo(cx + dx * 6, cy);
+      g.lineTo(cx + dx * (6 + m), cy);
+      g.moveTo(cx, cy + dy * 6);
+      g.lineTo(cx, cy + dy * (6 + m));
+      g.stroke();
+    }
+
+    g.fillStyle = "#6c6370";
+    g.font = "600 24px monospace";
+    g.textAlign = "left";
+    g.fillText(String(i + 1).padStart(2, "0"), x, y + cellH + 30);
+  }
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("Could not encode contact sheet.");
+  const filename = `${slugName(project.name, "poster")}-sheet.png`;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  return { filename };
+}
+
+export async function exportCarouselVideo(project, { onProgress, soundtrack = "Off" } = {}) {
   const outW = 720;
   const outH = Math.round((outW * project.height) / 1080);
   const canvas = document.createElement("canvas");
@@ -935,10 +1025,11 @@ export async function exportCarouselVideo(project, { onProgress } = {}) {
   if (!canvas.captureStream || !window.MediaRecorder) {
     throw new Error("Video export isn't supported in this browser. Try Chrome or Safari.");
   }
+  const hasAudio = soundtrack && soundtrack !== "Off" && Boolean(window.AudioContext);
   const mimeType = [
-    "video/mp4;codecs=avc1.42E01F",
-    "video/webm;codecs=vp9",
-    "video/webm;codecs=vp8",
+    "video/mp4;codecs=avc1.42E01F" + (hasAudio ? ",mp4a.40.2" : ""),
+    "video/webm;codecs=vp9" + (hasAudio ? ",opus" : ""),
+    "video/webm;codecs=vp8" + (hasAudio ? ",opus" : ""),
     "video/webm",
     "video/mp4",
   ].find((t) => MediaRecorder.isTypeSupported(t));
@@ -964,6 +1055,30 @@ export async function exportCarouselVideo(project, { onProgress } = {}) {
   const totalSec = segments.reduce((s, x) => s + x.dur, 0);
 
   const stream = canvas.captureStream(fps);
+  let audioCtx = null;
+  if (hasAudio) {
+    try {
+      audioCtx = new AudioContext();
+      await audioCtx.resume();
+      const seed = 42 + project.layers.length * 13 + project.count * 7;
+      const wavBlob = renderScore(soundtrack, seed);
+      const buf = await audioCtx.decodeAudioData(await wavBlob.arrayBuffer());
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.32, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.32, audioCtx.currentTime + Math.max(0.2, totalSec - 0.8));
+      gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + totalSec);
+      const dest = audioCtx.createMediaStreamDestination();
+      src.connect(gain).connect(dest);
+      stream.addTrack(dest.stream.getAudioTracks()[0]);
+      src.start();
+    } catch {
+      /* Proceed silently if audio synthesis fails */
+    }
+  }
+
   const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3200000 });
   const chunks = [];
   recorder.ondataavailable = (e) => {
@@ -1005,6 +1120,7 @@ export async function exportCarouselVideo(project, { onProgress } = {}) {
   });
 
   stream.getTracks().forEach((t) => t.stop());
+  audioCtx?.close?.().catch(() => {});
   const ext = mimeType.includes("mp4") ? "mp4" : "webm";
   const filename = `${slugName(project.name, "poster")}-reel.${ext}`;
   const blob = new Blob(chunks, { type: `video/${ext}` });

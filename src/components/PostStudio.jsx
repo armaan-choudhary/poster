@@ -22,11 +22,19 @@ import {
 } from "../lib/postTemplates.mjs";
 import {
   drawScrapPreview,
-  exportCarouselVideo,
   exportSlides,
   photoFilters,
   renderSlide,
 } from "../lib/postRender";
+import {
+  distributeLayers,
+  formatDateStamp,
+  groupLayers,
+  moveLayerIndex,
+  shuffleLook,
+  ungroupLayers,
+} from "../lib/postPhase3.mjs";
+import PostExportPopover from "./PostExportPopover";
 import {
   applyVibePreset,
   autoSeamAccents,
@@ -263,6 +271,7 @@ export default function PostStudio({
   ref,
   visible,
   switchMode,
+  onPinToWall,
 }) {
   const scope = handle ? "wall:" + handle : "standalone";
   const area = useRef(),
@@ -318,6 +327,10 @@ export default function PostStudio({
     [vibes, setVibes] = useState(loadVibes),
     [extractedPalette, setExtractedPalette] = useState([]),
     [captionDraft, setCaptionDraft] = useState(""),
+    [soundtrack, setSoundtrack] = useState("Lo-fi"),
+    [multiIds, setMultiIds] = useState([]),
+    [dragLayerIdx, setDragLayerIdx] = useState(null),
+    [dragSlideIdx, setDragSlideIdx] = useState(null),
     [panoSlices, setPanoSlices] = useState(3),
     [busy, wait] = useState(false),
     [progress, setProgress] = useState(""),
@@ -851,6 +864,19 @@ export default function PostStudio({
       return;
     }
     if (layer) {
+      if (e.shiftKey) {
+        setMultiIds((prev) => {
+          const base = prev.length ? prev : selected ? [selected] : [];
+          return base.includes(layer.id)
+            ? base.filter((id) => id !== layer.id)
+            : [...base, layer.id];
+        });
+      } else if (layer.groupId) {
+        const grouped = layers.filter((o) => o.groupId === layer.groupId).map((o) => o.id);
+        setMultiIds(grouped.length > 1 ? grouped : []);
+      } else {
+        setMultiIds([]);
+      }
       select(layer.id);
       move(true);
     }
@@ -924,10 +950,27 @@ export default function PostStudio({
       }
     }
     d.changed = true;
+    const dxMove = d.layer.x - l.x;
+    const dyMove = d.layer.y - l.y;
+    const companions =
+      d.mode === "move" && multiIds.includes(l.id) && multiIds.length > 1
+        ? new Set(multiIds)
+        : null;
     set({
       ...d.before,
       demo: false,
-      layers: d.before.layers.map((o) => (o.id === l.id ? d.layer : o)),
+      layers: d.before.layers.map((o) => {
+        if (o.id === l.id) return d.layer;
+        if (companions?.has(o.id) && !o.locked) {
+          const oLeft = (o.page ?? 0) * 1080;
+          return {
+            ...o,
+            x: clamp(o.x + dxMove, oLeft + 1, o.page == null ? count * 1080 - 1 : oLeft + 1079),
+            y: clamp(o.y + dyMove, 0, height),
+          };
+        }
+        return o;
+      }),
     });
   }
 
@@ -1338,124 +1381,42 @@ export default function PostStudio({
       </StudioBar>
 
       {exportOpen && (
-        <div className="ps-export-pop" role="dialog" aria-label="Export options">
-          <div className="ps-row">
-            <strong>Export</strong>
-            <div className="ps-space" />
-            <button aria-label="Close export options" onClick={() => setExportOpen(false)}>×</button>
-          </div>
-          <div className="ps-row" role="group" aria-label="Format">
-            {["png", "jpeg", "webp"].map((f) => (
-              <button
-                key={f}
-                aria-pressed={exportFmt === f}
-                onClick={() => setExportFmt(f)}
-              >
-                {f.toUpperCase()}
-              </button>
-            ))}
-          </div>
-          <div className="ps-row" role="group" aria-label="Resolution">
-            {[
-              [1, "1× · 1080px"],
-              [2, "2× · 2160px"],
-            ].map(([s, lbl]) => (
-              <button
-                key={s}
-                aria-pressed={exportScale === s}
-                onClick={() => setExportScale(s)}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-          {count > 1 && (
-            <div className="ps-row" role="group" aria-label="Export scope">
-              <button
-                aria-pressed={!exportCurrentOnly}
-                onClick={() => setExportCurrentOnly(false)}
-              >
-                All {count} slides (ZIP)
-              </button>
-              <button
-                aria-pressed={exportCurrentOnly}
-                onClick={() => setExportCurrentOnly(true)}
-              >
-                Slide {page + 1} only
-              </button>
-            </div>
-          )}
-          <div className="ps-row">
-            <button className="ps-cta" disabled={busy} onClick={() => performExport(false)}>
-              ↓ Save {count > 1 && !exportCurrentOnly ? "ZIP" : exportFmt.toUpperCase()}
-            </button>
-            <button disabled={busy} onClick={() => performExport(true)}>
-              Share ↗
-            </button>
-          </div>
-          <div className="ps-row">
-            <button
-              disabled={busy}
-              onClick={() => {
-                setExportOpen(false);
-                setIgPreview(true);
-              }}
-            >
-              IG preview
-            </button>
-            <button
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  const res = await exportCarouselVideo(project, {
-                    onProgress: (msg) => setProgress(msg),
-                  });
-                  setExportOpen(false);
-                  note(`${res.filename} ready`);
-                })
-              }
-            >
-              Export video
-            </button>
-          </div>
-          <div className="ps-caption-box">
-            <div className="ps-row">
-              <small>Caption &amp; alt text</small>
-              <div className="ps-space" />
-              <button
-                onClick={() => {
-                  const gen = buildCaption(project, posts, handle);
-                  setCaptionDraft(gen.caption);
-                  navigator.clipboard?.writeText(gen.caption).then(
-                    () => note("Caption copied!"),
-                    () => note("Caption generated below."),
-                  );
-                }}
-              >
-                Copy caption
-              </button>
-              <button
-                onClick={() => {
-                  const gen = buildCaption(project, posts, handle);
-                  navigator.clipboard?.writeText(gen.altText).then(
-                    () => note("Alt text copied!"),
-                    () => note(gen.altText),
-                  );
-                }}
-              >
-                Alt
-              </button>
-            </div>
-            {captionDraft && (
-              <textarea
-                rows={3}
-                aria-label="Generated caption"
-                value={captionDraft}
-                onChange={(e) => setCaptionDraft(e.target.value)}
-              />
-            )}
-          </div>
-        </div>
+        <PostExportPopover
+          project={project}
+          posts={posts}
+          handle={handle}
+          page={page}
+          count={count}
+          busy={busy}
+          exportFmt={exportFmt}
+          setExportFmt={setExportFmt}
+          exportScale={exportScale}
+          setExportScale={setExportScale}
+          exportCurrentOnly={exportCurrentOnly}
+          setExportCurrentOnly={setExportCurrentOnly}
+          soundtrack={soundtrack}
+          setSoundtrack={setSoundtrack}
+          captionDraft={captionDraft}
+          setCaptionDraft={setCaptionDraft}
+          onClose={() => setExportOpen(false)}
+          onExport={performExport}
+          onOpenPreview={() => setIgPreview(true)}
+          onPinToWall={
+            onPinToWall
+              ? () =>
+                  run(async () => {
+                    const c = document.createElement("canvas");
+                    await renderSlide(c, project, page, 1080);
+                    const src = c.toDataURL("image/jpeg", 0.92);
+                    await onPinToWall({ src, text: project.name || "" });
+                    note(`Pinned slide ${page + 1} to your wall!`);
+                  })
+              : null
+          }
+          run={run}
+          setProgress={setProgress}
+          note={note}
+        />
       )}
 
       <div className="ps-main" data-panel={panel} inert={!loaded || busy || !!cut}>
@@ -1735,6 +1696,32 @@ export default function PostStudio({
                 {overTrash ? "Release to delete" : "Drop here to delete"}
               </div>
             )}
+            {active && !moving && !inlineEdit && (
+              <div className="ps-mobile-pill" role="group" aria-label="Quick layer actions">
+                <button
+                  onClick={() => patch(alignLayer(active, "centerX", height, count))}
+                  aria-label="Center horizontally"
+                >
+                  ↔
+                </button>
+                <button
+                  onClick={() => patch({ angle: (((active.angle || 0) + 15 + 540) % 360) - 180 })}
+                  aria-label="Rotate 15 degrees"
+                >
+                  ↻
+                </button>
+                <button onClick={duplicateActive} aria-label="Duplicate layer">
+                  ⧉
+                </button>
+                <button
+                  className="is-danger"
+                  onClick={() => deleteLayer(active)}
+                  aria-label="Delete layer"
+                >
+                  ×
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="ps-pages" ref={pageStripRef}>
@@ -1789,6 +1776,20 @@ export default function PostStudio({
             {pages(count).map((i) => (
               <button
                 key={i}
+                draggable={count > 1}
+                className={dragSlideIdx === i ? "ps-drag-over" : undefined}
+                onDragStart={() => setDragSlideIdx(i)}
+                onDragOver={(e) => {
+                  if (dragSlideIdx != null) e.preventDefault();
+                }}
+                onDrop={() => {
+                  if (dragSlideIdx != null && dragSlideIdx !== i) {
+                    edit(moveSlide(project, dragSlideIdx, i));
+                    navigate(i);
+                  }
+                  setDragSlideIdx(null);
+                }}
+                onDragEnd={() => setDragSlideIdx(null)}
                 aria-label={"Slide " + (i + 1)}
                 aria-current={page === i ? "true" : undefined}
                 aria-pressed={page === i}
@@ -1853,6 +1854,40 @@ export default function PostStudio({
               {count} × 1080 × {height}
             </small>
           </div>
+          {multiIds.length > 1 && (
+            <div className="ps-multi-bar" role="group" aria-label="Selected group actions">
+              <small>{multiIds.length} selected</small>
+              <button onClick={() => edit({ layers: distributeLayers(layers, multiIds, "x") })}>
+                Distribute H
+              </button>
+              <button onClick={() => edit({ layers: distributeLayers(layers, multiIds, "y") })}>
+                Distribute V
+              </button>
+              <button
+                onClick={() => {
+                  const hasGroup = layers.some((l) => multiIds.includes(l.id) && l.groupId);
+                  edit({
+                    layers: hasGroup
+                      ? ungroupLayers(layers, multiIds)
+                      : groupLayers(layers, multiIds, uid()),
+                  });
+                }}
+              >
+                {layers.some((l) => multiIds.includes(l.id) && l.groupId) ? "Ungroup" : "Group"}
+              </button>
+              <button
+                className="is-danger"
+                onClick={() => {
+                  const setIds = new Set(multiIds);
+                  edit({ layers: layers.filter((l) => !setIds.has(l.id)) });
+                  setMultiIds([]);
+                  select(null);
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          )}
 
           {tab === "Drafts" && (
             <>
@@ -2134,7 +2169,20 @@ export default function PostStudio({
                       }
                     }}
                   />
-                  <b>Film overlays</b>
+                  <div className="ps-row">
+                    <b>Film overlays</b>
+                    <div className="ps-space" />
+                    <button
+                      onClick={() => {
+                        const seed = extractedPalette[0] || null;
+                        const combo = shuffleLook(effectiveBg, seed);
+                        edit(applyVibePreset(project, combo));
+                        note("Shuffled look!");
+                      }}
+                    >
+                      Shuffle look
+                    </button>
+                  </div>
                   <div className="ps-row" role="group" aria-label="Film overlays">
                     {[
                       ["leak", "Light leak"],
@@ -2511,6 +2559,27 @@ export default function PostStudio({
                         Cassette card
                       </button>
                     )}
+                    {p.created && (
+                      <button
+                        className="ps-mem-sub"
+                        onClick={() =>
+                          insert({
+                            type: "text",
+                            text: formatDateStamp(p.created),
+                            font: "monospace",
+                            bold: true,
+                            color: "#ff8c42",
+                            shadow: true,
+                            w: 360,
+                            h: 72,
+                            letterSpacing: 4,
+                            y: height - 90,
+                          })
+                        }
+                      >
+                        Date stamp
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -2682,13 +2751,41 @@ export default function PostStudio({
                   const isActive = l.id === selected;
                   return (
                     <div
-                      className={"ps-layer-row" + (isActive ? " is-active" : "") + (l.hidden ? " is-hidden" : "")}
+                      draggable
+                      onDragStart={() => setDragLayerIdx(idx)}
+                      onDragOver={(e) => {
+                        if (dragLayerIdx != null) e.preventDefault();
+                      }}
+                      onDrop={() => {
+                        if (dragLayerIdx != null && dragLayerIdx !== idx) {
+                          edit({ layers: moveLayerIndex(layers, dragLayerIdx, idx) });
+                        }
+                        setDragLayerIdx(null);
+                      }}
+                      onDragEnd={() => setDragLayerIdx(null)}
+                      className={
+                        "ps-layer-row" +
+                        (isActive ? " is-active" : "") +
+                        (multiIds.includes(l.id) ? " is-multi" : "") +
+                        (l.hidden ? " is-hidden" : "") +
+                        (dragLayerIdx === idx ? " ps-drag-over" : "")
+                      }
                       key={l.id}
                     >
                       <button
                         className="ps-layer-pick"
-                        aria-pressed={isActive}
-                        onClick={() => {
+                        aria-pressed={isActive || multiIds.includes(l.id)}
+                        onClick={(e) => {
+                          if (e.shiftKey) {
+                            setMultiIds((prev) => {
+                              const base = prev.length ? prev : selected ? [selected] : [];
+                              return base.includes(l.id)
+                                ? base.filter((id) => id !== l.id)
+                                : [...base, l.id];
+                            });
+                            return;
+                          }
+                          setMultiIds([]);
                           navigate(slideNum - 1);
                           choose(l.id);
                         }}
@@ -3112,6 +3209,22 @@ export default function PostStudio({
                     <b>Adjust</b>
                     <div className="ps-space" />
                     <button
+                      className="ps-compare-btn"
+                      aria-pressed={!!active.compareOriginal}
+                      onClick={() =>
+                        set({
+                          ...project,
+                          layers: layers.map((o) =>
+                            o === active
+                              ? { ...o, compareOriginal: !o.compareOriginal }
+                              : o,
+                          ),
+                        })
+                      }
+                    >
+                      {active.compareOriginal ? "Show edited" : "Compare"}
+                    </button>
+                    <button
                       onClick={() =>
                         patch({
                           filter: "Original",
@@ -3122,6 +3235,7 @@ export default function PostStudio({
                           fade: 0,
                           vignette: 0,
                           grain: 0,
+                          compareOriginal: false,
                         })
                       }
                     >

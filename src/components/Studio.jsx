@@ -555,6 +555,7 @@ export default function Studio({
   close,
   initialPost,
   handle,
+  onPinToWall,
 }) {
   const [makingPost, makePost] = useState(startPost);
   const [hasPost, mountPost] = useState(startPost);
@@ -1233,7 +1234,7 @@ export default function Studio({
       aria-label={makingPost ? "Post Studio" : mode === "Reply" ? "Reply studio" : "Poster studio"}
     >
       {hasPost && <PostStudio ref={postEditor} visible={makingPost} posts={posts}
-        handle={handle} switchMode={switchMode} close={closeFromPost} />}
+        handle={handle} switchMode={switchMode} close={closeFromPost} onPinToWall={onPinToWall} />}
       <div className="igs" hidden={makingPost}>
       <input
         hidden

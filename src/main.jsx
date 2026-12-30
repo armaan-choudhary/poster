@@ -888,6 +888,23 @@ function App() {
           initialPost={modal.reply}
           invite={modal === "invitation"}
           recap={modal === "recap"}
+          onPinToWall={async ({ src, text }) => {
+            await api("post", {
+              post: {
+                type: "Photo",
+                text: (text || "").slice(0, 140),
+                author: "@" + handle,
+                src,
+                style: {
+                  font: "Pixelify Sans",
+                  ink: "#252033",
+                  paper: "#fffdf3",
+                  tape: "#e7bc7b",
+                },
+              },
+            });
+            await reload();
+          }}
         />
       ) : (
         modal && (
