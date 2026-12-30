@@ -214,6 +214,50 @@ export function computeCropPan(baseLayer, dxWorld, dyWorld) {
   return { panX: Math.round(panX * 10) / 10, panY: Math.round(panY * 10) / 10 };
 }
 
+export const CROP_ZOOM_MIN = 1;
+export const CROP_ZOOM_MAX = 5;
+
+/**
+ * Compute the photo content viewport inside a photo layer's decorative frame.
+ * Shared by canvas rendering and the crop overlay.
+ */
+export function photoFrameMetrics(layer) {
+  const w = Math.max(0, Number(layer?.w) || 0);
+  const h = Math.max(0, Number(layer?.h) || 0);
+  const film = layer?.frame === "Film";
+  const border =
+    layer?.frame && layer.frame !== "None"
+      ? Math.min(w, h) * (film ? 0.08 : 0.045)
+      : 0;
+  const extra = layer?.frame === "Polaroid" ? border * 2.5 : 0;
+  return {
+    border,
+    extra,
+    width: Math.max(0, w - border * 2),
+    height: Math.max(0, h - border * 2 - extra),
+  };
+}
+
+export function clampCropZoom(zoom) {
+  return clamp(Number(zoom) || CROP_ZOOM_MIN, CROP_ZOOM_MIN, CROP_ZOOM_MAX);
+}
+
+/**
+ * Convert a local crop-handle drag into a photo zoom factor.
+ * Drag radially outward from the frame center to zoom in, inward to zoom out.
+ */
+export function cropZoomFromDrag(baseZoom, startLocal, currentLocal) {
+  const sx = startLocal?.x || 0;
+  const sy = startLocal?.y || 0;
+  const denom = sx * sx + sy * sy;
+  if (denom < 1e-6) return clampCropZoom(baseZoom);
+  const dx = (currentLocal?.x || 0) - sx;
+  const dy = (currentLocal?.y || 0) - sy;
+  const scale = 1 + (dx * sx + dy * sy) / denom;
+  const zoom = clamp((Number(baseZoom) || 1) * scale, CROP_ZOOM_MIN, CROP_ZOOM_MAX);
+  return Math.round(zoom * 100) / 100;
+}
+
 export const CROP_ASPECTS = [
   { id: "free", label: "Free", ratio: null },
   { id: "orig", label: "Original", ratio: "original" },

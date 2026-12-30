@@ -54,7 +54,7 @@ export default function useStudioGestures({
   edit,
   show,
   note,
-  openFile,
+  enterCropMode,
   setInlineEdit,
   visible,
   clearGuides,
@@ -401,7 +401,7 @@ export default function useStudioGestures({
       if (isDouble && d.layer.type === "text") {
         setInlineEdit(true);
       } else if (isDouble && d.layer.type === "photo") {
-        openFile("replace");
+        enterCropMode(d.layer.id);
       }
     }
     clearGuides();

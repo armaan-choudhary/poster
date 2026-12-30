@@ -6,6 +6,7 @@ import { materials, paintTexture, sheetURL } from "./postTexture.mjs";
 import { loadStickers, drawSticker } from "./stickers.js";
 import { getQrCanvas } from "./qr.js";
 import { renderScore } from "./soundscape.mjs";
+import { photoFrameMetrics } from "./studioPhoto.mjs";
 
 const images = new Map();
 const requests = new WeakMap();
@@ -216,9 +217,7 @@ function photo(g, l, image, failed = false) {
   const { w, h, frame, mask, zoom = 1, panX = 0, panY = 0, fit = "cover" } = l;
   const radius = Math.max(0, Math.min(l.radius || 0, Math.min(w, h) / 2));
   const film = frame === "Film";
-  const border =
-    frame && frame !== "None" ? Math.min(w, h) * (film ? 0.08 : 0.045) : 0;
-  const extra = frame === "Polaroid" ? border * 2.5 : 0;
+  const { border, extra, width, height } = photoFrameMetrics(l);
   if (border) {
     shape(g, mask, w, h, radius);
     g.fillStyle = film ? "#181716" : "#fffdf6";
@@ -237,8 +236,6 @@ function photo(g, l, image, failed = false) {
     }
   }
   g.translate(0, -extra / 2);
-  const width = w - border * 2,
-    height = h - border * 2 - extra;
   shape(g, mask, width, height, Math.max(0, radius - border * 0.5));
   g.clip();
   if (!image) {

@@ -2675,12 +2675,26 @@ dialog.yd-dialog::backdrop {
   transform: rotate(-90deg);
 }
 
-/* Crop & focus overlay */
-.ps-crop-backdrop {
+/* In-frame crop overlay */
+.ps-crop-shade {
   position: absolute;
-  inset: 0;
-  background: #070912a8;
+  z-index: 11;
+  pointer-events: none;
+  box-shadow: 0 0 0 9999px #0709129e;
+}
+
+.ps-crop-ghost {
+  position: absolute;
   z-index: 12;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.ps-crop-ghost canvas {
+  position: absolute;
+  display: block;
+  opacity: 0.36;
+  pointer-events: none;
 }
 
 .ps-crop-frame {
@@ -2752,7 +2766,7 @@ dialog.yd-dialog::backdrop {
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 40;
-  width: min(460px, calc(100vw - 24px));
+  width: min(520px, calc(100vw - 24px));
   background: #141826f2;
   border: 1px solid #2e354d;
   border-radius: 14px;
@@ -2761,6 +2775,24 @@ dialog.yd-dialog::backdrop {
   flex-direction: column;
   gap: 8px;
   box-shadow: 0 18px 40px #00000090;
+}
+
+.ps-crop-bar .ps-row {
+  flex-wrap: wrap;
+}
+
+.ps-crop-bar button {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 9px;
+  font-size: 13px;
+}
+
+.ps-crop-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text, #faf3df);
+  white-space: nowrap;
 }
 
 .ps-crop-hint {

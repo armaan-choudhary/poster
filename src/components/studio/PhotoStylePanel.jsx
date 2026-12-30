@@ -38,7 +38,7 @@ export default function PhotoStylePanel({
           Replace photo
         </button>
         <button type="button" disabled={active.locked} onClick={enterCropMode}>
-          <Icon name="crop" size={14} /> Crop &amp; focus
+          <Icon name="crop" size={14} /> Crop in frame
         </button>
         <button type="button" disabled={!active.src} onClick={() => cutout(active.src)}>
           Make sticker

@@ -260,7 +260,7 @@ export default function PostStudio({
     edit,
     show,
     note,
-    openFile,
+    enterCropMode,
     setInlineEdit,
     visible,
     clearGuides,
@@ -313,23 +313,25 @@ export default function PostStudio({
     flashHud(`${fitted.w} × ${fitted.h}`);
   }
 
-  function enterCropMode() {
-    if (!active || active.type !== "photo" || active.locked) return;
+  function enterCropMode(layerId) {
+    const id = typeof layerId === "string" ? layerId : active?.id;
+    const target = id ? layers.find((l) => l.id === id) : active;
+    if (!target || target.type !== "photo" || target.locked) return;
     clearGuides();
     clearLongPress();
     setInlineEdit(false);
-    setCropState({ layerId: active.id, before: project });
-    if (active.fit === "contain") {
+    setCropState({ layerId: target.id, before: project });
+    if (target.fit === "contain") {
       set({
         ...project,
-        layers: layers.map((l) => (l.id === active.id ? { ...l, fit: "cover" } : l)),
+        layers: layers.map((l) => (l.id === target.id ? { ...l, fit: "cover" } : l)),
       });
     }
   }
 
   function doneCropMode() {
     if (!cropState) return;
-    remember(cropState.before);
+    if (projectRef.current !== cropState.before) remember(cropState.before);
     setCropState(null);
     note("Crop applied.");
   }

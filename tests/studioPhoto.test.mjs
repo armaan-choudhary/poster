@@ -1,11 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  CROP_ZOOM_MAX,
   applyPaletteTarget,
   clampCornerRadius,
+  clampCropZoom,
   computeCropPan,
   computeCropResize,
+  cropZoomFromDrag,
   paletteRoles,
+  photoFrameMetrics,
   replacePhotoLayer,
   resolveCornerPreset,
 } from "../src/lib/studioPhoto.mjs";
@@ -77,4 +81,25 @@ test("computeCropPan and computeCropResize handle rotated local axes and aspect 
   const resized = computeCropResize({ w: 200, h: 200, angle: 0 }, "se", 50, 20, 1);
   assert.equal(resized.w, resized.h);
   assert.equal(resized.w, 300);
+});
+
+test("in-frame crop zoom drag scales photo, reverses, and clamps", () => {
+  const start = { x: 100, y: 100 };
+  assert.equal(cropZoomFromDrag(2, start, { x: 150, y: 150 }), 3);
+  assert.equal(cropZoomFromDrag(2, start, { x: 50, y: 50 }), 1);
+  assert.equal(cropZoomFromDrag(2, start, { x: 600, y: 600 }), CROP_ZOOM_MAX);
+  assert.equal(cropZoomFromDrag(2, start, { x: 0, y: 0 }), 1);
+  assert.equal(clampCropZoom(99), CROP_ZOOM_MAX);
+});
+
+test("photoFrameMetrics matches Polaroid inner content viewport", () => {
+  const m = photoFrameMetrics({ w: 500, h: 600, frame: "Polaroid" });
+  assert.equal(m.border, 22.5);
+  assert.equal(m.extra, 56.25);
+  assert.equal(m.width, 455);
+  assert.equal(m.height, 498.75);
+  const plain = photoFrameMetrics({ w: 500, h: 600, frame: "None" });
+  assert.equal(plain.border, 0);
+  assert.equal(plain.width, 500);
+  assert.equal(plain.height, 600);
 });

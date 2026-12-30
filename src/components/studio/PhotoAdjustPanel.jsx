@@ -3,6 +3,7 @@ import Icon from "../Icon";
 import { Fold, Slider } from "./StudioControls";
 import { makeLayerControls } from "./layerControls";
 import { photoFilters } from "../../lib/postRender";
+import { CROP_ZOOM_MAX } from "../../lib/studioPhoto.mjs";
 
 export default function PhotoAdjustPanel({
   active,
@@ -77,7 +78,7 @@ export default function PhotoAdjustPanel({
             disabled={active.locked}
             onClick={enterCropMode}
           >
-            <Icon name="crop" size={14} /> Crop &amp; focus
+            <Icon name="crop" size={14} /> Crop in frame
           </button>
           <button
             type="button"
@@ -91,7 +92,7 @@ export default function PhotoAdjustPanel({
         <Slider
           label="Zoom"
           min={100}
-          max={300}
+          max={CROP_ZOOM_MAX * 100}
           unit="%"
           value={(active.zoom ?? 1) * 100}
           change={(v) => patch({ zoom: v / 100 }, "zoom")}
