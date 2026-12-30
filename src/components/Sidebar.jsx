@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import UiIcon from "./UiIcon";
 
 function useFullscreen() {
   const [supported, setSupported] = useState(
@@ -77,7 +78,7 @@ export default function Sidebar({
         onClick={() => onNavigate(id)}
       >
         <span className="sidebar-item-icon" aria-hidden="true">
-          {icon}
+          <UiIcon name={icon} size={18} />
         </span>
         <span className="sidebar-item-label">{label}</span>
         {badge !== undefined && badge !== null && (
@@ -162,22 +163,22 @@ export default function Sidebar({
       <nav className="sidebar-nav" aria-label="Primary">
         <div className="sidebar-group">
           <div className="sidebar-group-label">Wall</div>
-          {item({ id: "wall", label: "Wall", icon: "▦" })}
+          {item({ id: "wall", label: "Wall", icon: "wall" })}
           {item({
             id: "memories",
             label: "Memories",
-            icon: "☰",
+            icon: "memories",
             badge: postCount,
           })}
         </div>
 
         <div className="sidebar-group">
           <div className="sidebar-group-label">Create</div>
-          {item({ id: "studio", label: "Studio", icon: "✎" })}
+          {item({ id: "studio", label: "Studio", icon: "draw" })}
           {item({
             id: "replay",
             label: "Replay",
-            icon: "▶",
+            icon: "replay",
             disabled: postCount === 0,
             title: postCount === 0 ? "Add a memory to play Replay" : "Replay",
           })}
@@ -185,14 +186,14 @@ export default function Sidebar({
 
         <div className="sidebar-group">
           <div className="sidebar-group-label">Wall settings</div>
-          {item({ id: "share", label: "Share & invite", icon: "↗" })}
-          {item({ id: "appearance", label: "Appearance", icon: "◩" })}
+          {item({ id: "share", label: "Share & invite", icon: "share" })}
+          {item({ id: "appearance", label: "Appearance", icon: "appearance" })}
         </div>
       </nav>
 
       <div className="sidebar-footer">
-        {item({ id: "audio", label: "Audio", icon: "♪" })}
-        {item({ id: "settings", label: "Settings", icon: "⚙" })}
+        {item({ id: "audio", label: "Audio", icon: "audio" })}
+        {item({ id: "settings", label: "Settings", icon: "settings" })}
         <div className="sidebar-util-row">
           {fullscreen.supported && (
             <button
@@ -206,7 +207,7 @@ export default function Sidebar({
               onClick={fullscreen.toggle}
             >
               <span className="sidebar-item-icon" aria-hidden="true">
-                {fullscreen.active ? "⤡" : "⤢"}
+                <UiIcon name="fullscreen" size={18} />
               </span>
               <span className="sidebar-item-label">
                 {fullscreen.active ? "Exit full" : "Fullscreen"}
@@ -221,7 +222,7 @@ export default function Sidebar({
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={onToggleCollapse}
           >
-            ◧
+            <UiIcon name="collapse" size={18} className={collapsed ? "is-flipped" : ""} />
           </button>
         </div>
       </div>

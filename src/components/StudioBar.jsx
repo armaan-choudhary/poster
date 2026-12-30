@@ -1,4 +1,5 @@
 import React from "react";
+import UiIcon from "./UiIcon";
 
 export default function StudioBar({
   close,
@@ -29,9 +30,7 @@ export default function StudioBar({
           aria-pressed={focus}
           onClick={() => setFocus(!focus)}
         >
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d={focus ? "M7 2v5H2m11-5v5h5M2 13h5v5m6 0v-5h5" : "M2 8V2h6m4 0h6v6M2 12v6h6m4 0h6v-6"} />
-          </svg>
+          <UiIcon name="fullscreen" size={16} />
         </button>
         {projectMenu || <strong>{title}</strong>}
       </div>

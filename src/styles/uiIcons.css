@@ -1,0 +1,37 @@
+.ui-icon {
+  display: inline-block;
+  flex: none;
+  background-size: 400% 400%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+
+.sidebar-item .ui-icon,
+.sidebar-icon-btn .ui-icon,
+.ps-tools button .ui-icon {
+  opacity: 0.88;
+}
+
+.sidebar-item:hover .ui-icon,
+.sidebar-item[aria-current="page"] .ui-icon,
+.sidebar-icon-btn:hover .ui-icon,
+.ps-tools button:hover .ui-icon,
+.ps-tools button[aria-pressed="true"] .ui-icon {
+  opacity: 1;
+}
+
+.sidebar-item:disabled .ui-icon {
+  opacity: 0.5;
+}
+
+.sidebar-item-icon,
+.ps-rail-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-icon.is-flipped {
+  transform: scaleX(-1);
+}

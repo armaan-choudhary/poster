@@ -6,6 +6,7 @@ import SheetGrip from "./SheetGrip";
 import { pair, transformLayer } from "../lib/studioGestures.mjs";
 import StudioBar from "./StudioBar";
 import PaperPicker from "./PaperPicker";
+import UiIcon from "./UiIcon";
 import React, {
   useEffect,
   useLayoutEffect,
@@ -2183,9 +2184,12 @@ export default function PostStudio({
                   aria-pressed={activeTab}
                   onClick={() => menus(t)}
                 >
-                  <b className="ps-rail-icon" aria-hidden="true">
-                    {["▦", "▧", "Aa", "✦", "✎", "⌁", "▤"][i]}
-                  </b>
+                  <span className="ps-rail-icon" aria-hidden="true">
+                    <UiIcon
+                      name={["design", "photos", "text", "stickers", "draw", "threads", "layers"][i]}
+                      size={18}
+                    />
+                  </span>
                   <span className="ps-rail-label">{t}</span>
                   {badge > 0 && <em className="ps-rail-badge">{badge}</em>}
                 </button>
