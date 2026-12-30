@@ -684,22 +684,13 @@ dialog.studio-root::backdrop {
   }
 }
 
-/* Shared sidebar tokens fallback for standalone /create */
-.studio-root {
-  --sidebar-bg: #0f1320;
-  --sidebar-border: #2a3147;
-  --nav-hover: #1a2136;
-  --nav-active: #232a42;
-  --accent: #f17b45;
-}
-
 /* Full-window workspace: both editors use the same tool and inspector widths. */
 .studio-root .studio-focus {
   display: none;
 }
 @media (min-width: 860px) {
   .studio-root {
-    --studio-columns: clamp(174px, 13vw, 194px) minmax(0, 1fr) clamp(326px, 26vw, 404px);
+    --studio-columns: clamp(160px, 12vw, 184px) minmax(0, 1fr) clamp(326px, 26vw, 404px);
   }
   .studio-root .studio-focus {
     display: grid;
@@ -723,9 +714,6 @@ dialog.studio-root::backdrop {
   }
   .studio-bar {
     grid-area: top;
-    padding: 10px 16px;
-    background: var(--sidebar-bg);
-    border-bottom: 1px solid var(--sidebar-border);
   }
   .igs-title {
     display: inline-block;
@@ -861,7 +849,11 @@ dialog.studio-root::backdrop {
   align-items: center;
   flex: none;
   gap: 8px;
-  color: #ffe9cb;
+  min-height: var(--ui-h-topbar);
+  padding: 6px 14px;
+  background: var(--ui-surface-chrome);
+  border-bottom: 1px solid var(--ui-border);
+  color: var(--ui-text);
 }
 .studio-history,
 .studio-switch,
@@ -875,51 +867,40 @@ dialog.studio-root::backdrop {
   justify-content: flex-end;
   flex: none;
 }
-.studio-history strong {
-  font-size: 20px;
+.studio-history > strong {
+  font-size: 18px;
   margin-left: 6px;
 }
-.studio-root .studio-bar button {
-  border-radius: 10px;
-  border: 1px solid #414c68;
-  height: 38px;
+.studio-root .studio-icon-btn {
+  width: var(--ui-icon-btn);
+  height: var(--ui-icon-btn);
   min-height: 0;
-  background: #141a2b;
-  color: #ffe9cb;
-  padding: 0 12px;
-  font:
-    600 15px "Pixelify Sans",
-    monospace;
-  box-shadow: none;
-  white-space: nowrap;
-}
-.studio-root .studio-history > button {
-  width: 38px;
-  flex: none;
-  font:
-    20px/1 system-ui,
-    sans-serif;
   padding: 0;
-}
-.studio-switch {
-  border: 1px solid #39425b;
-  border-radius: 12px;
-  padding: 3px;
-  background: #0f1322;
-  gap: 2px;
-}
-.studio-root .studio-switch button {
-  border: 0;
+  flex: none;
+  display: grid;
+  place-items: center;
   background: transparent;
-  height: 32px;
-  min-width: 74px;
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-nav);
+  color: var(--ui-text-nav);
+  box-shadow: none;
 }
-.studio-root .studio-bar button[aria-pressed="true"],
+.studio-root .studio-icon-btn:hover:not(:disabled) {
+  background: var(--ui-hover);
+  border-color: transparent;
+  filter: none;
+}
+.studio-root .studio-icon-btn[aria-pressed="true"] {
+  background: var(--ui-active);
+  color: var(--ui-text);
+  border-color: var(--ui-active-border);
+}
 .studio-root .studio-bar .ps-cta {
-  background: #f17b45;
-  color: #10121d;
-  border-color: #ffae78;
+  height: var(--ui-h-compact);
+  min-height: var(--ui-h-compact);
+  padding: 0 13px;
+  font-size: 14px;
+  box-shadow: var(--ui-shadow-cta);
 }
 @media (max-width: 1020px) {
   .studio-actions small {
@@ -927,8 +908,11 @@ dialog.studio-root::backdrop {
   }
 }
 @media (max-width: 859px) {
+  .studio-root .studio-focus {
+    display: none;
+  }
   .studio-root .studio-bar {
-    padding: 2px 0;
+    padding: 5px 8px;
     gap: 4px;
   }
   .studio-history > strong,
@@ -939,32 +923,25 @@ dialog.studio-root::backdrop {
   .studio-actions {
     gap: 3px;
   }
-  .studio-root .studio-bar button {
-    height: 35px;
+  .studio-root .studio-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .studio-root .studio-bar .ps-cta {
+    height: 34px;
+    min-height: 34px;
+    padding: 0 10px;
     font-size: 13px;
-    padding: 0 8px;
-  }
-  .studio-root .studio-history > button {
-    width: 32px;
-    font-size: 17px;
-    padding: 0;
-  }
-  .studio-root .studio-switch button {
-    height: 29px;
-    min-width: 44px;
   }
 }
 @media (max-width: 370px) {
-  .studio-root .studio-bar button {
+  .studio-root .studio-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .studio-root .studio-bar .ps-cta {
     font-size: 12px;
-    padding: 0 6px;
-  }
-  .studio-root .studio-history > button {
-    width: 27px;
-    padding: 0;
-  }
-  .studio-root .studio-switch button {
-    min-width: 36px;
+    padding: 0 8px;
   }
 }
 .studio-root .ps-finishes button {

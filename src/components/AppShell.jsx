@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import Sidebar from "./Sidebar";
+import Icon from "./Icon";
 import { ownerPageTitle } from "../lib/nav.mjs";
 import "../styles/shell.css";
 
@@ -153,12 +154,12 @@ export default function AppShell({
         <button
           ref={menuBtnRef}
           type="button"
-          className="mobile-menu-btn"
+          className="mobile-menu-btn ui-btn-ghost"
           aria-label="Open navigation menu"
           aria-expanded={drawerOpen}
           onClick={() => setDrawerOpen(true)}
         >
-          ☰
+          <Icon name="menu" size={20} />
         </button>
         <span className="mobile-topbar-title">{ownerPageTitle(page)}</span>
         {mobileAction}

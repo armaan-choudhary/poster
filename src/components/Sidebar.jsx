@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import UiIcon from "./UiIcon";
+import Icon from "./Icon";
 
 function useFullscreen() {
   const [supported, setSupported] = useState(
@@ -78,11 +78,11 @@ export default function Sidebar({
         onClick={() => onNavigate(id)}
       >
         <span className="sidebar-item-icon" aria-hidden="true">
-          <UiIcon name={icon} size={22} />
+          <Icon name={icon} size={18} />
         </span>
         <span className="sidebar-item-label">{label}</span>
         {badge !== undefined && badge !== null && (
-          <span className="sidebar-badge">{badge}</span>
+          <span className="ui-badge sidebar-badge">{badge}</span>
         )}
       </button>
     );
@@ -116,17 +116,17 @@ export default function Sidebar({
         </a>
         <button
           type="button"
-          className="sidebar-close-mobile"
+          className="sidebar-close-mobile ui-btn-ghost"
           aria-label="Close navigation menu"
           onClick={onCloseMobile}
         >
-          ×
+          <Icon name="close" size={18} />
         </button>
       </div>
 
       <button
         type="button"
-        className="sidebar-cta"
+        className="sidebar-cta ui-btn-primary"
         disabled={locked}
         title={
           locked
@@ -137,7 +137,7 @@ export default function Sidebar({
         onClick={onAddMemory}
       >
         <span className="sidebar-cta-icon" aria-hidden="true">
-          +
+          <Icon name="plus" size={16} />
         </span>
         <span className="sidebar-cta-label">Add a memory</span>
       </button>
@@ -174,7 +174,7 @@ export default function Sidebar({
 
         <div className="sidebar-group">
           <div className="sidebar-group-label">Create</div>
-          {item({ id: "studio", label: "Studio", icon: "draw" })}
+          {item({ id: "studio", label: "Studio", icon: "studio" })}
           {item({
             id: "replay",
             label: "Replay",
@@ -207,7 +207,10 @@ export default function Sidebar({
               onClick={fullscreen.toggle}
             >
               <span className="sidebar-item-icon" aria-hidden="true">
-                <UiIcon name="fullscreen" size={22} />
+                <Icon
+                  name={fullscreen.active ? "exitFullscreen" : "fullscreen"}
+                  size={18}
+                />
               </span>
               <span className="sidebar-item-label">
                 {fullscreen.active ? "Exit full" : "Fullscreen"}
@@ -216,13 +219,13 @@ export default function Sidebar({
           )}
           <button
             type="button"
-            className="sidebar-icon-btn sidebar-collapse-btn"
+            className="sidebar-icon-btn sidebar-collapse-btn ui-btn-ghost"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={onToggleCollapse}
           >
-            <UiIcon name="collapse" size={22} className={collapsed ? "is-flipped" : ""} />
+            <Icon name={collapsed ? "expand" : "collapse"} size={18} />
           </button>
         </div>
       </div>

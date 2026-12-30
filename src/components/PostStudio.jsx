@@ -6,7 +6,7 @@ import SheetGrip from "./SheetGrip";
 import { pair, transformLayer } from "../lib/studioGestures.mjs";
 import StudioBar from "./StudioBar";
 import PaperPicker from "./PaperPicker";
-import UiIcon from "./UiIcon";
+import Icon from "./Icon";
 import React, {
   useEffect,
   useLayoutEffect,
@@ -314,6 +314,7 @@ export default function PostStudio({
   const fingers = useRef(new Map());
   const wheelEdit = useRef(null);
   const projectMenuRef = useRef(null);
+  const railTabRefs = useRef({});
 
   const [designTab, setDesignTab] = useState("Paper");
   const [panel, resizePanel] = useState("normal");
@@ -366,6 +367,13 @@ export default function PostStudio({
     [captionDraft, setCaptionDraft] = useState(""),
     [projectMenuOpen, setProjectMenuOpen] = useState(false),
     [chooserOpen, setChooserOpen] = useState(false),
+    [railCollapsed, setRailCollapsed] = useState(() => {
+      try {
+        return localStorage.getItem("poster:studio-rail") === "collapsed";
+      } catch {
+        return false;
+      }
+    }),
     [editTab, setEditTab] = useState("Style"),
     [multiIds, setMultiIds] = useState([]),
     [dragLayerIdx, setDragLayerIdx] = useState(null),
@@ -1509,15 +1517,16 @@ export default function PostStudio({
           <div className="ps-project-menu-wrap" ref={projectMenuRef}>
             <button
               type="button"
-              className="ps-project-btn"
+              className="ps-project-btn ui-btn-ghost"
               aria-expanded={projectMenuOpen}
               aria-haspopup="menu"
+              title="Project menu"
               onClick={() => setProjectMenuOpen((v) => !v)}
             >
               <span className="ps-project-title">
                 {project.name || (height === 1920 ? "Untitled story" : "Untitled post")}
               </span>
-              <span className="ps-project-caret" aria-hidden="true">▾</span>
+              <Icon name="chevronDown" size={14} className="ps-project-caret" />
             </button>
             {projectMenuOpen && (
               <div
@@ -1663,7 +1672,7 @@ export default function PostStudio({
           aria-hidden="true"
         />
         <button
-          className="ps-cta"
+          className="ps-cta ui-btn-primary"
           disabled={busy || !layers.length}
           aria-expanded={exportOpen}
           onClick={() => setExportOpen((v) => !v)}
@@ -1711,92 +1720,105 @@ export default function PostStudio({
         />
       )}
 
-      <div className="ps-main" data-panel={panel} inert={!loaded || busy || !!cut}>
+      <div
+        className="ps-main"
+        data-panel={panel}
+        data-rail-collapsed={railCollapsed ? "true" : "false"}
+        inert={!loaded || busy || !!cut}
+      >
         <section className={"ps-work" + (dropActive ? " is-drop" : "")}>
           <div className="ps-row ps-format">
-            <div className="ps-ratio-quick" role="group" aria-label="Quick format">
-              {[
-                ["Story", 1920],
-                ["Post", 1350],
-              ].map(([lbl, hVal]) => (
-                <button
-                  key={lbl}
-                  type="button"
-                  aria-pressed={height === hVal}
-                  onClick={() => {
-                    if (busy || height === hVal) return;
-                    edit(resizePost(project, hVal));
-                    magnify(1);
-                    note(lbl === "Story" ? "Switched to 9:16 Story" : "Switched to 4:5 Post");
-                  }}
-                >
-                  {lbl}
-                </button>
-              ))}
+            <div className="ps-ctrl-group" role="group" aria-label="Format and aspect ratio">
+              <div className="ps-ratio-quick" role="group" aria-label="Quick format">
+                {[
+                  ["Story", 1920],
+                  ["Post", 1350],
+                ].map(([lbl, hVal]) => (
+                  <button
+                    key={lbl}
+                    type="button"
+                    aria-pressed={height === hVal}
+                    onClick={() => {
+                      if (busy || height === hVal) return;
+                      edit(resizePost(project, hVal));
+                      magnify(1);
+                      note(lbl === "Story" ? "Switched to 9:16 Story" : "Switched to 4:5 Post");
+                    }}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              <select
+                aria-label="Post aspect ratio"
+                value={height}
+                onChange={(e) => {
+                  edit(resizePost(project, +e.target.value));
+                  magnify(1);
+                }}
+              >
+                {Object.entries(ratios).map(([name, h]) => (
+                  <option key={h} value={h}>
+                    {name}
+                  </option>
+                ))}
+              </select>
             </div>
-            <select
-              aria-label="Post aspect ratio"
-              value={height}
-              onChange={(e) => {
-                edit(resizePost(project, +e.target.value));
-                magnify(1);
-              }}
-            >
-              {Object.entries(ratios).map(([name, h]) => (
-                <option key={h} value={h}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Post mode"
-              value={
-                count === 1
-                  ? "Single"
-                  : independent
-                    ? "Independent"
-                    : "Seamless"
-              }
-              onChange={(e) => {
-                const mode = e.target.value;
-                if (mode === "Single" && count > 1) {
-                  const otherCount = layers.filter(
-                    (l) => (independent && l.page != null ? l.page : pageOf(l.x, count)) !== page,
-                  ).length;
-                  if (
-                    otherCount > 0 &&
-                    !window.confirm(
-                      `Switch to Single slide and remove ${otherCount} layer${otherCount === 1 ? "" : "s"} from other slides?`,
-                    )
-                  )
-                    return;
-                  edit(toSingleMode(project, page));
-                  go(0);
-                } else {
-                  edit(
-                    changeMode(
-                      { ...project, count: Math.max(2, count) },
-                      mode === "Independent",
-                    ),
-                  );
+            <div className="ps-ctrl-group" role="group" aria-label="Layout and guides">
+              <select
+                aria-label="Post mode"
+                value={
+                  count === 1
+                    ? "Single"
+                    : independent
+                      ? "Independent"
+                      : "Seamless"
                 }
-                select(null);
-              }}
-            >
-              <option>Single</option>
-              <option>Seamless</option>
-              <option>Independent</option>
-            </select>
-            <button
-              aria-pressed={safeZone}
-              aria-label="Toggle Instagram safe zone guides"
-              onClick={() => setSafeZone((v) => !v)}
-            >
-              Grid
-            </button>
+                onChange={(e) => {
+                  const mode = e.target.value;
+                  if (mode === "Single" && count > 1) {
+                    const otherCount = layers.filter(
+                      (l) => (independent && l.page != null ? l.page : pageOf(l.x, count)) !== page,
+                    ).length;
+                    if (
+                      otherCount > 0 &&
+                      !window.confirm(
+                        `Switch to Single slide and remove ${otherCount} layer${otherCount === 1 ? "" : "s"} from other slides?`,
+                      )
+                    )
+                      return;
+                    edit(toSingleMode(project, page));
+                    go(0);
+                  } else {
+                    edit(
+                      changeMode(
+                        { ...project, count: Math.max(2, count) },
+                        mode === "Independent",
+                      ),
+                    );
+                  }
+                  select(null);
+                }}
+              >
+                <option>Single</option>
+                <option>Seamless</option>
+                <option>Independent</option>
+              </select>
+              <button
+                type="button"
+                className="ps-grid-toggle"
+                aria-pressed={safeZone}
+                aria-label="Toggle Instagram safe zone guides"
+                title={safeZone ? "Hide safe-zone grid" : "Show safe-zone grid"}
+                onClick={() => setSafeZone((v) => !v)}
+              >
+                <Icon name="grid" size={16} />
+              </button>
+            </div>
             {project.yearlyDump && (
               <button
-                className="ps-cta"
+                type="button"
+                className="ps-cta ps-randomise-btn"
                 aria-label="Randomise yearly dump layouts"
                 onClick={() => {
                   const url = handle ? inviteLink(location.origin + "/w/" + handle) : "";
@@ -1804,26 +1826,39 @@ export default function PostStudio({
                   note("Randomised timeline layouts!");
                 }}
               >
-                ↻ Randomise
+                <Icon name="shuffle" size={14} />
+                <span>Randomise</span>
               </button>
             )}
-            <button
-              aria-label="Zoom out post"
-              disabled={zoom <= 0.4}
-              onClick={() => magnify(Math.max(0.4, +(zoom - 0.2).toFixed(1)))}
-            >
-              −
-            </button>
-            <button aria-label="Fit post" onClick={() => magnify(1)}>
-              {Math.round(zoom * 100)}%
-            </button>
-            <button
-              aria-label="Zoom in post"
-              disabled={zoom >= 2}
-              onClick={() => magnify(Math.min(2, +(zoom + 0.2).toFixed(1)))}
-            >
-              +
-            </button>
+            <div className="ps-zoom-stepper" role="group" aria-label="Zoom">
+              <button
+                type="button"
+                aria-label="Zoom out post"
+                title="Zoom out"
+                disabled={zoom <= 0.4}
+                onClick={() => magnify(Math.max(0.4, +(zoom - 0.2).toFixed(1)))}
+              >
+                <Icon name="minus" size={15} />
+              </button>
+              <button
+                type="button"
+                className="ps-zoom-value"
+                aria-label="Fit post"
+                title="Reset zoom to 100%"
+                onClick={() => magnify(1)}
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom in post"
+                title="Zoom in"
+                disabled={zoom >= 2}
+                onClick={() => magnify(Math.min(2, +(zoom + 0.2).toFixed(1)))}
+              >
+                <Icon name="plus" size={15} />
+              </button>
+            </div>
           </div>
           <div className="ps-stage-wrap">
           <div
@@ -2165,6 +2200,7 @@ export default function PostStudio({
                 : t === "Threads" && (project.threads?.length || 0) > 0
                   ? project.threads.length
                   : 0;
+            const iconName = ["design", "photos", "text", "stickers", "draw", "threads", "layers"][i];
             return (
               <React.Fragment key={t}>
                 {t === "Design" && (
@@ -2178,24 +2214,59 @@ export default function PostStudio({
                   </div>
                 )}
                 <button
+                  ref={(el) => {
+                    railTabRefs.current[t] = el;
+                  }}
+                  type="button"
                   role="tab"
                   title={t}
+                  aria-label={railCollapsed ? (badge > 0 ? `${t} (${badge})` : t) : undefined}
                   aria-selected={activeTab}
                   aria-pressed={activeTab}
-                  onClick={() => menus(t)}
+                  onClick={() => {
+                    menus(t);
+                    railTabRefs.current[t]?.scrollIntoView({
+                      block: "nearest",
+                      inline: "nearest",
+                      behavior: "smooth",
+                    });
+                  }}
                 >
                   <span className="ps-rail-icon" aria-hidden="true">
-                    <UiIcon
-                      name={["design", "photos", "text", "stickers", "draw", "threads", "layers"][i]}
-                      size={22}
-                    />
+                    <Icon name={iconName} size={18} />
                   </span>
                   <span className="ps-rail-label">{t}</span>
-                  {badge > 0 && <em className="ps-rail-badge">{badge}</em>}
+                  {badge > 0 && (
+                    <em className="ui-badge ps-rail-badge">{badge}</em>
+                  )}
                 </button>
               </React.Fragment>
             );
           })}
+          <button
+            type="button"
+            className="ps-rail-collapse ui-btn-ghost"
+            aria-label={railCollapsed ? "Expand tool rail" : "Collapse tool rail"}
+            aria-expanded={!railCollapsed}
+            title={railCollapsed ? "Expand tool rail" : "Collapse tool rail"}
+            onClick={() => {
+              setRailCollapsed((prev) => {
+                const next = !prev;
+                try {
+                  localStorage.setItem(
+                    "poster:studio-rail",
+                    next ? "collapsed" : "expanded",
+                  );
+                } catch {}
+                return next;
+              });
+            }}
+          >
+            <span className="ps-rail-icon" aria-hidden="true">
+              <Icon name={railCollapsed ? "expand" : "collapse"} size={18} />
+            </span>
+            <span className="ps-rail-label">Collapse</span>
+          </button>
         </nav>
 
         <aside className="ps-panel" key={tab}>

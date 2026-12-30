@@ -1,0 +1,144 @@
+/* Shared design tokens for owner shell, Studio, and menus.
+ * Scoped with --ui-* prefix so landing, guest, and public gallery globals
+ * in public/style.css remain untouched.
+ */
+
+:root {
+  /* Surfaces */
+  --ui-surface-chrome: #0f1320;
+  --ui-surface-panel: #101421;
+  --ui-surface-raised: #141a2b;
+  --ui-surface-control: #181e30;
+  --ui-surface-canvas: #090c1622;
+
+  /* Borders */
+  --ui-border: #2a3147;
+  --ui-border-divider: #242a3c;
+  --ui-border-control: #424960;
+  --ui-border-strong: #4c5368;
+
+  /* Interaction & accents */
+  --ui-hover: #1a2136;
+  --ui-active: #232a42;
+  --ui-active-border: #464e6b;
+  --ui-accent: #f17b45;
+  --ui-accent-border: #fe9864;
+  --ui-accent-ink: #160e0d;
+
+  /* Semantic */
+  --ui-danger: #ff9f88;
+  --ui-danger-bg: #311a1f;
+  --ui-danger-border: #d97a66;
+  --ui-ok: #7ce6b5;
+  --ui-warn: #f6cb69;
+  --ui-err: #ff6b6b;
+  --ui-pending-bg: #472c28;
+  --ui-pending-border: #e38158;
+
+  /* Text */
+  --ui-text: #ffe9cb;
+  --ui-text-nav: #e9dfd0;
+  --ui-text-muted: #b6b9cc;
+  --ui-text-subtle: #8f96ae;
+
+  /* Badges */
+  --ui-badge-bg: #1b2238;
+  --ui-badge-border: #3c445e;
+  --ui-badge-ink: #d6c8b6;
+
+  /* Radii */
+  --ui-radius-nav: 5px;
+  --ui-radius-control: 6px;
+  --ui-radius-panel: 8px;
+  --ui-radius-pill: 999px;
+
+  /* Sizing */
+  --ui-h-control: 40px;
+  --ui-h-compact: 34px;
+  --ui-h-cta: 42px;
+  --ui-h-topbar: 48px;
+  --ui-icon-btn: 38px;
+  --ui-rail-collapsed: 64px;
+
+  /* Elevation & focus */
+  --ui-shadow-cta: 2px 3px #050810;
+  --ui-shadow-panel: 4px 4px #060911bb;
+  --ui-shadow-pop: 4px 8px #050811dd;
+  --ui-focus: 3px solid #fab280;
+}
+
+/* Shared icon helper */
+.ui-svg-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+/* Shared pill badge */
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 3px 6px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-badge-bg);
+  color: var(--ui-badge-ink);
+  border: 1px solid var(--ui-badge-border);
+  font: 600 11.5px/1 monospace;
+  font-style: normal;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+[aria-current="page"] > .ui-badge,
+[aria-selected="true"] > .ui-badge {
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  border-color: var(--ui-accent);
+}
+
+/* Shared button hierarchy (opted into on chrome/controls, not dense editors) */
+.ui-btn-primary {
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  border: 1.5px solid var(--ui-accent-border);
+  border-radius: var(--ui-radius-control);
+  box-shadow: var(--ui-shadow-cta);
+  font-weight: 700;
+}
+
+.ui-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.ui-btn-secondary {
+  background: var(--ui-surface-raised);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border-control);
+  border-radius: var(--ui-radius-control);
+  box-shadow: none;
+}
+
+.ui-btn-secondary:hover:not(:disabled) {
+  background: var(--ui-hover);
+  border-color: var(--ui-active-border);
+  filter: none;
+}
+
+.ui-btn-ghost {
+  background: transparent;
+  color: var(--ui-text-nav);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-nav);
+  box-shadow: none;
+}
+
+.ui-btn-ghost:hover:not(:disabled) {
+  background: var(--ui-hover);
+  filter: none;
+}
+
+.ui-btn-ghost:active:not(:disabled) {
+  transform: none;
+}
