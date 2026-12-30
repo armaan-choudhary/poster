@@ -39,6 +39,7 @@ export default function useStudioGestures({
   closed,
   threads,
   selected,
+  multiIds,
   setMultiIds,
   select,
   setMoving,

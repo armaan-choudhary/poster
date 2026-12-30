@@ -245,6 +245,7 @@ export default function PostStudio({
     closed,
     threads,
     selected,
+    multiIds,
     setMultiIds,
     select,
     setMoving: move,
