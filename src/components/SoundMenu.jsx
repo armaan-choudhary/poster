@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { score } from "../lib/soundscape.mjs";
+import { soundtrack } from "../lib/soundscape.mjs";
 export function SoundMenu({ track, setTrack, sfx, sound, posts }) {
   const input = useRef();
   const [error, warn] = useState("");
@@ -20,7 +20,8 @@ export function SoundMenu({ track, setTrack, sfx, sound, posts }) {
                 try {
                   localStorage.setItem("poster:track", name);
                 } catch {}
-                select(name, name !== "Off" ? score(name, posts) : null);
+                warn("");
+                setTrack(soundtrack(name, posts));
               }}
             >
               {name}

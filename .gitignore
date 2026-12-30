@@ -6,6 +6,8 @@ node_modules/
 .vercel/
 local.db*
 public/app.js
+public/score-worker.js
+public/media/
 Poster-preview.html
 Guest-preview.html
 .sound-src/

@@ -8,7 +8,9 @@ dialog.studio-root {
   height: 100dvh;
   max-height: 100dvh;
   border: 0;
-  background: #060810;
+  background: linear-gradient(rgb(5 7 17 / var(--dim, .2)), rgb(5 7 17 / var(--dim, .2))),
+    var(--wallpaper, var(--roofs, none)) #060810;
+  background-size: 384px auto;
   color: #ffe9cb;
   overflow: hidden;
   box-shadow: none;
@@ -34,7 +36,7 @@ dialog.studio-root::backdrop {
   min-height: 0;
   border-radius: 16px;
   overflow: hidden;
-  background: #0b0e1a;
+  background: #0b0e1a33;
   border: 2px solid #2b3248;
   display: flex;
   align-items: center;

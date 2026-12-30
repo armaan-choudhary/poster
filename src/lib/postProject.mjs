@@ -45,3 +45,24 @@ export function removeSlide(p, index) {
   });
   return { ...p, layers, count: p.count - 1 };
 }
+
+// Keep preview invalidation and export culling identical, including the
+// shadow margin and layers crossing the edges of continuous carousels.
+export function slideLayers(project, index) {
+  return project.layers.filter((l) =>
+    (l.page == null || l.page === index) &&
+    Math.abs(l.x - index * 1080 - 540) < 600 + Math.hypot(l.w, l.h) / 2
+  );
+}
+
+export function samePreview(a, b) {
+  if (a.index !== b.index || a.width !== b.width) return false;
+  const p = a.project, q = b.project;
+  if (p === q) return true;
+  if (p.bg !== q.bg || p.height !== q.height ||
+      p.texture !== q.texture || p.strength !== q.strength) return false;
+  if (p.layers === q.layers) return true;
+  const before = slideLayers(p, a.index ?? 0);
+  const after = slideLayers(q, b.index ?? 0);
+  return before.length === after.length && before.every((l, i) => l === after[i]);
+}

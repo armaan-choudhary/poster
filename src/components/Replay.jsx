@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { reduceMotion } from "../lib/motion.mjs";
 import { exportVideo, totals, estimateDuration } from "../lib/recapVideo.js";
-import { score } from "../lib/soundscape.mjs";
+import { soundtrack } from "../lib/soundscape.mjs";
 import Cassette from "./Cassette";
 import "../styles/replay.css";
 
@@ -155,10 +155,7 @@ export default function Replay({
     try {
       localStorage.setItem("poster:track", name === "Off" ? "Off" : name);
     } catch {}
-    setTrack({
-      name,
-      src: name === "Off" ? "" : URL.createObjectURL(score(name, sourcePosts)),
-    });
+    setTrack(soundtrack(name, sourcePosts));
   }
 
   async function record() {
@@ -423,7 +420,9 @@ export default function Replay({
                 )}
               </>
             ) : (
-              <button onClick={record}>Export video ↓</button>
+              <button onClick={record} disabled={track?.seed != null}>
+                {track?.seed != null ? "Preparing audio…" : "Export video ↓"}
+              </button>
             )}
             <small>
               9:16 · ~{estSeconds}s · {musicSrc && !muted ? track?.name || "Music" : "Wall replay"}

@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { downloadBoard } from "./lib/downloadBoard";
 import { paint, download, formatDate } from "./lib/art";
-import { score } from "./lib/soundscape.mjs";
+import { soundtrack, renderScore } from "./lib/soundscape.mjs";
 const handle = location.pathname.split("/")[2],
   publicLink = location.origin + "/w/" + handle;
 const key = "owner:" + handle;
@@ -496,6 +496,29 @@ function App() {
     },
     [track.src],
   );
+  // Only send a numeric seed to the worker. Changing tracks cancels old work.
+  useEffect(() => {
+    if (track.seed == null) return;
+    let worker;
+    const finishTrack = blob => {
+      const src = URL.createObjectURL(blob);
+      setTrack({ name: track.name, src });
+    };
+    const fallback = () => finishTrack(renderScore(track.name, track.seed));
+    try {
+      worker = new Worker("/score-worker.js");
+      worker.onmessage = event => finishTrack(event.data);
+      worker.onerror = fallback;
+      worker.postMessage(track);
+    } catch {
+      fallback();
+    }
+    return () => {
+      if (!worker) return;
+      worker.onmessage = worker.onerror = null;
+      worker.terminate();
+    };
+  }, [track]);
   const close = () => open(null);
   async function reload(silent = false) {
     try {
@@ -521,10 +544,7 @@ function App() {
           trackRestored.current = true;
           const savedTrack = localStorage.getItem("poster:track");
           if (savedTrack && ["Rain", "Lo-fi", "Chiptune"].includes(savedTrack))
-            setTrack({
-              name: savedTrack,
-              src: URL.createObjectURL(score(savedTrack, w.posts)),
-            });
+            setTrack(soundtrack(savedTrack, w.posts));
         }
         if (localStorage.getItem("new:" + handle)) {
           localStorage.removeItem("new:" + handle);

@@ -69,9 +69,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background-color: #090c16;
-  background-image: radial-gradient(#272c40 1px, transparent 1px);
-  background-size: 18px 18px;
+  background: #090c1622;
 }
 .ps-format,
 .ps-pages {

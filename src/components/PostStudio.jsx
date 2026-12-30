@@ -11,6 +11,7 @@ import { compose, packs } from "../lib/postTemplates.mjs";
 import { renderSlide, exportSlides } from "../lib/postRender";
 import {
   clamp,
+  samePreview,
   ratios,
   changeMode,
   resizePost,
@@ -84,32 +85,29 @@ async function readPhoto(file) {
     URL.revokeObjectURL(url);
   }
 }
-function Preview({ project, index = 0, width = 200 }) {
+const Preview = React.memo(function Preview({ project, index = 0, width = 200 }) {
   const ref = useRef();
   useEffect(() => {
-    let alive = true;
-    const out = document.createElement("canvas");
-    const frame = requestAnimationFrame(() =>
-      renderSlide(out, project, index, width)
+    const controller = new AbortController();
+    const { signal } = controller;
+    const frame = requestAnimationFrame(() => {
+      const canvas = ref.current;
+      if (!canvas) return;
+      renderSlide(canvas, project, index, width, signal)
         .then(() => {
-          if (!alive) return;
-          const c = ref.current;
-          c.width = out.width;
-          c.height = out.height;
-          c.getContext("2d").drawImage(out, 0, 0);
+          if (!signal.aborted) canvas.removeAttribute("aria-label");
         })
         .catch(() => {
-          if (alive)
-            ref.current.setAttribute("aria-label", "Preview unavailable");
-        }),
-    );
+          if (!signal.aborted) canvas.setAttribute("aria-label", "Preview unavailable");
+        });
+    });
     return () => {
-      alive = false;
+      controller.abort();
       cancelAnimationFrame(frame);
     };
   }, [project, index, width]);
   return <canvas ref={ref} style={{ aspectRatio: 1080 / project.height }} />;
-}
+}, samePreview);
 function Slider({ label, value, min = 0, max = 100, change }) {
   return (
     <label className="ps-range">

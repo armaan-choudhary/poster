@@ -1,11 +1,15 @@
 // Browser-local loop. Wall content determines the voicing and rhythm, without uploading memories.
-export function score(mode, posts) {
+export function soundtrack(name, posts) {
+  if (name === "Off") return { name, src: "" };
+  const seed = 1 + posts.reduce((n, p) => n + p.type.length * 7 + p.text.length, 0);
+  return { name, src: "", seed };
+}
+
+export function renderScore(mode, seed) {
   const rate = 22050,
     beat = mode === "Chiptune" ? 0.5 : 0.8;
   const count = Math.round(32 * rate * beat),
     samples = new Float32Array(count);
-  let seed =
-    1 + posts.reduce((n, p) => n + p.type.length * 7 + p.text.length, 0);
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296 - 0.5;
   const tau = Math.PI * 2;
@@ -109,4 +113,8 @@ export function score(mode, posts) {
     v.setInt16(44 + 2 * i, Math.tanh(n * 1.7) * 32767, true),
   );
   return new Blob([buffer], { type: "audio/wav" });
+}
+
+export function score(mode, posts) {
+  return renderScore(mode, soundtrack(mode, posts).seed);
 }

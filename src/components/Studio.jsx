@@ -323,9 +323,10 @@ function snapAngle(deg) {
 }
 
 function draw(canvas, layers, bg, height, images, grid, style, overlay, paper) {
-  canvas.width = 1080;
-  canvas.height = height;
+  if (canvas.width !== 1080) canvas.width = 1080;
+  if (canvas.height !== height) canvas.height = height;
   const g = canvas.getContext("2d");
+  g.save();
   g.fillStyle = bg;
   g.fillRect(0, 0, 1080, height);
   if(style==="Plain" && paper?.texture)
@@ -559,6 +560,7 @@ function draw(canvas, layers, bg, height, images, grid, style, overlay, paper) {
     }
     g.restore();
   }
+  g.restore();
   return { hitList, handleHit };
 }
 

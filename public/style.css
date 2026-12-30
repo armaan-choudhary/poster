@@ -365,7 +365,6 @@ dialog::backdrop {
     linear-gradient(rgb(5 7 17 / var(--dim)), rgb(5 7 17 / var(--dim))),
     var(--wallpaper);
   background-size: 384px auto;
-  background-position: var(--pan-x) var(--pan-y);
   image-rendering: pixelated;
 }
 .owner .card {

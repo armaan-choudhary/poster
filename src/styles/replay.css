@@ -1,14 +1,9 @@
 section.replay {
   color: #ffe9cb;
-  background:
-    radial-gradient(ellipse at 50% 40%, #29293b88, #10121df7 83%), #10121d;
-  background-image:
-    radial-gradient(#73738330 1px, transparent 1px),
-    linear-gradient(#10121de0, #10121df5), var(--wallpaper, none);
-  background-size:
-    20px 20px,
-    cover,
-    380px;
+  background: linear-gradient(rgb(5 7 17 / var(--dim, .2)), rgb(5 7 17 / var(--dim, .2))),
+    var(--wallpaper, var(--roofs, none)) #10121d;
+  background-size: 384px auto;
+  text-shadow: 0 2px 4px #050717;
   padding: max(14px, env(safe-area-inset-top)) 14px
     max(18px, env(safe-area-inset-bottom));
   gap: 10px;

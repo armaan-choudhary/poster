@@ -70,6 +70,23 @@ export default function Minimap({ boxes, items, view, size, jump, lines }) {
       }}
     >
       <title>Tap or drag to move around the wall</title>
+      <Markers {...{ lines, items, boxes, tx, ty, scale }} />
+      <rect
+        x={tx + x * scale}
+        y={ty + y * scale}
+        width={Math.max(2, w * scale)}
+        height={Math.max(2, h * scale)}
+        fill="#f17b4520"
+        stroke="#ff8447"
+        strokeWidth="1.8"
+      />
+    </svg>
+  );
+}
+
+const Markers = React.memo(function Markers({ lines, items, boxes, tx, ty, scale }) {
+  return (
+    <>
       <g transform={`translate(${tx},${ty}) scale(${scale})`}>
         {lines.map((line, i) => (
           <polyline
@@ -103,15 +120,6 @@ export default function Minimap({ boxes, items, view, size, jump, lines }) {
           />
         );
       })}
-      <rect
-        x={tx + x * scale}
-        y={ty + y * scale}
-        width={Math.max(2, w * scale)}
-        height={Math.max(2, h * scale)}
-        fill="#f17b4520"
-        stroke="#ff8447"
-        strokeWidth="1.8"
-      />
-    </svg>
+    </>
   );
-}
+});

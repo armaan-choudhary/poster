@@ -1,3 +1,4 @@
+import { slideLayers } from "./postProject.mjs";
 import { materials, paintTexture, sheetURL } from "./postTexture.mjs";
 import { loadStickers, drawSticker } from "./stickers.js";
 
@@ -325,21 +326,19 @@ function scrap(g, { scrap, color, w, h }) {
 
 // Drawing is synchronous once assets resolve, so previews can share one buffer.
 let scratch;
-export async function renderSlide(canvas, project, index, width = 1080) {
+export async function renderSlide(canvas, project, index, width = 1080, signal) {
   const request = {};
   requests.set(canvas, request);
   const start = index * 1080;
-  const layers = project.layers.filter((l) => {
-    if (l.page != null && l.page !== index) return false;
-    return Math.abs(l.x - start - 540) < 600 + Math.hypot(l.w, l.h) / 2;
-  });
+  const layers = slideLayers(project, index);
   const [assets, sheet] = await Promise.all([
     Promise.all(layers.map(load)),
     materials.includes(project.texture) ? load({ src: sheetURL }) : null,
   ]);
-  if (requests.get(canvas) !== request) return;
-  canvas.width = width;
-  canvas.height = Math.round((width * project.height) / 1080);
+  if (signal?.aborted || requests.get(canvas) !== request) return;
+  const height = Math.round((width * project.height) / 1080);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   const g = canvas.getContext("2d");
   g.fillStyle = project.bg;
   g.fillRect(0, 0, width, canvas.height);

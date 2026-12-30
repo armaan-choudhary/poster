@@ -27,7 +27,8 @@ createServer(async (req, res) => {
     return handler(req, res);
   }
   const file = url.pathname.slice(1);
-  const type = {
+  const type = /^media\/(?:[\w-]+\/)*[\w-]+\.webp$/.test(file) ? "image/webp" : {
+    "score-worker.js": "text/javascript",
     "app.js": "text/javascript",
     "post-textures.webp": "image/webp",
     "style.css": "text/css",

@@ -51,11 +51,12 @@ export default function Board({
   const cards = React.useMemo(() => boardCards(wall.posts, layout.positions, size, heights),
     [wall.posts, layout.positions, size, heights]);
   useLayoutEffect(() => { if (cardRef) cardRef.current = cards; }, [cards, cardRef]);
-  const labels = layout.labels || [];
-  const items = [...cards, ...layout.stickers, ...labels];
-  const byId = new Map(items.map((o) => [o.id, o])),
+  const labels = layout.labels || blank.labels;
+  const items = React.useMemo(() => [...cards, ...layout.stickers, ...labels],
+    [cards, layout.stickers, labels]);
+  const byId = React.useMemo(() => new Map(items.map((o) => [o.id, o])), [items]),
     active = byId.get(selected);
-  const front = Math.max(0, ...items.map((o) => o.z)) + 1;
+  const front = React.useMemo(() => Math.max(0, ...items.map((o) => o.z)) + 1, [items]);
   function center(o) {
     return {
       x: o.x + (o.p ? 120 : o.text !== undefined ? 110 : 44),
@@ -75,7 +76,20 @@ export default function Board({
       h = ((y - o.y) * c + (x - o.x) * s) * o.scale;
     return [x - w, y - h, x + w, y + h];
   }
-  const boxes = items.map(bounds);
+  const boxes = React.useMemo(() => {
+    const boxes = items.map(bounds);
+    for (const line of layout.lines) {
+      const xs = line.points.map((p) => p[0]),
+        ys = line.points.map((p) => p[1]);
+      boxes.push([
+        Math.min(...xs),
+        Math.min(...ys),
+        Math.max(...xs),
+        Math.max(...ys),
+      ]);
+    }
+    return boxes;
+  }, [items, heights, layout.lines]);
   const hints = edgeHints(boxes.slice(0, cards.length), view, size);
   const motion = useRef(null);
   function stopMotion() {
@@ -97,16 +111,6 @@ export default function Board({
     );
   }
 
-  for (const line of layout.lines) {
-    const xs = line.points.map((p) => p[0]),
-      ys = line.points.map((p) => p[1]);
-    boxes.push([
-      Math.min(...xs),
-      Math.min(...ys),
-      Math.max(...xs),
-      Math.max(...ys),
-    ]);
-  }
   function fit(smooth = false) {
     const { x, y } = viewport();
     navigate(
@@ -495,10 +499,116 @@ export default function Board({
     const p = viewport();
     setView((v) => zoomAt(v, p, p, f));
   }
+  // Camera frames only change the world transform. Keep event handlers
+  // pointed at the latest committed camera and layout.
+  const actions = useRef();
+  useLayoutEffect(() => { actions.current = { jump, tap, removeThread }; });
+  const content = React.useMemo(() => (
+    <>
+      <svg
+        className="pb-lines"
+        width="1"
+        height="1"
+        overflow="visible"
+        fill="none"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {layout.threads.map(({ a, b, color }, i) => {
+          if (!byId.has(a) || !byId.has(b)) return null;
+          const p = center(byId.get(a)),
+            q = center(byId.get(b));
+          return (
+            <path
+              key={i}
+              className={tool === "Thread" ? "pb-thread-hit" : ""}
+              d={`M${p.x} ${p.y} Q${(p.x + q.x) / 2} ${(p.y + q.y) / 2 + 60} ${q.x} ${q.y}`}
+              stroke={color}
+              onPointerDown={(e) => {
+                if (tool === "Thread") e.stopPropagation();
+              }}
+              onClick={(e) => {
+                if (tool === "Thread") {
+                  e.stopPropagation();
+                  actions.current.removeThread(i);
+                }
+              }}
+            />
+          );
+        })}
+      </svg>
+      {items.map((o) => (
+        <div
+          key={o.id}
+          className="pb-item"
+          role="button"
+          tabIndex={0}
+          data-item={o.id}
+          aria-pressed={selected === o.id}
+          onFocus={(e) => {
+            if (e.currentTarget.matches(":focus-visible")) actions.current.jump(center(o));
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              actions.current.tap(o);
+            }
+          }}
+          style={{
+            left: o.x,
+            top: o.y,
+            width: o.p ? 240 : o.text !== undefined ? "auto" : 88,
+            zIndex: o.z,
+            transform: `rotate(${o.angle}deg) scale(${o.scale})`,
+          }}
+        >
+          {o.p ? (
+            <>
+              <Card className="card" compact p={o.p} onError={onMediaError} />
+              {favorites?.has(o.id) && (
+                <span className="pb-star" aria-label="Starred">
+                  ★
+                </span>
+              )}
+            </>
+          ) : o.text !== undefined ? (
+            <div
+              className="pb-label"
+              style={{ background: o.color || "#f17b45", color: lettering(o.color || "#f17b45") }}
+            >
+              {o.text || "Label"}
+            </div>
+          ) : (
+            <Sticker symbol={o.symbol} />
+          )}
+        </div>
+      ))}
+      <svg
+        className="pb-lines"
+        style={{ zIndex: front }}
+        width="1"
+        height="1"
+        overflow="visible"
+        fill="none"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {layout.lines.map(({ points, color }, i) => (
+          <polyline
+            key={i}
+            points={[points[0], ...points].join(" ")}
+            stroke={color}
+          />
+        ))}
+      </svg>
+    </>
+  ), [layout.threads, layout.lines, items, heights, tool, selected, favorites, Card, onMediaError]);
   return (
     <main
       className="board pb"
-      style={{ "--pan-x": view.x + "px", "--pan-y": view.y + "px" }}
+      style={{ backgroundPosition: `${view.x}px ${view.y}px` }}
     >
       <div
         className="pb-stage"
@@ -516,104 +626,7 @@ export default function Board({
             transform: `translate(${view.x}px,${view.y}px) scale(${view.z})`,
           }}
         >
-          <svg
-            className="pb-lines"
-            width="1"
-            height="1"
-            overflow="visible"
-            fill="none"
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            {layout.threads.map(({ a, b, color }, i) => {
-              if (!byId.has(a) || !byId.has(b)) return null;
-              const p = center(byId.get(a)),
-                q = center(byId.get(b));
-              return (
-                <path
-                  key={i}
-                  className={tool === "Thread" ? "pb-thread-hit" : ""}
-                  d={`M${p.x} ${p.y} Q${(p.x + q.x) / 2} ${(p.y + q.y) / 2 + 60} ${q.x} ${q.y}`}
-                  stroke={color}
-                  onPointerDown={(e) => {
-                    if (tool === "Thread") e.stopPropagation();
-                  }}
-                  onClick={(e) => {
-                    if (tool === "Thread") {
-                      e.stopPropagation();
-                      removeThread(i);
-                    }
-                  }}
-                />
-              );
-            })}
-          </svg>
-          {items.map((o) => (
-            <div
-              key={o.id}
-              className="pb-item"
-              role="button"
-              tabIndex={0}
-              data-item={o.id}
-              aria-pressed={selected === o.id}
-              onFocus={(e) => {
-                if (e.currentTarget.matches(":focus-visible")) jump(center(o));
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  tap(o);
-                }
-              }}
-              style={{
-                left: o.x,
-                top: o.y,
-                width: o.p ? 240 : o.text !== undefined ? "auto" : 88,
-                zIndex: o.z,
-                transform: `rotate(${o.angle}deg) scale(${o.scale})`,
-              }}
-            >
-              {o.p ? (
-                <>
-                  <Card className="card" compact p={o.p} onError={onMediaError} />
-                  {favorites?.has(o.id) && (
-                    <span className="pb-star" aria-label="Starred">
-                      ★
-                    </span>
-                  )}
-                </>
-              ) : o.text !== undefined ? (
-                <div
-                  className="pb-label"
-                  style={{ background: o.color || "#f17b45", color: lettering(o.color || "#f17b45") }}
-                >
-                  {o.text || "Label"}
-                </div>
-              ) : (
-                <Sticker symbol={o.symbol} />
-              )}
-            </div>
-          ))}
-          <svg
-            className="pb-lines"
-            style={{ zIndex: front }}
-            width="1"
-            height="1"
-            overflow="visible"
-            fill="none"
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            {layout.lines.map(({ points, color }, i) => (
-              <polyline
-                key={i}
-                points={[points[0], ...points].join(" ")}
-                stroke={color}
-              />
-            ))}
-          </svg>
+          {content}
         </div>
       </div>
       {!items.length && !layout.lines.length && tool === "Move" && (

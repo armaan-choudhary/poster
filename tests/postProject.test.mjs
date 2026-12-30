@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resizePost,changeMode,removeSlide,hit,ratios} from "../src/lib/postProject.mjs";
+import {resizePost,changeMode,removeSlide,hit,ratios,samePreview} from "../src/lib/postProject.mjs";
 const project={height:1080,count:3,layers:[540,1080,2600].map(x=>({x,y:540,w:400,h:200}))};
 test("all ratios keep a centered layer and round trip without shrinking",()=>{
  for(const h of Object.values(ratios)){
@@ -21,4 +21,25 @@ test("hit testing follows rotated photos on either side of a seam",()=>{
  const photo=project.layers[1];
  assert.ok(hit(photo,910,540)&&hit(photo,1250,540));
  assert.equal(hit({...photo,angle:90},910,540),false);
+});
+
+test("a layer drag invalidates only its old and new slides, including seams", () => {
+  const changed = (layer) => {
+    const next = { ...project, layers: [project.layers[0], layer, project.layers[2]] };
+    return [0, 1, 2].filter(index => !samePreview({project,index}, {project:next,index}));
+  };
+  const seam = project.layers[1];
+  assert.deepEqual(changed(seam), []);
+  assert.deepEqual(changed({...seam, y: 120}), [0, 1]);
+  assert.deepEqual(changed({...seam, x: 2600}), [0, 1, 2]);
+});
+
+test("independent slides respect clipping and refresh for global paper edits", () => {
+  const a = { ...project, layers: [{ ...project.layers[1], page: 0 }] };
+  const b = { ...a, layers: [{ ...a.layers[0], y: 20 }] };
+  const preview = project => ({project, index: 1, width: 90});
+  assert.ok(samePreview(preview(a), preview(b)));
+  for (const patch of [{bg:"#ffeedd"}, {texture:"Grid"}, {strength:80}, {height:810}])
+    assert.ok(!samePreview(preview(a), preview({...a,...patch})));
+  assert.ok(!samePreview(preview(a), {...preview(a), width: 1080}));
 });
