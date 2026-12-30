@@ -126,6 +126,7 @@ import StudioFormatBar from "./studio/StudioFormatBar";
 import StudioPageStrip from "./studio/StudioPageStrip";
 import StudioProjectMenu from "./studio/StudioProjectMenu";
 import DraftsPanel from "./studio/DraftsPanel";
+import DrawPanel from "./studio/DrawPanel";
 import PostExportPopover from "./PostExportPopover";
 import {
   applyVibePreset,
@@ -3255,26 +3256,18 @@ export default function PostStudio({
           )}
 
           {tab === "Draw" && (
-            <>
-              <div className="guest ps-guest">
-                <Doodle key={project.id} media={drawing} set={draw} paper={/^#/.test(effectiveBg) ? effectiveBg : "#f6ead6"} />
-              </div>
-              <small>
-                Background matches your current slide for contrast. Exported stickers stay transparent.
-              </small>
-              <button
-                className="ps-cta"
-                disabled={!drawing.src}
-                onClick={() =>
-                  run(async () => {
-                    await addImage(drawing.src, "sticker", true);
-                    draw({});
-                  })
-                }
-              >
-                Add drawing as sticker
-              </button>
-            </>
+            <DrawPanel
+              project={project}
+              drawing={drawing}
+              setDrawing={draw}
+              effectiveBg={effectiveBg}
+              onAddDrawing={() =>
+                run(async () => {
+                  await addImage(drawing.src, "sticker", true);
+                  draw({});
+                })
+              }
+            />
           )}
 
           {tab === "Threads" && <StudioThreads model={threads} />}
