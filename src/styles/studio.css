@@ -568,7 +568,6 @@ dialog.studio-root::backdrop {
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 4px;
-  scrollbar-width: thin;
 }
 .igs-bg-strip button {
   flex: none;
@@ -963,5 +962,29 @@ dialog.studio-root::backdrop {
     max-width: none;
     padding: max(6px, env(safe-area-inset-top)) 6px 6px;
     gap: 6px;
+  }
+}
+
+/* Keep swipe strips free of chrome without disabling native scrolling. */
+.studio-root * {
+  scrollbar-width: none;
+}
+.studio-root *::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+@media (min-width: 901px) and (pointer: fine) {
+  .studio-root :is(.igs-sheet, .igs-text-overlay, textarea, .ps-panel, .ps-area) {
+    scrollbar-width: thin;
+    scrollbar-color: #515978 transparent;
+  }
+  .studio-root :is(.igs-sheet, .igs-text-overlay, textarea, .ps-panel, .ps-area)::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .studio-root *::-webkit-scrollbar-thumb {
+    background: #515978;
+    border-radius: 3px;
   }
 }

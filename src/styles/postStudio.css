@@ -91,7 +91,6 @@
   min-height: 0;
   display: flex;
   align-items: safe center;
-  scrollbar-width: thin;
   overscroll-behavior: contain;
 }
 .ps-track {
@@ -143,7 +142,6 @@
 .ps .ps-pages {
   overflow-x: auto;
   justify-content: safe center;
-  scrollbar-width: thin;
 }
 .ps .ps-pages button {
   display: flex;
@@ -164,7 +162,6 @@
   flex-direction: column;
   gap: 8px;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .ps-tools {
   grid-area: tools;
@@ -432,7 +429,6 @@
   .ps-finishes {
     display: flex;
     overflow-x: auto;
-    scrollbar-width: thin;
   }
   .studio-root .ps-finishes button {
     flex: 0 0 66px;
