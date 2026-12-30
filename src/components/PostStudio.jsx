@@ -48,6 +48,7 @@ import {
 import { extractImagePalette, loadVibes, saveVibes, splitPanorama } from "../lib/postExtras";
 import { inviteLink } from "../lib/links.mjs";
 import IgPreviewModal from "./IgPreviewModal";
+import YearlyDumpModal from "./YearlyDumpModal";
 import {
   MAX_SLIDES,
   alignLayer,
@@ -335,6 +336,7 @@ export default function PostStudio({
     [overTrash, setOverTrash] = useState(false),
     [dropActive, setDropActive] = useState(false),
     [igPreview, setIgPreview] = useState(false),
+    [yearlyOpen, setYearlyOpen] = useState(false),
     [inlineEdit, setInlineEdit] = useState(false),
     [vibes, setVibes] = useState(loadVibes),
     [extractedPalette, setExtractedPalette] = useState([]),
@@ -757,6 +759,32 @@ export default function PostStudio({
       return;
     }
     if (images.length === 1) {
+      // If dropped directly over an empty photo slot (e.g. Yearly Dump), fill it in place.
+      if (dropPos) {
+        const emptySlot = [...layers]
+          .reverse()
+          .find(
+            (o) =>
+              o.type === "photo" &&
+              !o.src &&
+              !o.hidden &&
+              !o.locked &&
+              (o.page == null || o.page === pageOf(dropPos.x, count)) &&
+              hit(o, dropPos.x, dropPos.y),
+          );
+        if (emptySlot) {
+          edit({
+            layers: layers.map((o) =>
+              o.id === emptySlot.id
+                ? { ...o, src: images[0], example: false, zoom: 1, panX: 0, panY: 0 }
+                : o,
+            ),
+          });
+          select(emptySlot.id);
+          note("Photo placed in frame!");
+          return;
+        }
+      }
       await addImage(images[0], "photo", false, dropPos);
       return;
     }
@@ -2507,9 +2535,11 @@ export default function PostStudio({
                     </button>
                   </div>
                   <div className="ps-row">
+                    <button className="ps-cta" onClick={() => setYearlyOpen(true)}>
+                      Yearly dump
+                    </button>
                     {handle && (
                       <button
-                        className="ps-cta"
                         onClick={() => {
                           if (
                             layers.length > 0 &&
@@ -2524,7 +2554,7 @@ export default function PostStudio({
                           note(`Built ${recap.count}-slide wall recap!`);
                         }}
                       >
-                        Auto wall recap
+                        Wall recap
                       </button>
                     )}
                     {count > 1 && !independent && (
@@ -3503,6 +3533,27 @@ export default function PostStudio({
           handle={handle}
           caption={captionDraft || buildCaption(project, posts, handle).caption}
           onClose={() => setIgPreview(false)}
+        />
+      )}
+      {yearlyOpen && (
+        <YearlyDumpModal
+          posts={posts}
+          handle={handle || ""}
+          inviteUrl={handle ? inviteLink(location.origin + "/w/" + handle) : ""}
+          height={height}
+          onClose={() => setYearlyOpen(false)}
+          onCreate={(draft) => {
+            setYearlyOpen(false);
+            if (
+              layers.length > 0 &&
+              !project.demo &&
+              !window.confirm("Replace your current draft with this yearly dump timeline? (You can Undo afterward.)")
+            )
+              return;
+            edit(draft);
+            navigate(0);
+            note(`Created ${draft.count}-slide ${draft.name}! Drop photos onto any month.`);
+          }}
         />
       )}
       {(status || busy || saved.startsWith("Save failed")) && (

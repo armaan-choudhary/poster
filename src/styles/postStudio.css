@@ -1616,3 +1616,122 @@ dialog.igp-dialog::backdrop {
   background: #f68449;
   color: #16111c;
 }
+
+/* Yearly Dump timeline generator modal */
+dialog.yd-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 440px);
+  max-height: 92dvh;
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+  border: 2px solid #38415c;
+  border-radius: 16px;
+  background: #0f1322;
+  color: #ffe9cb;
+  padding: 18px;
+  font-family: "Pixelify Sans", monospace;
+}
+
+dialog.yd-dialog:not([open]) {
+  display: none;
+}
+
+dialog.yd-dialog::backdrop {
+  background: #04050be8;
+}
+
+.yd-head,
+.yd-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.yd-head strong {
+  font-size: 20px;
+}
+
+.yd-field {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.yd-field select {
+  width: 100%;
+  min-height: 38px;
+  border-radius: 8px;
+  border: 1px solid #42495f;
+  background: #1b2031;
+  color: #ffe9cb;
+  padding: 6px 10px;
+  font: inherit;
+}
+
+.yd-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.yd-pills button,
+.yd-head button,
+.yd-actions button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #42495f;
+  background: #1b2031;
+  color: #ffe9cb;
+  font: 600 13.5px "Pixelify Sans", monospace;
+  cursor: pointer;
+}
+
+.yd-pills button[aria-pressed="true"],
+.yd-actions button.ps-cta {
+  background: #f68449;
+  color: #16111c;
+  border-color: #ffb380;
+}
+
+.yd-checks {
+  display: grid;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.yd-checks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.yd-checks input[type="checkbox"] {
+  accent-color: #f68449;
+  width: 16px;
+  height: 16px;
+}
+
+.yd-summary {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #181e30;
+  border: 1px solid #30374e;
+  display: grid;
+  gap: 2px;
+}
+
+.yd-summary small {
+  color: #b6b9cc;
+}
+
+.yd-actions button {
+  flex: 1;
+}
