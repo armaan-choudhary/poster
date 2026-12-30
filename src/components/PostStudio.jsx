@@ -22,10 +22,24 @@ import {
 } from "../lib/postTemplates.mjs";
 import {
   drawScrapPreview,
+  exportCarouselVideo,
   exportSlides,
   photoFilters,
   renderSlide,
 } from "../lib/postRender";
+import {
+  applyVibePreset,
+  autoSeamAccents,
+  buildCaption,
+  buildRecapCarousel,
+  createVibePreset,
+  findSpacingGuides,
+  parseProject,
+  serializeProject,
+} from "../lib/postStudioExtras.mjs";
+import { extractImagePalette, loadVibes, saveVibes, splitPanorama } from "../lib/postExtras";
+import { inviteLink } from "../lib/links.mjs";
+import IgPreviewModal from "./IgPreviewModal";
 import {
   MAX_SLIDES,
   alignLayer,
@@ -256,6 +270,8 @@ export default function PostStudio({
     file = useRef(),
     cameraInput = useRef(),
     backdropFile = useRef(),
+    panoFile = useRef(),
+    importFile = useRef(),
     action = useRef(),
     drag = useRef(),
     trashRef = useRef(),
@@ -297,6 +313,12 @@ export default function PostStudio({
     [hud, setHud] = useState(""),
     [overTrash, setOverTrash] = useState(false),
     [dropActive, setDropActive] = useState(false),
+    [igPreview, setIgPreview] = useState(false),
+    [inlineEdit, setInlineEdit] = useState(false),
+    [vibes, setVibes] = useState(loadVibes),
+    [extractedPalette, setExtractedPalette] = useState([]),
+    [captionDraft, setCaptionDraft] = useState(""),
+    [panoSlices, setPanoSlices] = useState(3),
     [busy, wait] = useState(false),
     [progress, setProgress] = useState(""),
     [loaded, ready] = useState(false),
@@ -887,10 +909,15 @@ export default function PostStudio({
         let ny = clamp(l.y + p.y - d.point.y, 0, height);
         const slideIndex = pageOf(nx, count);
         const centerX = slideIndex * 1080 + 540;
-        const snapX = Math.abs(nx - centerX) < 18;
-        const snapY = Math.abs(ny - height / 2) < 18;
-        if (snapX) nx = centerX;
-        if (snapY) ny = height / 2;
+        let snapX = Math.abs(nx - centerX) < 18 ? centerX : null;
+        let snapY = Math.abs(ny - height / 2) < 18 ? height / 2 : null;
+        if (snapX == null || snapY == null) {
+          const sibling = findSpacingGuides({ ...l, x: nx, y: ny }, d.before.layers, count, 10);
+          if (snapX == null && sibling.snapX != null) snapX = sibling.snapX;
+          if (snapY == null && sibling.snapY != null) snapY = sibling.snapY;
+        }
+        if (snapX != null) nx = snapX;
+        if (snapY != null) ny = snapY;
         setSnapGuide({ x: snapX, y: snapY, angle: null });
         setOverTrash(isOverTrash(e.clientX, e.clientY));
         d.layer = { ...l, x: nx, y: ny };
@@ -964,7 +991,7 @@ export default function PostStudio({
       lastTap.current = { time: isDouble ? 0 : now, id: isDouble ? null : d.layer.id };
       show("Edit");
       if (isDouble && d.layer.type === "text") {
-        setTimeout(() => textAreaRef.current?.focus(), 40);
+        setInlineEdit(true);
       } else if (isDouble && d.layer.type === "photo") {
         openFile("replace");
       }
@@ -1366,6 +1393,68 @@ export default function PostStudio({
               Share ↗
             </button>
           </div>
+          <div className="ps-row">
+            <button
+              disabled={busy}
+              onClick={() => {
+                setExportOpen(false);
+                setIgPreview(true);
+              }}
+            >
+              IG preview
+            </button>
+            <button
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  const res = await exportCarouselVideo(project, {
+                    onProgress: (msg) => setProgress(msg),
+                  });
+                  setExportOpen(false);
+                  note(`${res.filename} ready`);
+                })
+              }
+            >
+              Export video
+            </button>
+          </div>
+          <div className="ps-caption-box">
+            <div className="ps-row">
+              <small>Caption &amp; alt text</small>
+              <div className="ps-space" />
+              <button
+                onClick={() => {
+                  const gen = buildCaption(project, posts, handle);
+                  setCaptionDraft(gen.caption);
+                  navigator.clipboard?.writeText(gen.caption).then(
+                    () => note("Caption copied!"),
+                    () => note("Caption generated below."),
+                  );
+                }}
+              >
+                Copy caption
+              </button>
+              <button
+                onClick={() => {
+                  const gen = buildCaption(project, posts, handle);
+                  navigator.clipboard?.writeText(gen.altText).then(
+                    () => note("Alt text copied!"),
+                    () => note(gen.altText),
+                  );
+                }}
+              >
+                Alt
+              </button>
+            </div>
+            {captionDraft && (
+              <textarea
+                rows={3}
+                aria-label="Generated caption"
+                value={captionDraft}
+                onChange={(e) => setCaptionDraft(e.target.value)}
+              />
+            )}
+          </div>
         </div>
       )}
 
@@ -1522,18 +1611,55 @@ export default function PostStudio({
                 </div>
               ))}
 
-              {snapGuide.x && (
+              {snapGuide.x !== false && snapGuide.x != null && (
                 <div
                   className="ps-guide-x"
-                  style={{ left: (page * 1080 + 540) * factor }}
+                  style={{
+                    left:
+                      (typeof snapGuide.x === "number"
+                        ? snapGuide.x
+                        : page * 1080 + 540) * factor,
+                  }}
                   aria-hidden="true"
                 />
               )}
-              {snapGuide.y && (
+              {snapGuide.y !== false && snapGuide.y != null && (
                 <div
                   className="ps-guide-y"
-                  style={{ top: (height / 2) * factor }}
+                  style={{
+                    top:
+                      (typeof snapGuide.y === "number" ? snapGuide.y : height / 2) *
+                      factor,
+                  }}
                   aria-hidden="true"
+                />
+              )}
+
+              {inlineEdit && active && active.type === "text" && (
+                <textarea
+                  autoFocus
+                  className="ps-inline-editor"
+                  aria-label="Edit text directly on slide"
+                  value={active.text}
+                  onChange={(e) => patch({ text: e.target.value }, "text")}
+                  onBlur={() => setInlineEdit(false)}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === "Escape") setInlineEdit(false);
+                  }}
+                  style={{
+                    left: active.x * factor,
+                    top: active.y * factor,
+                    width: Math.max(120, active.w * factor),
+                    minHeight: Math.max(44, active.h * factor),
+                    transform:
+                      "translate(-50%,-50%) rotate(" + (active.angle || 0) + "deg)",
+                    fontFamily: active.font || "sans-serif",
+                    textAlign: active.align || "center",
+                    fontWeight: active.bold ? 700 : 500,
+                    fontStyle: active.italic ? "italic" : "normal",
+                    color: active.color || "#faf3df",
+                  }}
                 />
               )}
 
@@ -1748,6 +1874,96 @@ export default function PostStudio({
               >
                 + New post
               </button>
+              <div className="ps-row">
+                <button
+                  onClick={() => {
+                    const blob = new Blob([serializeProject(project)], {
+                      type: "application/json",
+                    });
+                    const link = document.createElement("a");
+                    link.href = URL.createObjectURL(blob);
+                    link.download = `${(project.name || "poster").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "poster"}.poster.json`;
+                    link.click();
+                    setTimeout(() => URL.revokeObjectURL(link.href), 15000);
+                    note("Backup downloaded.");
+                  }}
+                >
+                  Export JSON
+                </button>
+                <button onClick={() => importFile.current.click()}>
+                  Import JSON
+                </button>
+              </div>
+              <div className="ps-snapshots">
+                <div className="ps-row">
+                  <b>Snapshots</b>
+                  <div className="ps-space" />
+                  <button
+                    onClick={() => {
+                      const label = window.prompt(
+                        "Snapshot name:",
+                        `Checkpoint ${(project.snapshots?.length || 0) + 1}`,
+                      );
+                      if (!label) return;
+                      const snap = {
+                        id: uid(),
+                        name: label.slice(0, 36),
+                        at: Date.now(),
+                        layers: project.layers,
+                        bg: project.bg,
+                        slideBg: project.slideBg,
+                        texture: project.texture,
+                        strength: project.strength,
+                        overlays: project.overlays,
+                        count: project.count,
+                        height: project.height,
+                        independent: project.independent,
+                        threads: project.threads,
+                      };
+                      edit({ snapshots: [snap, ...(project.snapshots || [])].slice(0, 12) });
+                      note(`Saved "${snap.name}".`);
+                    }}
+                  >
+                    + Save
+                  </button>
+                </div>
+                {(project.snapshots || []).map((s) => (
+                  <div className="ps-snap-row" key={s.id}>
+                    <button
+                      onClick={() => {
+                        edit({
+                          layers: s.layers,
+                          bg: s.bg,
+                          slideBg: s.slideBg,
+                          texture: s.texture,
+                          strength: s.strength,
+                          overlays: s.overlays,
+                          count: s.count,
+                          height: s.height,
+                          independent: s.independent,
+                          threads: s.threads,
+                        });
+                        go(0);
+                        select(null);
+                        note(`Restored "${s.name}".`);
+                      }}
+                    >
+                      {s.name} · {relativeTime(s.at)}
+                    </button>
+                    <button
+                      className="ps-mini-btn is-danger"
+                      aria-label="Delete snapshot"
+                      onClick={() =>
+                        edit({
+                          snapshots: (project.snapshots || []).filter((x) => x.id !== s.id),
+                        })
+                      }
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
               <input
                 aria-label="Search drafts"
                 placeholder="Search drafts…"
@@ -1917,6 +2133,73 @@ export default function PostStudio({
                       }
                     }}
                   />
+                  <b>Film overlays</b>
+                  <div className="ps-row" role="group" aria-label="Film overlays">
+                    {[
+                      ["leak", "Light leak"],
+                      ["dust", "Film dust"],
+                      ["halftone", "Halftone"],
+                    ].map(([key, lbl]) => (
+                      <button
+                        key={key}
+                        aria-pressed={!!project.overlays?.[key]}
+                        onClick={() =>
+                          edit({
+                            overlays: {
+                              ...(project.overlays || {}),
+                              [key]: !project.overlays?.[key],
+                            },
+                          })
+                        }
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="ps-row">
+                    <b>Saved vibes</b>
+                    <div className="ps-space" />
+                    <button
+                      onClick={() => {
+                        const name = window.prompt("Name this vibe preset:", pack);
+                        if (!name) return;
+                        const next = [createVibePreset(project, name), ...vibes].slice(0, 20);
+                        setVibes(next);
+                        saveVibes(next);
+                        note(`Saved vibe "${name}".`);
+                      }}
+                    >
+                      + Save current
+                    </button>
+                  </div>
+                  {vibes.length > 0 && (
+                    <div className="ps-vibes">
+                      {vibes.map((v) => (
+                        <div className="ps-vibe-item" key={v.id}>
+                          <button
+                            onClick={() => {
+                              edit(applyVibePreset(project, v));
+                              note(`Applied "${v.name}".`);
+                            }}
+                          >
+                            <i style={{ background: v.bg }} aria-hidden="true" />
+                            <span>{v.name}</span>
+                          </button>
+                          <button
+                            className="ps-mini-btn is-danger"
+                            aria-label={"Delete vibe " + v.name}
+                            onClick={() => {
+                              const next = vibes.filter((x) => x.id !== v.id);
+                              setVibes(next);
+                              saveVibes(next);
+                            }}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </>
               ) : designTab === "Backdrops" ? (
                 <>
@@ -2057,6 +2340,38 @@ export default function PostStudio({
                       Apply style only
                     </button>
                   </div>
+                  <div className="ps-row">
+                    {handle && (
+                      <button
+                        className="ps-cta"
+                        onClick={() => {
+                          if (
+                            layers.length > 0 &&
+                            !project.demo &&
+                            !window.confirm("Generate a Wall Recap carousel? This replaces the current draft.")
+                          )
+                            return;
+                          const url = inviteLink(location.origin + "/w/" + handle);
+                          const recap = buildRecapCarousel(posts, handle, url, height, uid);
+                          edit(recap);
+                          navigate(0);
+                          note(`Built ${recap.count}-slide wall recap!`);
+                        }}
+                      >
+                        Auto wall recap
+                      </button>
+                    )}
+                    {count > 1 && !independent && (
+                      <button
+                        onClick={() => {
+                          edit(autoSeamAccents(project, "#f68449", uid));
+                          note("Added accents across slide seams.");
+                        }}
+                      >
+                        Seam accents
+                      </button>
+                    )}
+                  </div>
                   <small>
                     Templates rebuild the layout from your photos. Double-tap any photo to replace it. Variation updates the active theme style immediately.
                   </small>
@@ -2075,6 +2390,41 @@ export default function PostStudio({
                   Camera
                 </button>
               </div>
+              <div className="ps-row">
+                <button onClick={() => panoFile.current.click()}>
+                  Split panorama ({panoSlices})
+                </button>
+                <select
+                  aria-label="Panorama slices"
+                  value={panoSlices}
+                  onChange={(e) => setPanoSlices(+e.target.value)}
+                >
+                  {[2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n} slides
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {handle && (
+                <button
+                  onClick={() => {
+                    const url = inviteLink(location.origin + "/w/" + handle);
+                    insert({
+                      type: "qr",
+                      url,
+                      w: 420,
+                      h: 420,
+                      bg: "#ffe9cb",
+                      fg: "#101421",
+                      shadow: true,
+                    });
+                    note("Added guest invite QR card.");
+                  }}
+                >
+                  + Invite QR code
+                </button>
+              )}
               <button
                 disabled={!photos.length}
                 onClick={() => {
@@ -2139,6 +2489,25 @@ export default function PostStudio({
                         onClick={() => run(() => inboxPhotoOnly(p))}
                       >
                         Image only
+                      </button>
+                    )}
+                    {p.type === "Voice" && (
+                      <button
+                        className="ps-mem-sub"
+                        onClick={() =>
+                          insert({
+                            type: "cassette",
+                            w: 760,
+                            h: 380,
+                            title: (p.text || "Voice memo").slice(0, 42),
+                            author: p.author || "Anonymous",
+                            seconds: Number(p.seconds) || 0,
+                            accent: "#f68449",
+                            shadow: true,
+                          })
+                        }
+                      >
+                        Cassette card
                       </button>
                     )}
                   </div>
@@ -2488,14 +2857,45 @@ export default function PostStudio({
               )}
 
               {active.type === "photo" && (
-                <div className="ps-row">
-                  <button className="ps-cta" onClick={() => openFile("replace")}>
-                    Replace photo
-                  </button>
-                  <button disabled={!active.src} onClick={() => cutout(active.src)}>
-                    Make sticker
-                  </button>
-                </div>
+                <>
+                  <div className="ps-row">
+                    <button className="ps-cta" onClick={() => openFile("replace")}>
+                      Replace photo
+                    </button>
+                    <button disabled={!active.src} onClick={() => cutout(active.src)}>
+                      Make sticker
+                    </button>
+                  </div>
+                  {active.src && (
+                    <div className="ps-row">
+                      <button
+                        onClick={() =>
+                          run(async () => {
+                            const cols = await extractImagePalette(active.src, 5);
+                            setExtractedPalette(cols);
+                            note("Palette extracted — tap a color to apply as paper.");
+                          })
+                        }
+                      >
+                        Palette from photo
+                      </button>
+                    </div>
+                  )}
+                  {extractedPalette.length > 0 && (
+                    <div className="ps-swatches" role="group" aria-label="Extracted photo palette">
+                      {extractedPalette.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          title={`Set paper to ${c}`}
+                          aria-label={`Set paper to ${c}`}
+                          style={{ background: c }}
+                          onClick={() => edit({ bg: c })}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
 
               {active.type === "scrap" && (
@@ -2506,6 +2906,19 @@ export default function PostStudio({
                     value={active.color}
                     onChange={(c) => patch({ color: c })}
                   />
+                  {active.scrap === "Tape" && (
+                    <div className="ps-row" role="group" aria-label="Washi tape pattern">
+                      {["stripes", "dots", "grid", "gingham", "hearts"].map((pat) => (
+                        <button
+                          key={pat}
+                          aria-pressed={(active.pattern || "stripes") === pat}
+                          onClick={() => patch({ pattern: pat })}
+                        >
+                          {pat[0].toUpperCase() + pat.slice(1)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {active.scrap === "Ticket" && (
                     <label className="ps-choice">
                       <span>Ticket text</span>
@@ -2589,6 +3002,13 @@ export default function PostStudio({
               />
               {slider("Rotate", "angle", 0, -180, 180, 1, "°")}
               {slider("Opacity", "opacity", 100, 0, 100, 1, "%")}
+              {choice("Blend", "blend", [
+                "source-over",
+                "multiply",
+                "screen",
+                "overlay",
+                "soft-light",
+              ])}
               <div className="ps-row">
                 <button
                   aria-pressed={!!active.flip}
@@ -2641,7 +3061,16 @@ export default function PostStudio({
               {active.type === "photo" && (
                 <>
                   {choice("Frame", "frame", ["None", "White", "Polaroid", "Film"])}
-                  {choice("Shape", "mask", ["None", "Oval", "Torn", "Arch"])}
+                  {choice("Shape", "mask", [
+                    "None",
+                    "Oval",
+                    "Pill",
+                    "Arch",
+                    "Torn",
+                    "Heart",
+                    "Star",
+                    "Blob",
+                  ])}
                   <div className="ps-row">
                     <button
                       aria-pressed={(active.fit || "cover") === "cover"}
@@ -2743,6 +3172,55 @@ export default function PostStudio({
         accept="image/*"
         onChange={uploadBackdrop}
       />
+      <input
+        type="file"
+        ref={panoFile}
+        hidden
+        accept="image/*"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          run(async () => {
+            const src = await readPhoto(f);
+            const sliced = await splitPanorama(src, panoSlices, height, uid);
+            edit({
+              count: Math.max(count, panoSlices),
+              independent: false,
+              layers: [...sliced, ...layers],
+            });
+            navigate(0);
+            note(`Split panorama across ${panoSlices} seamless slides!`);
+          });
+        }}
+      />
+      <input
+        type="file"
+        ref={importFile}
+        hidden
+        accept=".json,application/json"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          run(async () => {
+            const txt = await f.text();
+            const imported = parseProject(txt);
+            await openProject(imported);
+            await persist(imported);
+            await refreshDrafts();
+            note(`Imported "${imported.name}".`);
+          });
+        }}
+      />
+      {igPreview && (
+        <IgPreviewModal
+          project={project}
+          handle={handle}
+          caption={captionDraft || buildCaption(project, posts, handle).caption}
+          onClose={() => setIgPreview(false)}
+        />
+      )}
       {(status || busy || saved.startsWith("Save failed")) && (
         <div role="status" className="ps-notice">
           {busy ? progress || "Working…" : status || saved}

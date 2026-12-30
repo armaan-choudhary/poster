@@ -1,0 +1,468 @@
+import { MAX_SLIDES, clamp, isDarkColor, pageOf, ratios } from "./postProject.mjs";
+
+function rgbToHex(r, g, b) {
+  const h = (n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, "0");
+  return "#" + h(r) + h(g) + h(b);
+}
+
+function colorDistSq(a, b) {
+  return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+}
+
+/**
+ * Pure k-means palette extractor on an RGBA pixel array.
+ * Returns up to `count` distinct hex colors ordered from most dominant to least.
+ */
+export function extractPaletteFromPixels(rgba, count = 5) {
+  const samples = [];
+  const stride = Math.max(4, Math.floor(rgba.length / 4 / 800) * 4);
+  for (let i = 0; i < rgba.length; i += stride) {
+    if (rgba[i + 3] < 180) continue;
+    samples.push([rgba[i], rgba[i + 1], rgba[i + 2]]);
+  }
+  if (!samples.length) return ["#f6ead6", "#1c1824", "#f68449", "#9edbc5", "#b9a3ed"].slice(0, count);
+
+  const k = Math.min(count, samples.length);
+  // Spread initial centroids evenly across the sample list for deterministic output.
+  const centroids = Array.from({ length: k }, (_, idx) => {
+    const pick = samples[Math.floor((idx * samples.length) / k)];
+    return [pick[0], pick[1], pick[2]];
+  });
+
+  for (let iter = 0; iter < 6; iter++) {
+    const sums = Array.from({ length: k }, () => [0, 0, 0, 0]);
+    for (const px of samples) {
+      let best = 0, bestD = Infinity;
+      for (let c = 0; c < k; c++) {
+        const d = colorDistSq(px, centroids[c]);
+        if (d < bestD) {
+          bestD = d;
+          best = c;
+        }
+      }
+      sums[best][0] += px[0];
+      sums[best][1] += px[1];
+      sums[best][2] += px[2];
+      sums[best][3] += 1;
+    }
+    for (let c = 0; c < k; c++) {
+      if (!sums[c][3]) continue;
+      centroids[c] = [
+        sums[c][0] / sums[c][3],
+        sums[c][1] / sums[c][3],
+        sums[c][2] / sums[c][3],
+      ];
+    }
+  }
+
+  // Rank clusters by population, deduplicating very close shades.
+  const pops = Array(k).fill(0);
+  for (const px of samples) {
+    let best = 0, bestD = Infinity;
+    for (let c = 0; c < k; c++) {
+      const d = colorDistSq(px, centroids[c]);
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    pops[best]++;
+  }
+  const ranked = centroids
+    .map((rgb, i) => ({ rgb, pop: pops[i] }))
+    .sort((a, b) => b.pop - a.pop);
+
+  const unique = [];
+  for (const entry of ranked) {
+    if (unique.every((u) => colorDistSq(u, entry.rgb) > 480)) {
+      unique.push(entry.rgb);
+    }
+  }
+  return unique.map(([r, g, b]) => rgbToHex(r, g, b));
+}
+
+export function buildCaption(project, posts = [], handle = "") {
+  const title = (project.name || "").trim();
+  const lines = [];
+  if (title && title !== "Untitled post") lines.push(title);
+
+  const authors = [
+    ...new Set(
+      posts
+        .map((p) => (p.author || "").trim())
+        .filter((a) => a && a.toLowerCase() !== "anonymous"),
+    ),
+  ];
+  const photoCount = project.layers.filter((l) => l.type === "photo" && !l.hidden && !l.example).length;
+  const textSnippets = project.layers
+    .filter((l) => l.type === "text" && !l.hidden && (l.text || "").trim())
+    .map((l) => l.text.trim().replace(/\s+/g, " "))
+    .slice(0, 3);
+
+  if (textSnippets.length && !lines.length) {
+    lines.push(textSnippets[0]);
+  }
+  if (authors.length) {
+    lines.push(`Memories from ${authors.slice(0, 6).join(", ")}${authors.length > 6 ? ` & ${authors.length - 6} more` : ""}.`);
+  }
+  if (handle) {
+    lines.push(`Made with Poster · @${handle}`);
+  } else {
+    lines.push("Made with Poster");
+  }
+
+  const altParts = [
+    `${project.count}-slide ${project.count === 1 ? "collage" : "carousel"}`,
+  ];
+  if (photoCount) altParts.push(`${photoCount} photo${photoCount === 1 ? "" : "s"}`);
+  if (textSnippets.length) altParts.push(`reading "${textSnippets.join(" · ")}"`);
+  if (handle) altParts.push(`from @${handle}'s memory wall`);
+
+  return {
+    caption: lines.join("\n\n"),
+    altText: altParts.join(", ") + ".",
+  };
+}
+
+export function autoSeamAccents(project, accentColor = "#f68449", makeId = () => crypto.randomUUID()) {
+  if (project.count < 2 || project.independent) return project;
+  const kinds = [
+    { scrap: "Tape", w: 210, h: 52, color: "#f8e9ad", pattern: "stripes", angle: -11 },
+    { scrap: "Star", w: 138, h: 138, color: accentColor, angle: 14 },
+    { scrap: "Stamp", w: 150, h: 175, color: "#f4d3b8", angle: 9 },
+    { scrap: "Arrow", w: 185, h: 86, color: accentColor, angle: -4 },
+  ];
+  const existing = project.layers.filter((l) => !l.autoSeam);
+  const added = [];
+  for (let i = 1; i < project.count; i++) {
+    const pick = kinds[(i - 1) % kinds.length];
+    const yFrac = i % 2 === 1 ? 0.82 : 0.18;
+    added.push({
+      id: makeId(),
+      type: "scrap",
+      autoSeam: true,
+      x: i * 1080,
+      y: Math.round(project.height * yFrac),
+      w: pick.w,
+      h: pick.h,
+      angle: pick.angle,
+      opacity: pick.scrap === "Tape" ? 88 : 96,
+      shadow: pick.scrap !== "Arrow",
+      scrap: pick.scrap,
+      color: pick.color,
+      pattern: pick.pattern,
+    });
+  }
+  return { ...project, layers: [...existing, ...added] };
+}
+
+export function buildRecapCarousel(
+  posts = [],
+  handle = "poster",
+  inviteUrl = "",
+  height = 1350,
+  makeId = () => crypto.randomUUID(),
+) {
+  const safePosts = posts.slice(0, 12);
+  const perSlide = 2;
+  const bodySlides = Math.ceil(safePosts.length / perSlide);
+  const totalSlides = clamp(1 + bodySlides + (inviteUrl ? 1 : 0), 2, MAX_SLIDES);
+  const bg = "#171928";
+  const layers = [];
+  const push = (page, obj) =>
+    layers.push({
+      id: makeId(),
+      angle: 0,
+      opacity: 100,
+      shadow: false,
+      x: page * 1080 + 540,
+      y: height / 2,
+      page,
+      ...obj,
+    });
+
+  // Slide 0: Cover slide
+  push(0, {
+    type: "text",
+    text: "@" + handle,
+    font: "monospace",
+    color: "#f68449",
+    w: 760,
+    h: 72,
+    y: height * 0.24,
+    letterSpacing: 4,
+  });
+  push(0, {
+    type: "text",
+    text: "Wall\nin rewind",
+    font: "Pixelify Sans",
+    color: "#faf3df",
+    w: 880,
+    h: height * 0.28,
+    y: height * 0.44,
+    bold: true,
+    shadow: true,
+    lineHeight: 1.05,
+  });
+  push(0, {
+    type: "text",
+    text: `${posts.length} ${posts.length === 1 ? "memory" : "memories"} saved`,
+    font: "Georgia",
+    italic: true,
+    color: "#9edbc5",
+    w: 720,
+    h: 82,
+    y: height * 0.67,
+  });
+  push(0, {
+    type: "scrap",
+    scrap: "Arrow",
+    color: "#f68449",
+    w: 190,
+    h: 88,
+    x: 840,
+    y: height * 0.84,
+  });
+
+  // Memory slides
+  for (let s = 0; s < bodySlides; s++) {
+    const page = 1 + s;
+    const chunk = safePosts.slice(s * perSlide, s * perSlide + perSlide);
+    push(page, {
+      type: "text",
+      text: `CHAPTER ${String(page).padStart(2, "0")}`,
+      font: "monospace",
+      color: "#f68449",
+      w: 520,
+      h: 58,
+      y: height * 0.1,
+      letterSpacing: 4,
+    });
+    chunk.forEach((p, idx) => {
+      const y = chunk.length === 1 ? height * 0.52 : height * (idx === 0 ? 0.34 : 0.72);
+      const angle = idx % 2 ? 3 : -3;
+      if (p.type === "Voice") {
+        push(page, {
+          type: "cassette",
+          w: 780,
+          h: 390,
+          y,
+          angle,
+          shadow: true,
+          title: (p.text || "Voice memo").slice(0, 42),
+          author: p.author || "Anonymous",
+          seconds: Number(p.seconds) || 0,
+          accent: idx % 2 ? "#9edbc5" : "#f68449",
+        });
+      } else if (["Photo", "Doodle"].includes(p.type) && p.src) {
+        push(page, {
+          type: "photo",
+          src: p.src,
+          w: chunk.length === 1 ? 780 : 620,
+          h: chunk.length === 1 ? Math.min(780, height * 0.62) : Math.min(470, height * 0.36),
+          y,
+          angle,
+          frame: "Polaroid",
+          shadow: true,
+          zoom: 1,
+          brightness: 100,
+          contrast: 100,
+        });
+        if (p.text) {
+          push(page, {
+            type: "text",
+            text: p.text.slice(0, 90),
+            font: "Georgia",
+            italic: true,
+            color: "#faf3df",
+            w: 720,
+            h: 68,
+            y: Math.min(height - 70, y + (chunk.length === 1 ? 430 : 250)),
+          });
+        }
+      } else {
+        push(page, {
+          type: "scrap",
+          scrap: "Paper",
+          color: p.style?.paper || "#f6ead6",
+          w: 780,
+          h: 340,
+          y,
+          angle,
+          shadow: true,
+        });
+        push(page, {
+          type: "text",
+          text: (p.text || p.type).slice(0, 140),
+          font: "Georgia",
+          color: p.style?.ink || "#252033",
+          w: 670,
+          h: 220,
+          y: y - 16,
+          angle,
+        });
+        push(page, {
+          type: "text",
+          text: "— " + (p.author || "Anonymous"),
+          font: "monospace",
+          color: p.style?.ink || "#58483c",
+          w: 500,
+          h: 46,
+          y: y + 110,
+          angle,
+        });
+      }
+    });
+  }
+
+  // Closing invite QR slide
+  if (inviteUrl) {
+    const last = totalSlides - 1;
+    push(last, {
+      type: "text",
+      text: "Leave me a\nmemory",
+      font: "Pixelify Sans",
+      color: "#faf3df",
+      bold: true,
+      w: 840,
+      h: 220,
+      y: height * 0.22,
+      shadow: true,
+    });
+    push(last, {
+      type: "qr",
+      url: inviteUrl,
+      w: 480,
+      h: 480,
+      y: height * 0.56,
+      shadow: true,
+      bg: "#ffe9cb",
+      fg: "#101421",
+    });
+    push(last, {
+      type: "text",
+      text: inviteUrl.replace(/^https?:\/\//, "").replace(/\?guest=1$/, ""),
+      font: "monospace",
+      color: "#faf3df",
+      box: "dark",
+      w: 760,
+      h: 64,
+      y: height * 0.86,
+    });
+  }
+
+  return {
+    name: `${handle} recap`,
+    bg,
+    height,
+    count: totalSlides,
+    independent: true,
+    texture: "Dots",
+    strength: 45,
+    overlays: { leak: true, dust: true, halftone: false },
+    layers,
+    threads: [],
+    slideBg: undefined,
+    demo: false,
+  };
+}
+
+export function serializeProject(project) {
+  return JSON.stringify(
+    {
+      format: "poster-post-studio",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      project,
+    },
+    null,
+    2,
+  );
+}
+
+export function parseProject(text) {
+  const parsed = JSON.parse(text);
+  const raw = parsed?.format === "poster-post-studio" ? parsed.project : parsed;
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.layers)) {
+    throw new Error("That file is not a valid Poster Studio draft.");
+  }
+  const validHeights = Object.values(ratios);
+  const height = validHeights.includes(raw.height) ? raw.height : 1080;
+  const count = clamp(Number(raw.count) || 1, 1, MAX_SLIDES);
+  return {
+    ...raw,
+    id: crypto.randomUUID(),
+    name: String(raw.name || "Imported post").slice(0, 60),
+    bg: typeof raw.bg === "string" ? raw.bg : "#f6ead6",
+    height,
+    count,
+    independent: Boolean(raw.independent),
+    custom: Array.isArray(raw.custom) ? raw.custom.slice(0, 24) : [],
+    layers: raw.layers.filter((l) => l && typeof l === "object" && l.type),
+    demo: false,
+  };
+}
+
+/**
+ * Find horizontal/vertical center-alignment guides relative to sibling layers on the same slide.
+ */
+export function findSpacingGuides(active, peers, count = 1, threshold = 8) {
+  const page = active.page ?? pageOf(active.x, count);
+  let snapX = null;
+  let snapY = null;
+  let dxBest = threshold;
+  let dyBest = threshold;
+  for (const peer of peers) {
+    if (peer.id === active.id || peer.hidden) continue;
+    const pPage = peer.page ?? pageOf(peer.x, count);
+    if (pPage !== page) continue;
+    const dx = Math.abs(active.x - peer.x);
+    if (dx < dxBest) {
+      dxBest = dx;
+      snapX = peer.x;
+    }
+    const dy = Math.abs(active.y - peer.y);
+    if (dy < dyBest) {
+      dyBest = dy;
+      snapY = peer.y;
+    }
+  }
+  return { snapX, snapY };
+}
+
+export function createVibePreset(project, name) {
+  const firstText = project.layers.find((l) => l.type === "text");
+  const firstScrap = project.layers.find((l) => l.type === "scrap" && l.scrap !== "Tape");
+  return {
+    id: crypto.randomUUID(),
+    name: String(name || "My vibe").trim().slice(0, 32) || "My vibe",
+    bg: project.bg || "#f6ead6",
+    texture: project.texture || "Plain",
+    strength: project.strength ?? 55,
+    overlays: project.overlays ? { ...project.overlays } : {},
+    font: firstText?.font || "Pixelify Sans",
+    ink: firstText?.color || (isDarkColor(project.bg) ? "#faf3df" : "#1c1824"),
+    accent: firstScrap?.color || "#f68449",
+  };
+}
+
+export function applyVibePreset(project, preset) {
+  if (!preset) return project;
+  return {
+    ...project,
+    bg: preset.bg,
+    slideBg: undefined,
+    texture: preset.texture,
+    strength: preset.strength,
+    overlays: preset.overlays ? { ...preset.overlays } : {},
+    layers: project.layers.map((l) => {
+      if (l.type === "text") {
+        return { ...l, font: preset.font || l.font, color: preset.ink || l.color };
+      }
+      if (l.type === "scrap" && l.scrap !== "Tape") {
+        return { ...l, color: preset.accent || l.color };
+      }
+      return l;
+    }),
+  };
+}

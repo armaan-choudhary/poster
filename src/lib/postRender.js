@@ -4,6 +4,7 @@ import { backdrop, loadBackdrop } from "./city";
 import { paintThreads } from "./studioThreads.mjs";
 import { materials, paintTexture, sheetURL } from "./postTexture.mjs";
 import { loadStickers, drawSticker } from "./stickers.js";
+import { getQrCanvas } from "./qr.js";
 
 const images = new Map();
 const requests = new WeakMap();
@@ -18,6 +19,14 @@ function fontFamily(name) {
 
 function load(layer) {
   if (!layer.src) {
+    if (layer.type === "qr" && layer.url) {
+      return getQrCanvas(layer.url, {
+        size: 460,
+        margin: 1,
+        fg: layer.fg || "#101421",
+        bg: layer.bg || "#ffe9cb",
+      });
+    }
     if (layer.type === "sticker") return loadStickers();
     if (layer.type === "text" && layer.font) {
       const weight = layer.bold ? "bold " : "";
@@ -124,6 +133,39 @@ function shape(g, mask, w, h, radius = 0) {
         );
       }
     });
+    g.closePath();
+  } else if (mask === "Pill") {
+    roundedRectPath(g, -x, -y, w, h, Math.min(x, y));
+  } else if (mask === "Heart") {
+    g.beginPath();
+    const s = Math.min(w, h) / 2;
+    g.moveTo(0, s * 0.85);
+    g.bezierCurveTo(-s * 1.15, s * 0.15, -s * 1.1, -s * 0.85, 0, -s * 0.3);
+    g.bezierCurveTo(s * 1.1, -s * 0.85, s * 1.15, s * 0.15, 0, s * 0.85);
+    g.closePath();
+  } else if (mask === "Star") {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (tau * i) / 10;
+      const r = i % 2 ? 0.48 : 1;
+      g.lineTo(x * r * Math.sin(a), -y * r * Math.cos(a));
+    }
+    g.closePath();
+  } else if (mask === "Blob") {
+    g.beginPath();
+    const pts = 10;
+    for (let i = 0; i <= pts; i++) {
+      const a = (tau * i) / pts;
+      const wobble = 0.86 + 0.14 * Math.sin(a * 3 + 0.6);
+      const px = Math.cos(a) * x * wobble;
+      const py = Math.sin(a) * y * wobble;
+      if (i === 0) g.moveTo(px, py);
+      else {
+        const pa = (tau * (i - 0.5)) / pts;
+        const pw = 0.92 + 0.12 * Math.sin(pa * 3 + 0.6);
+        g.quadraticCurveTo(Math.cos(pa) * x * pw, Math.sin(pa) * y * pw, px, py);
+      }
+    }
     g.closePath();
   } else if (radius > 0) {
     roundedRectPath(g, -x, -y, w, h, radius);
@@ -349,7 +391,126 @@ function lettering(g, l) {
   });
 }
 
-function scrap(g, { scrap: kind, color, w, h, ticketText, stampText }) {
+function cassette(g, l) {
+  const { w, h, title = "Voice memo", author = "Anonymous", seconds = 0, accent = "#f68449" } = l;
+  const x = -w / 2, y = -h / 2;
+  roundedRectPath(g, x, y, w, h, Math.min(28, h * 0.1));
+  g.fillStyle = "#191c2e";
+  g.fill();
+  g.strokeStyle = "#4d5673";
+  g.lineWidth = Math.max(4, h * 0.014);
+  g.stroke();
+
+  // Label strip
+  const lx = x + w * 0.07, ly = y + h * 0.09, lw = w * 0.86, lh = h * 0.5;
+  roundedRectPath(g, lx, ly, lw, lh, 12);
+  g.fillStyle = "#faf3df";
+  g.fill();
+  g.fillStyle = accent;
+  g.fillRect(lx, ly + lh * 0.72, lw, lh * 0.28);
+
+  // Title & author
+  g.fillStyle = "#1c1824";
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  g.font = `bold ${Math.round(h * 0.1)}px Georgia, serif`;
+  g.fillText(title.slice(0, 38), lx + 20, ly + lh * 0.34, lw - 40);
+  g.font = `600 ${Math.round(h * 0.068)}px monospace`;
+  g.fillStyle = "#1c1824";
+  const dur = seconds ? `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}` : "VOICE";
+  g.fillText(`@${author}  ·  ${dur}`, lx + 20, ly + lh * 0.86, lw - 40);
+
+  // Reels + waveform window
+  const wy = y + h * 0.68;
+  for (const side of [-1, 1]) {
+    g.beginPath();
+    g.arc(side * w * 0.24, wy + h * 0.08, h * 0.1, 0, tau);
+    g.fillStyle = "#0e101c";
+    g.fill();
+    g.lineWidth = 5;
+    g.strokeStyle = accent;
+    g.stroke();
+    g.beginPath();
+    g.arc(side * w * 0.24, wy + h * 0.08, h * 0.036, 0, tau);
+    g.fillStyle = "#faf3df";
+    g.fill();
+  }
+  const bars = 12;
+  g.fillStyle = accent;
+  for (let i = 0; i < bars; i++) {
+    const bh = h * (0.04 + 0.1 * Math.abs(Math.sin(i * 1.45 + 0.7)));
+    const bx = -w * 0.12 + (i * (w * 0.24)) / bars;
+    g.fillRect(bx, wy + h * 0.08 - bh / 2, (w * 0.18) / bars, bh);
+  }
+}
+
+function paintOverlays(g, overlays, index, count, independent, width, height) {
+  if (!overlays) return;
+  const s = width / 1080;
+  if (overlays.leak) {
+    g.save();
+    g.globalCompositeOperation = "screen";
+    const showLeft = independent || count === 1 || index === 0;
+    const showRight = independent || count === 1 || index === count - 1;
+    if (showLeft) {
+      const lg = g.createRadialGradient(0, height * 0.72, 0, 0, height * 0.72, width * 0.85);
+      lg.addColorStop(0, "rgba(255, 118, 55, 0.36)");
+      lg.addColorStop(0.45, "rgba(255, 78, 120, 0.14)");
+      lg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = lg;
+      g.fillRect(0, 0, width, height);
+    }
+    if (showRight) {
+      const rg = g.createRadialGradient(width, height * 0.18, 0, width, height * 0.18, width * 0.65);
+      rg.addColorStop(0, "rgba(255, 185, 92, 0.28)");
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = rg;
+      g.fillRect(0, 0, width, height);
+    }
+    g.restore();
+  }
+  if (overlays.halftone) {
+    g.save();
+    g.globalAlpha = 0.085;
+    g.fillStyle = "#17141f";
+    const step = Math.max(8, 18 * s);
+    for (let y = step / 2; y < height; y += step) {
+      for (let x = step / 2; x < width; x += step) {
+        g.beginPath();
+        g.arc(x, y, step * 0.16, 0, tau);
+        g.fill();
+      }
+    }
+    g.restore();
+  }
+  if (overlays.dust) {
+    g.save();
+    let seed = 421 + index * 97;
+    const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    g.fillStyle = "rgba(255, 248, 232, 0.42)";
+    for (let i = 0; i < 42; i++) {
+      const px = rnd() * width;
+      const py = rnd() * height;
+      const r = (0.8 + rnd() * 2.2) * s;
+      g.beginPath();
+      g.arc(px, py, r, 0, tau);
+      g.fill();
+    }
+    g.strokeStyle = "rgba(255, 245, 224, 0.16)";
+    g.lineWidth = Math.max(1, 1.4 * s);
+    for (let i = 0; i < 3; i++) {
+      const sx = rnd() * width;
+      const sy = rnd() * height * 0.6;
+      g.beginPath();
+      g.moveTo(sx, sy);
+      g.lineTo(sx + (rnd() - 0.5) * 28 * s, sy + (80 + rnd() * 140) * s);
+      g.stroke();
+    }
+    g.restore();
+  }
+}
+
+function scrap(g, { scrap: kind, color, w, h, ticketText, stampText, pattern = "stripes" }) {
   const x = w / 2,
     y = h / 2,
     unit = Math.min(w, h);
@@ -395,18 +556,52 @@ function scrap(g, { scrap: kind, color, w, h, ticketText, stampText }) {
           side * (x - random() * unit * 0.09),
           side * ((h * j) / 16 - y),
         );
-    g.globalAlpha *= 0.8;
+    g.globalAlpha *= 0.84;
     g.fill();
     g.clip();
-    g.globalAlpha *= 0.18;
+    g.globalAlpha *= 0.28;
     g.strokeStyle = "#fff";
-    g.lineWidth = unit * 0.15;
-    g.beginPath();
-    for (let i = -x - h; i < x; i += unit * 0.34) {
-      g.moveTo(i, y);
-      g.lineTo(i + h, -y);
+    g.fillStyle = "#fff";
+    if (pattern === "dots") {
+      const step = Math.max(10, unit * 0.24);
+      for (let iy = -y + step / 2; iy < y; iy += step)
+        for (let ix = -x + step / 2; ix < x; ix += step) {
+          g.beginPath();
+          g.arc(ix, iy, step * 0.2, 0, tau);
+          g.fill();
+        }
+    } else if (pattern === "grid") {
+      const step = Math.max(10, unit * 0.26);
+      g.lineWidth = Math.max(1.5, unit * 0.03);
+      g.beginPath();
+      for (let ix = -x; ix < x; ix += step) {
+        g.moveTo(ix, -y);
+        g.lineTo(ix, y);
+      }
+      for (let iy = -y; iy < y; iy += step) {
+        g.moveTo(-x, iy);
+        g.lineTo(x, iy);
+      }
+      g.stroke();
+    } else if (pattern === "gingham") {
+      const step = Math.max(12, unit * 0.28);
+      for (let ix = -x; ix < x; ix += step * 2) g.fillRect(ix, -y, step, h);
+      for (let iy = -y; iy < y; iy += step * 2) g.fillRect(-x, iy, w, step);
+    } else if (pattern === "hearts") {
+      const step = Math.max(16, unit * 0.42);
+      g.font = `bold ${Math.round(step * 0.65)}px sans-serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      for (let ix = -x + step / 2; ix < x; ix += step) g.fillText("♥", ix, 0);
+    } else {
+      g.lineWidth = unit * 0.15;
+      g.beginPath();
+      for (let i = -x - h; i < x; i += unit * 0.34) {
+        g.moveTo(i, y);
+        g.lineTo(i + h, -y);
+      }
+      g.stroke();
     }
-    g.stroke();
   } else if (kind === "Ticket") {
     g.rect(-x, -y, w, h);
     for (const side of [-1, 1]) {
@@ -591,7 +786,17 @@ export async function renderSlide(canvas, project, index, width = 1080, signal) 
     if (l.type === "photo") photo(b, l, asset, failed);
     else if (l.type === "text") lettering(b, l);
     else if (l.type === "scrap") scrap(b, l);
-    else if (l.src) {
+    else if (l.type === "cassette") cassette(b, l);
+    else if (l.type === "qr") {
+      if (asset) {
+        const padQ = Math.min(l.w, l.h) * 0.06;
+        roundedRectPath(b, -l.w / 2, -l.h / 2, l.w, l.h, Math.min(24, l.w * 0.06));
+        b.fillStyle = l.bg || "#ffe9cb";
+        b.fill();
+        b.imageSmoothingEnabled = false;
+        b.drawImage(asset, -l.w / 2 + padQ, -l.h / 2 + padQ, l.w - padQ * 2, l.h - padQ * 2);
+      }
+    } else if (l.src) {
       if (asset) b.drawImage(asset, -l.w / 2, -l.h / 2, l.w, l.h);
       else {
         b.fillStyle = "#3b2430";
@@ -604,6 +809,9 @@ export async function renderSlide(canvas, project, index, width = 1080, signal) 
     b.restore();
     g.save();
     g.globalAlpha = (l.opacity ?? 100) / 100;
+    if (l.blend && l.blend !== "source-over") {
+      g.globalCompositeOperation = l.blend;
+    }
     if (l.shadow) {
       g.shadowColor = "rgba(25,15,9,.38)";
       g.shadowBlur = 21 * scale;
@@ -614,6 +822,7 @@ export async function renderSlide(canvas, project, index, width = 1080, signal) 
     g.restore();
   });
   if (project.threadsFront) paintThreads(g, project, index, width / 1080);
+  paintOverlays(g, project.overlays, index, project.count, project.independent, width, canvas.height);
   if (scale >= 1) scratch = null;
 }
 
@@ -715,4 +924,96 @@ export async function exportSlides(project, options = {}) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   return { shared: false, count: files.length, filename };
+}
+
+export async function exportCarouselVideo(project, { onProgress } = {}) {
+  const outW = 720;
+  const outH = Math.round((outW * project.height) / 1080);
+  const canvas = document.createElement("canvas");
+  canvas.width = outW;
+  canvas.height = outH;
+  if (!canvas.captureStream || !window.MediaRecorder) {
+    throw new Error("Video export isn't supported in this browser. Try Chrome or Safari.");
+  }
+  const mimeType = [
+    "video/mp4;codecs=avc1.42E01F",
+    "video/webm;codecs=vp9",
+    "video/webm;codecs=vp8",
+    "video/webm",
+    "video/mp4",
+  ].find((t) => MediaRecorder.isTypeSupported(t));
+  if (!mimeType) throw new Error("This browser cannot encode MP4 or WebM.");
+
+  const slides = [];
+  for (let i = 0; i < project.count; i++) {
+    onProgress?.(`Rendering slide ${i + 1}/${project.count}…`);
+    const sc = document.createElement("canvas");
+    await renderSlide(sc, project, i, outW);
+    slides.push(sc);
+  }
+
+  const g = canvas.getContext("2d", { alpha: false });
+  const fps = 30;
+  const holdSec = project.count === 1 ? 3.5 : 1.1;
+  const panSec = 0.85;
+  const segments = [];
+  for (let i = 0; i < slides.length; i++) {
+    segments.push({ type: "hold", i, dur: holdSec });
+    if (i < slides.length - 1) segments.push({ type: "pan", i, dur: panSec });
+  }
+  const totalSec = segments.reduce((s, x) => s + x.dur, 0);
+
+  const stream = canvas.captureStream(fps);
+  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3200000 });
+  const chunks = [];
+  recorder.ondataavailable = (e) => {
+    if (e.data.size) chunks.push(e.data);
+  };
+
+  await new Promise((resolve, reject) => {
+    recorder.onerror = (e) => reject(e.error || new Error("Video encoding failed."));
+    recorder.onstop = resolve;
+    recorder.start(250);
+    const t0 = performance.now();
+    function frame() {
+      const elapsed = (performance.now() - t0) / 1000;
+      if (elapsed >= totalSec) {
+        g.drawImage(slides.at(-1), 0, 0);
+        return recorder.stop();
+      }
+      let cur = elapsed;
+      for (const seg of segments) {
+        if (cur <= seg.dur) {
+          if (seg.type === "hold") {
+            g.drawImage(slides[seg.i], 0, 0);
+          } else {
+            const p = cur / seg.dur;
+            // Smooth cubic ease in-out
+            const e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
+            const offset = e * outW;
+            g.drawImage(slides[seg.i], -offset, 0);
+            g.drawImage(slides[seg.i + 1], outW - offset, 0);
+          }
+          break;
+        }
+        cur -= seg.dur;
+      }
+      onProgress?.(`Recording ${Math.round((elapsed / totalSec) * 100)}%…`);
+      requestAnimationFrame(frame);
+    }
+    frame();
+  });
+
+  stream.getTracks().forEach((t) => t.stop());
+  const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+  const filename = `${slugName(project.name, "poster")}-reel.${ext}`;
+  const blob = new Blob(chunks, { type: `video/${ext}` });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  return { filename, size: blob.size };
 }

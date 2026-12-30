@@ -235,7 +235,7 @@ export function samePreview(a, b) {
       p.height !== q.height || p.count !== q.count ||
       p.backdrops !== q.backdrops || p.backdrop !== q.backdrop || p.backdropOpacity !== q.backdropOpacity ||
       p.independent !== q.independent || p.texture !== q.texture || p.strength !== q.strength ||
-      p.threadsFront !== q.threadsFront) return false;
+      p.threadsFront !== q.threadsFront || p.overlays !== q.overlays) return false;
   if (p.threads !== q.threads) return false;
   // A moved endpoint may change a curve crossing slides with no local layers.
   if (p.threads?.length && p.layers !== q.layers) {
