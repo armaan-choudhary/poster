@@ -145,11 +145,12 @@ export default function YearlyDumpModal({
               useWallMemories,
               inviteUrl,
               height,
+              seed: Date.now() ^ Math.floor(Math.random() * 1e9),
             });
             onCreate(draft);
           }}
         >
-          Create {slideTotal}-slide timeline
+          Shuffle {slideTotal} slides
         </button>
       </div>
     </dialog>

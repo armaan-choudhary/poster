@@ -23,15 +23,33 @@ test("buildYearlyDump creates 14 seamless slides with cover, Jan-Dec timeline, a
     includeCoverOutro: true,
     includeEmpty: true,
     height: 1350,
+    seed: 42,
     makeId: () => "yd-" + ++n,
   });
   assert.equal(dump.count, 14);
   assert.equal(dump.independent, false);
   assert.equal(dump.name, "2026 dump");
   for (const m of MONTHS) {
-    assert.ok(dump.layers.some((l) => l.type === "text" && l.text === m));
+    assert.ok(dump.layers.some((l) => l.type === "text" && l.text.toLowerCase() === m.toLowerCase()));
   }
   assert.ok(dump.layers.some((l) => l.type === "photo" && l.src === null));
+  // Verify distinct per-month backgrounds and varied photo counts across slides
+  assert.ok(new Set(Object.values(dump.slideBg)).size >= 8);
+  const perMonthCounts = [];
+  for (let p = 1; p <= 12; p++) {
+    perMonthCounts.push(
+      dump.layers.filter((l) => l.type === "photo" && Math.floor(l.x / 1080) === p).length,
+    );
+  }
+  assert.ok(new Set(perMonthCounts).size >= 3);
+});
+
+test("buildYearlyDump produces different layouts for different seeds", () => {
+  let n = 0;
+  const a = buildYearlyDump({ year: 2026, seed: 101, makeId: () => "a-" + ++n });
+  const b = buildYearlyDump({ year: 2026, seed: 9999, makeId: () => "b-" + ++n });
+  const sig = (d) => d.layers.filter((l) => l.type === "photo").map((l) => `${Math.round(l.x)}:${Math.round(l.w)}`).join(",");
+  assert.notEqual(sig(a), sig(b));
 });
 
 test("buildYearlyDump can skip empty months and fill real memories", () => {
