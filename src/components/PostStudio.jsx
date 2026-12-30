@@ -751,17 +751,17 @@ export default function PostStudio({
   }
 
   function upload(e) {
-    const files = e.target.files;
+    const files = Array.from(e.target.files || []);
     const kind = action.current;
     e.target.value = "";
-    if (!files?.length) return;
+    if (!files.length) return;
     run(() => handleFiles(files, kind));
   }
 
   function uploadBackdrop(e) {
-    const files = e.target.files;
+    const files = Array.from(e.target.files || []);
     e.target.value = "";
-    if (!files?.length) return;
+    if (!files.length) return;
     run(() => handleFiles(files, "backdrop"));
   }
 
@@ -1473,8 +1473,9 @@ export default function PostStudio({
           onDrop={(e) => {
             e.preventDefault();
             setDropActive(false);
-            if (e.dataTransfer?.files?.length) {
-              run(() => handleFiles(e.dataTransfer.files, "photos"));
+            const files = Array.from(e.dataTransfer?.files || []);
+            if (files.length) {
+              run(() => handleFiles(files, "photos"));
             }
           }}
         >
@@ -3160,9 +3161,9 @@ export default function PostStudio({
         accept="image/*"
         capture="environment"
         onChange={(e) => {
-          const files = e.target.files;
+          const files = Array.from(e.target.files || []);
           e.target.value = "";
-          if (files?.length) run(() => handleFiles(files, "photos"));
+          if (files.length) run(() => handleFiles(files, "photos"));
         }}
       />
       <input
