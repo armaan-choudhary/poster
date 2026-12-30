@@ -251,9 +251,10 @@
   top: 0;
   bottom: 0;
   width: 2px;
-  background: #ff8146dd;
+  transform: translateX(-50%);
+  background: #ff8146ee;
   pointer-events: none;
-  z-index: 4;
+  z-index: 6;
 }
 
 .ps-guide-y {
@@ -261,9 +262,10 @@
   left: 0;
   right: 0;
   height: 2px;
-  background: #ff8146dd;
+  transform: translateY(-50%);
+  background: #ff8146ee;
   pointer-events: none;
-  z-index: 4;
+  z-index: 6;
 }
 
 /* Selection box & handles */

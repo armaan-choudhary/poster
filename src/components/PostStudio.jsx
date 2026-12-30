@@ -1004,37 +1004,22 @@ export default function PostStudio({
         const left = (l.page ?? 0) * 1080;
         let nx = clamp(l.x + p.x - d.point.x, left + 1, l.page == null ? count * 1080 - 1 : left + 1079);
         let ny = clamp(l.y + p.y - d.point.y, 0, height);
-        const slideIndex = pageOf(nx, count);
-        const centerX = slideIndex * 1080 + 540;
-        let snapX = Math.abs(nx - centerX) < 18 ? centerX : null;
-        let snapY = Math.abs(ny - height / 2) < 18 ? height / 2 : null;
-        if (snapX == null || snapY == null) {
-          const sibling = findSpacingGuides({ ...l, x: nx, y: ny }, d.before.layers, count, 10);
-          if (snapX == null && sibling.snapX != null) snapX = sibling.snapX;
-          if (snapY == null && sibling.snapY != null) snapY = sibling.snapY;
-        }
-        // Snap rotated layer edges cleanly to safe-zone margins when enabled.
-        if (safeZone) {
-          const ins = safeInsets(height, true);
-          const rad = ((l.angle || 0) * Math.PI) / 180;
-          const hw = (Math.abs(Math.cos(rad)) * l.w + Math.abs(Math.sin(rad)) * l.h) / 2;
-          const hh = (Math.abs(Math.sin(rad)) * l.w + Math.abs(Math.cos(rad)) * l.h) / 2;
-          const sLeft = slideIndex * 1080 + ins.left + hw;
-          const sRight = slideIndex * 1080 + 1080 - ins.right - hw;
-          const sTop = ins.top + hh;
-          const sBot = height - ins.bottom - hh;
-          if (snapX == null) {
-            if (Math.abs(nx - sLeft) < 16) snapX = sLeft;
-            else if (Math.abs(nx - sRight) < 16) snapX = sRight;
-          }
-          if (snapY == null) {
-            if (Math.abs(ny - sTop) < 16) snapY = sTop;
-            else if (Math.abs(ny - sBot) < 16) snapY = sBot;
-          }
-        }
-        if (snapX != null) nx = snapX;
-        if (snapY != null) ny = snapY;
-        setSnapGuide({ x: snapX, y: snapY, angle: null });
+        const ins = safeInsets(height, safeZone);
+        const guide = findSpacingGuides(
+          { ...l, x: nx, y: ny },
+          d.before.layers,
+          count,
+          14,
+          height,
+          ins,
+        );
+        if (guide.snapX != null) nx = guide.snapX;
+        if (guide.snapY != null) ny = guide.snapY;
+        setSnapGuide({
+          x: guide.guideX ?? false,
+          y: guide.guideY ?? false,
+          angle: null,
+        });
         setOverTrash(isOverTrash(e.clientX, e.clientY));
         d.layer = { ...l, x: nx, y: ny };
       }

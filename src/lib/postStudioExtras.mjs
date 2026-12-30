@@ -403,31 +403,84 @@ export function parseProject(text) {
   };
 }
 
+function halfExtents(layer) {
+  const rad = ((layer.angle || 0) * Math.PI) / 180;
+  const w = layer.w || 0;
+  const h = layer.h || 0;
+  return {
+    hw: (Math.abs(Math.cos(rad)) * w + Math.abs(Math.sin(rad)) * h) / 2,
+    hh: (Math.abs(Math.sin(rad)) * w + Math.abs(Math.cos(rad)) * h) / 2,
+  };
+}
+
 /**
- * Find horizontal/vertical center-alignment guides relative to sibling layers on the same slide.
+ * Find center AND edge alignment guides relative to slide bounds, safe zone,
+ * and sibling layers on the same slide.
+ * Returns { snapX, guideX, snapY, guideY } where snap* is the adjusted center
+ * and guide* is the exact world line position to draw the guide.
  */
-export function findSpacingGuides(active, peers, count = 1, threshold = 8) {
+export function findSpacingGuides(
+  active,
+  peers,
+  count = 1,
+  threshold = 10,
+  height = null,
+  insets = null,
+) {
   const page = active.page ?? pageOf(active.x, count);
-  let snapX = null;
-  let snapY = null;
-  let dxBest = threshold;
-  let dyBest = threshold;
+  const slideLeft = page * 1080;
+  const { hw, hh } = halfExtents(active);
+
+  const xTargets = [slideLeft + 540, slideLeft, slideLeft + 1080];
+  if (insets && (insets.left || insets.right)) {
+    xTargets.push(slideLeft + insets.left, slideLeft + 1080 - insets.right);
+  }
+  const yTargets = height != null ? [height / 2, 0, height] : [];
+  if (height != null && insets && (insets.top || insets.bottom)) {
+    yTargets.push(insets.top, height - insets.bottom);
+  }
+
   for (const peer of peers) {
     if (peer.id === active.id || peer.hidden) continue;
     const pPage = peer.page ?? pageOf(peer.x, count);
     if (pPage !== page) continue;
-    const dx = Math.abs(active.x - peer.x);
-    if (dx < dxBest) {
-      dxBest = dx;
-      snapX = peer.x;
-    }
-    const dy = Math.abs(active.y - peer.y);
-    if (dy < dyBest) {
-      dyBest = dy;
-      snapY = peer.y;
+    const pe = halfExtents(peer);
+    xTargets.push(peer.x, peer.x - pe.hw, peer.x + pe.hw);
+    yTargets.push(peer.y, peer.y - pe.hh, peer.y + pe.hh);
+  }
+
+  const xAnchors = [0, -hw, hw];
+  const yAnchors = [0, -hh, hh];
+
+  let snapX = null;
+  let guideX = null;
+  let bestDx = threshold;
+  for (const target of xTargets) {
+    for (const off of xAnchors) {
+      const dist = Math.abs(active.x + off - target);
+      if (dist < bestDx) {
+        bestDx = dist;
+        snapX = target - off;
+        guideX = target;
+      }
     }
   }
-  return { snapX, snapY };
+
+  let snapY = null;
+  let guideY = null;
+  let bestDy = threshold;
+  for (const target of yTargets) {
+    for (const off of yAnchors) {
+      const dist = Math.abs(active.y + off - target);
+      if (dist < bestDy) {
+        bestDy = dist;
+        snapY = target - off;
+        guideY = target;
+      }
+    }
+  }
+
+  return { snapX, guideX, snapY, guideY };
 }
 
 export function createVibePreset(project, name) {

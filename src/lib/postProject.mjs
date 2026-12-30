@@ -184,10 +184,11 @@ export function duplicateSlide(p, index, makeId = () => crypto.randomUUID()) {
 }
 
 export function safeInsets(height, useSafeZone = false) {
-  if (useSafeZone && height === 1920) {
+  if (!useSafeZone) return { top: 0, bottom: 0, left: 0, right: 0 };
+  if (height === 1920) {
     return { top: 220, bottom: 300, left: 56, right: 56 };
   }
-  const m = useSafeZone ? Math.round(Math.min(1080, height) * 0.045) : 48;
+  const m = Math.round(Math.min(1080, height) * 0.045);
   return { top: m, bottom: m, left: m, right: m };
 }
 

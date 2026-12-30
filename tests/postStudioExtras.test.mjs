@@ -90,14 +90,34 @@ test("serializeProject and parseProject round-trip safely and reject garbage", (
   assert.throws(() => parseProject('{"bad":true}'));
 });
 
-test("findSpacingGuides snaps to sibling centers on the same slide", () => {
-  const active = { id: "a", x: 204, y: 500, page: 0 };
+test("findSpacingGuides snaps to sibling centers and edges on the same slide", () => {
+  const active = { id: "a", x: 204, y: 500, w: 100, h: 100, page: 0 };
   const peers = [
-    { id: "b", x: 200, y: 300, page: 0 },
-    { id: "c", x: 900, y: 505, page: 0 },
-    { id: "d", x: 205, y: 500, page: 1 }, // different slide
+    { id: "b", x: 200, y: 300, w: 100, h: 100, page: 0 },
+    { id: "c", x: 900, y: 505, w: 100, h: 100, page: 0 },
+    { id: "d", x: 205, y: 500, w: 100, h: 100, page: 1 }, // different slide
   ];
-  assert.deepEqual(findSpacingGuides(active, peers, 2, 10), { snapX: 200, snapY: 505 });
+  const g = findSpacingGuides(active, peers, 2, 10, 1080);
+  assert.equal(g.snapX, 200);
+  assert.equal(g.guideX, 200);
+  assert.equal(g.snapY, 505);
+  assert.equal(g.guideY, 505);
+
+  // Edge snap: active left edge (54 - 50 = 4) snaps flush to slide left edge (0)
+  const edge = findSpacingGuides({ id: "e", x: 54, y: 540, w: 100, h: 100, page: 0 }, [], 1, 14, 1080);
+  assert.equal(edge.snapX, 50);
+  assert.equal(edge.guideX, 0);
+
+  // Sibling right edge (300) aligns to active left edge (305 - 50 = 255 -> no, 355 - 50 = 305)
+  const sib = findSpacingGuides(
+    { id: "f", x: 355, y: 400, w: 100, h: 100, page: 0 },
+    [{ id: "p", x: 200, y: 400, w: 200, h: 100, page: 0 }],
+    1,
+    14,
+    1080,
+  );
+  assert.equal(sib.snapX, 350);
+  assert.equal(sib.guideX, 300);
 });
 
 test("createVibePreset and applyVibePreset preserve layer text while updating theme", () => {
