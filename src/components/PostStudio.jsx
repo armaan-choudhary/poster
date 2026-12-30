@@ -507,7 +507,7 @@ export default function PostStudio({
   useEffect(() => {
     const strip = pageStripRef.current;
     const activeBtn = strip?.querySelector('[aria-current="true"]');
-    activeBtn?.scrollIntoView({ behavior: "nearest", inline: "center" });
+    activeBtn?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [page, count]);
 
   // Paste image directly from clipboard.

@@ -165,7 +165,8 @@ export default function Cutout({ src, onAdd, onClose }) {
   }
   function start(e) {
     if (mode === "Tap" && e.button === 0) {
-      setWandPoints((prev) => [...prev, point(e)]);
+      const pt = point(e);
+      setWandPoints((prev) => [...prev, pt]);
       return;
     }
     if (!drawing || drag.current || e.button !== 0) return;
