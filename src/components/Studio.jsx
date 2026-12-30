@@ -619,6 +619,7 @@ export default function Studio({
   const [rotateGuide, setRotateGuide] = useState(null);
   const [hud, setHud] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [dropActive, setDropActive] = useState(false);
   const [overTrash, setOverTrash] = useState(false);
   const [status, message] = useState("");
   const [ready, loaded] = useState(false);
@@ -750,9 +751,7 @@ export default function Studio({
     if (isDesktop) setSheet("tray");
   }
 
-  async function photo(e) {
-    const file = e.target.files[0];
-    e.target.value = "";
+  async function addPhotoFile(file, pos = null) {
     if (!file) return;
     const src = URL.createObjectURL(file);
     try {
@@ -764,7 +763,9 @@ export default function Studio({
       c.width = Math.max(1, Math.round(img.width * scale));
       c.height = Math.max(1, Math.round(img.height * scale));
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      add({ ...layer(null, 540, 960, 0.9, -4), photo: c });
+      const x = pos ? Math.min(1080, Math.max(0, pos.x)) : 540;
+      const y = pos ? Math.min(1920, Math.max(0, (pos.y * 1920) / height)) : 960;
+      add({ ...layer(null, x, y, 0.9, -4), photo: c });
       closeDrawer();
       message("");
     } catch {
@@ -772,6 +773,12 @@ export default function Studio({
     } finally {
       URL.revokeObjectURL(src);
     }
+  }
+
+  async function photo(e) {
+    const file = e.target.files[0];
+    e.target.value = "";
+    await addPhotoFile(file);
   }
 
   function changeTemplate(m) {
@@ -1235,7 +1242,32 @@ export default function Studio({
     >
       {hasPost && <PostStudio ref={postEditor} visible={makingPost} posts={posts}
         handle={handle} switchMode={switchMode} close={closeFromPost} onPinToWall={onPinToWall} />}
-      <div className="igs" hidden={makingPost}>
+      <div
+        className={"igs" + (dropActive ? " is-drop" : "")}
+        hidden={makingPost}
+        onDragOver={(e) => {
+          if (Array.from(e.dataTransfer?.types || []).includes("Files")) {
+            e.preventDefault();
+            if (!dropActive) setDropActive(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setDropActive(false);
+        }}
+        onDrop={async (e) => {
+          const files = Array.from(e.dataTransfer?.files || []).filter((f) =>
+            f.type.startsWith("image/"),
+          );
+          if (!files.length) return;
+          e.preventDefault();
+          setDropActive(false);
+          const pos = canvas.current ? clientToCanvas(e.clientX, e.clientY) : null;
+          for (let i = 0; i < files.length; i++) {
+            const p = pos ? { x: pos.x + i * 36, y: pos.y + i * 36 } : null;
+            await addPhotoFile(files[i], p);
+          }
+        }}
+      >
       <input
         hidden
         type="file"
@@ -1279,6 +1311,9 @@ export default function Studio({
             <div className="igs-hud" aria-live="polite">
               {hud}
             </div>
+          )}
+          {dropActive && (
+            <div className="igs-drop-overlay">Drop photos to add them</div>
           )}
 
           {/* Drag-to-delete trash target (IG Story signature!) */}

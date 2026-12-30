@@ -1132,3 +1132,21 @@ dialog.studio-root::backdrop {
     border-radius: 4px;
   }
 }
+
+.igs.is-drop .igs-stage {
+  outline: 2.5px dashed #f68449;
+  outline-offset: -4px;
+}
+.igs-drop-overlay {
+  position: absolute;
+  inset: 12px;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  border: 2.5px dashed #f68449;
+  background: #0f1322dd;
+  color: #ffe9cb;
+  font: 600 18px "Pixelify Sans", monospace;
+  pointer-events: none;
+}

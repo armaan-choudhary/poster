@@ -690,7 +690,7 @@ export default function PostStudio({
     arrange(name, photos.length ? photos : sample, v);
   }
 
-  async function addImage(src, type = "photo", custom = false) {
+  async function addImage(src, type = "photo", custom = false, pos = null) {
     const img = await loadImage(src);
     const s = Math.min(
       820 / img.width,
@@ -703,13 +703,20 @@ export default function PostStudio({
       setSharedStickers((prev) => [item, ...prev.filter((x) => x.src !== src)]);
       nextCustom = [src, ...nextCustom.filter((x) => x !== src)].slice(0, 24);
     }
+    const extraPos = pos
+      ? {
+          x: clamp(pos.x, 1, count * 1080 - 1),
+          y: clamp(pos.y, 0, height),
+          page: independent ? pageOf(pos.x, count) : undefined,
+        }
+      : {};
     insert(
-      { type, src, w: img.width * s, h: img.height * s },
+      { type, src, w: img.width * s, h: img.height * s, ...extraPos },
       custom ? { custom: nextCustom } : {},
     );
   }
 
-  async function handleFiles(rawFiles, kind = "photos") {
+  async function handleFiles(rawFiles, kind = "photos", dropPos = null) {
     const files = Array.from(rawFiles || []).filter((f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|heic|heif)$/i.test(f.name));
     if (!files.length) return;
     if (files.length > 40) throw Error("Choose up to 40 photos at once.");
@@ -730,7 +737,7 @@ export default function PostStudio({
       return note("Custom backdrop added.");
     }
     if (kind === "cut") return cutout(images[0]);
-    if (kind === "sticker") return addImage(images[0], "sticker", true);
+    if (kind === "sticker") return addImage(images[0], "sticker", true, dropPos);
     if (kind === "replace")
       return patch({
         src: images[0],
@@ -740,20 +747,24 @@ export default function PostStudio({
         panY: 0,
       });
     if (
-      project.demo ||
-      (layers.some((l) => l.example) && !photos.length) ||
-      (!layers.length && images.length > 1)
+      !dropPos &&
+      (project.demo ||
+        (layers.some((l) => l.example) && !photos.length) ||
+        (!layers.length && images.length > 1))
     ) {
       arrange(pack, images);
       if (skipped) note(`Added ${images.length} photos (${skipped} skipped).`);
       return;
     }
     if (images.length === 1) {
-      await addImage(images[0]);
+      await addImage(images[0], "photo", false, dropPos);
       return;
     }
+    const basePage = dropPos ? pageOf(dropPos.x, count) : page;
     const added = images.map((src, i) => {
-      const k = (page + i) % count;
+      const k = (basePage + i) % count;
+      const dx = (Math.floor(i / count) % 5) * 44;
+      const dy = ((Math.floor(i / count) % 5) - 2) * 36;
       return {
         id: uid(),
         type: "photo",
@@ -761,8 +772,8 @@ export default function PostStudio({
         w: 640,
         h: Math.min(720, height * 0.8),
         angle: 0,
-        x: k * 1080 + 440 + (Math.floor(i / count) % 5) * 52,
-        y: height / 2 + ((Math.floor(i / count) % 5) - 2) * 44,
+        x: dropPos && i === 0 ? clamp(dropPos.x, 1, count * 1080 - 1) : k * 1080 + 440 + dx,
+        y: dropPos && i === 0 ? clamp(dropPos.y, 0, height) : height / 2 + dy,
         page: independent ? k : undefined,
       };
     });
@@ -1280,10 +1291,69 @@ export default function PostStudio({
 
   const threadStartLayer = threads.first;
 
+  function dropPoint(e) {
+    const el = track.current;
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+      return null;
+    }
+    return { x: (e.clientX - r.left) / factor, y: (e.clientY - r.top) / factor };
+  }
+
   return (
     <div
-      className="ps"
+      className={"ps" + (dropActive ? " is-drop" : "")}
       hidden={!visible}
+      onDragOver={(e) => {
+        if (dragLayerIdx != null || dragSlideIdx != null) return;
+        const types = Array.from(e.dataTransfer?.types || []);
+        if (
+          types.includes("Files") ||
+          types.includes("application/x-poster-asset") ||
+          types.includes("text/uri-list")
+        ) {
+          e.preventDefault();
+          if (!dropActive) setDropActive(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setDropActive(false);
+      }}
+      onDrop={(e) => {
+        if (dragLayerIdx != null || dragSlideIdx != null) return;
+        const types = Array.from(e.dataTransfer?.types || []);
+        const rawAsset = e.dataTransfer?.getData("application/x-poster-asset");
+        const uri = e.dataTransfer?.getData("text/uri-list");
+        const files = Array.from(e.dataTransfer?.files || []);
+        if (!files.length && !rawAsset && !types.includes("text/uri-list")) return;
+        e.preventDefault();
+        setDropActive(false);
+        const pos = dropPoint(e);
+        if (rawAsset) {
+          try {
+            const payload = JSON.parse(rawAsset);
+            if (payload.kind === "inbox") {
+              const found = posts.find((p) => p.id === payload.id);
+              if (found) run(() => inbox(found));
+            } else if (payload.src) {
+              run(() => addImage(payload.src, payload.kind === "sticker" ? "sticker" : "photo", false, pos));
+            }
+          } catch {}
+          return;
+        }
+        if (files.length) {
+          run(() => handleFiles(files, "photos", pos));
+          return;
+        }
+        const firstUrl = uri
+          ?.split("\n")
+          .map((s) => s.trim())
+          .find((s) => s && !s.startsWith("#"));
+        if (firstUrl && /^https?:|^data:image\//i.test(firstUrl)) {
+          run(() => addImage(firstUrl, "photo", false, pos));
+        }
+      }}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (cut || busy) return;
@@ -1480,26 +1550,7 @@ export default function PostStudio({
       )}
 
       <div className="ps-main" data-panel={panel} inert={!loaded || busy || !!cut}>
-        <section
-          className={"ps-work" + (dropActive ? " is-drop" : "")}
-          onDragOver={(e) => {
-            if (e.dataTransfer?.types?.includes("Files")) {
-              e.preventDefault();
-              setDropActive(true);
-            }
-          }}
-          onDragLeave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setDropActive(false);
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDropActive(false);
-            const files = Array.from(e.dataTransfer?.files || []);
-            if (files.length) {
-              run(() => handleFiles(files, "photos"));
-            }
-          }}
-        >
+        <section className={"ps-work" + (dropActive ? " is-drop" : "")}>
           <div className="ps-row ps-format">
             <select
               aria-label="Post aspect ratio"
@@ -2584,6 +2635,14 @@ export default function PostStudio({
                 {filteredPosts.map((p) => (
                   <div key={p.id} className="ps-mem-wrap">
                     <button
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(
+                          "application/x-poster-asset",
+                          JSON.stringify({ kind: "inbox", id: p.id }),
+                        );
+                        e.dataTransfer.effectAllowed = "copy";
+                      }}
                       className="ps-mem-tile"
                       style={{
                         background: p.style?.paper || "#ffe9cb",
@@ -2652,7 +2711,18 @@ export default function PostStudio({
               <b>Pixel scenes</b>
               <div className="ps-scenes ps-backdrops">
                 {Object.entries(sceneUrls).map(([name, src]) => (
-                  <button key={name} onClick={() => run(() => addImage(src))}>
+                  <button
+                    key={name}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(
+                        "application/x-poster-asset",
+                        JSON.stringify({ kind: "photo", src }),
+                      );
+                      e.dataTransfer.effectAllowed = "copy";
+                    }}
+                    onClick={() => run(() => addImage(src))}
+                  >
                     <img alt={name} src={src} loading="lazy" />
                     {name}
                   </button>
@@ -2726,7 +2796,17 @@ export default function PostStudio({
                   <div className="ps-scenes ps-custom-stickers">
                     {allCustomStickers.map((item, i) => (
                       <div className="ps-custom-item" key={item.id || item.src.slice(0, 48) + i}>
-                        <button onClick={() => run(() => addImage(item.src, "sticker"))}>
+                        <button
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData(
+                              "application/x-poster-asset",
+                              JSON.stringify({ kind: "sticker", src: item.src }),
+                            );
+                            e.dataTransfer.effectAllowed = "copy";
+                          }}
+                          onClick={() => run(() => addImage(item.src, "sticker"))}
+                        >
                           <img src={item.src} alt={"My sticker " + (i + 1)} />
                         </button>
                         <button
