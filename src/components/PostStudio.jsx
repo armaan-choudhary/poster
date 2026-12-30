@@ -103,12 +103,29 @@ import {
   Slider,
   SwatchRow,
 } from "./studio/StudioControls";
+import {
+  blank,
+  fontList,
+  pages,
+  readPhoto,
+  relativeTime,
+  sample,
+  scrapSizes,
+  starter,
+  tools,
+  uid,
+} from "./studio/studioHelpers";
+import Preview from "./studio/StudioPreview";
 import TextPanel from "./studio/TextPanel";
 import TemplateBrowser from "./studio/TemplateBrowser";
 import LayersPanel from "./studio/LayersPanel";
 import LayerActionSheet from "./studio/LayerActionSheet";
 import CropOverlay from "./studio/CropOverlay";
 import AlignSnapControls from "./studio/AlignSnapControls";
+import StudioFormatBar from "./studio/StudioFormatBar";
+import StudioPageStrip from "./studio/StudioPageStrip";
+import StudioProjectMenu from "./studio/StudioProjectMenu";
+import DraftsPanel from "./studio/DraftsPanel";
 import PostExportPopover from "./PostExportPopover";
 import {
   applyVibePreset,
@@ -161,117 +178,6 @@ import { StickerPicker } from "./Sticker";
 import Cutout from "./Cutout";
 import Doodle from "./Doodle";
 import "../styles/postStudio.css";
-
-const uid = () => crypto.randomUUID();
-const sample = [sceneUrls.Rain, sceneUrls.Sunset, sceneUrls.Train];
-const fontList = [
-  "Pixelify Sans",
-  "Georgia",
-  "Arial",
-  "monospace",
-  "cursive",
-  "Impact",
-];
-const blank = () => ({
-  id: uid(),
-  name: "Untitled post",
-  bg: "#f6ead6",
-  height: 1080,
-  count: 1,
-  layers: [],
-  independent: false,
-  custom: [],
-});
-function starter() {
-  const initial = compose("Scrapbook", sample, 1080, 1, false);
-  return {
-    ...blank(),
-    ...initial,
-    layers: initial.layers.map((l) => ({ ...l, example: l.type === "photo" })),
-    demo: true,
-  };
-}
-const pages = (n) => Array.from({ length: n }, (_, i) => i);
-const tools = [
-  "Design",
-  "Photos",
-  "Text",
-  "Stickers",
-  "Draw",
-  "Threads",
-  "Layers",
-];
-const scrapSizes = {
-  Tape: [390, 110],
-  Ticket: [440, 208],
-  Stamp: [230, 270],
-  Paper: [490, 375],
-  Arrow: [360, 155],
-  Star: [240, 240],
-};
-
-function relativeTime(ts) {
-  if (!ts) return "";
-  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (sec < 60) return "just now";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const days = Math.floor(hr / 24);
-  if (days < 30) return `${days}d ago`;
-  return new Date(ts).toLocaleDateString();
-}
-
-async function readPhoto(file) {
-  if (/heic|heif/i.test(file.type || file.name)) {
-    throw new Error("HEIC photos aren't supported here. Export as JPEG or PNG first.");
-  }
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const c = document.createElement("canvas"),
-      s = Math.min(1, 2160 / Math.max(img.width, img.height));
-    c.width = Math.max(1, Math.round(img.width * s));
-    c.height = Math.max(1, Math.round(img.height * s));
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    if (file.type === "image/png") return c.toDataURL("image/png");
-    const webp = c.toDataURL("image/webp", 0.92);
-    // Avoid huge uncompressed PNG fallback on browsers lacking WebP encoding.
-    if (webp.startsWith("data:image/webp")) return webp;
-    return c.toDataURL("image/jpeg", 0.92);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-const Preview = React.memo(function Preview({ project, index = 0, width = 200 }) {
-  const ref = useRef();
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    const frame = requestAnimationFrame(() => {
-      const canvas = ref.current;
-      if (!canvas) return;
-      renderSlide(canvas, project, index, width, signal)
-        .then(() => {
-          if (!signal.aborted) {
-            canvas.setAttribute("aria-label", `Slide ${index + 1} preview`);
-          }
-        })
-        .catch(() => {
-          if (!signal.aborted) canvas.setAttribute("aria-label", "Preview unavailable");
-        });
-    });
-    return () => {
-      controller.abort();
-      cancelAnimationFrame(frame);
-    };
-  }, [project, index, width]);
-  return <canvas ref={ref} style={{ aspectRatio: 1080 / project.height }} />;
-}, samePreview);
 
 export default function PostStudio({
   posts = [],
@@ -763,13 +669,180 @@ export default function PostStudio({
     const h = history.current,
       from = redo ? h.future : h.past;
     if (!from.length) return;
-    (redo ? h.past : h.future).push(project);
+    const current = projectRef.current || project;
+    (redo ? h.past : h.future).push(current);
     h.key = null;
     const next = from.pop();
-    set({ ...next, demo: false });
+    projectRef.current = { ...next, demo: false };
+    set(projectRef.current);
     go(Math.min(page, next.count - 1));
     if (selected && !next.layers.some((l) => l.id === selected)) select(null);
+    setMultiIds((prev) =>
+      prev.length ? prev.filter((id) => next.layers.some((l) => l.id === id)) : prev,
+    );
   }
+
+  // Global keyboard shortcuts while Studio is visible (works even when focus is on body/dialog/canvas).
+  const shortcutHandlerRef = useRef(null);
+  shortcutHandlerRef.current = (e) => {
+    if (!visible || e.defaultPrevented) return;
+    if (isShortcutsDialogOpen()) return;
+    // Ignore events when another modal dialog (other than Studio's own root dialog) is open.
+    const openDialogs = document.querySelectorAll("dialog[open]");
+    for (const d of openDialogs) {
+      if (!d.classList.contains("studio-root")) return;
+    }
+    const inField = isEditableTarget(e.target);
+    if (isHelpShortcut(e)) {
+      if (inField || !onOpenShortcuts) return;
+      e.preventDefault();
+      onOpenShortcuts();
+      return;
+    }
+    if (cut || busy || igPreview || yearlyOpen || chooserOpen || inlineEdit || sheetLayerId) return;
+    if (matchesKey(e, { key: "z", mod: true })) {
+      if (inField) return;
+      e.preventDefault();
+      return undo(false);
+    }
+    if (
+      matchesKey(e, { key: "z", mod: true, shift: true }) ||
+      matchesKey(e, { key: "y", mod: true })
+    ) {
+      if (inField) return;
+      e.preventDefault();
+      return undo(true);
+    }
+    if (inField) return;
+    if (matchesKey(e, { key: "s", mod: true, ignoreRepeat: true })) {
+      e.preventDefault();
+      return saveSnapshot();
+    }
+    if (matchesKey(e, { key: "e", mod: true, ignoreRepeat: true })) {
+      e.preventDefault();
+      if (layers.length) setExportOpen((v) => !v);
+      return;
+    }
+    if (matchesKey(e, { key: "d", mod: true }) && active) {
+      e.preventDefault();
+      return duplicateActive();
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat) {
+      const digit = getDigitFromEvent(e);
+      const match = digit
+        ? STUDIO_TOOL_SHORTCUTS.find((entry) => entry.key === digit)
+        : null;
+      if (match) {
+        e.preventDefault();
+        menus(match.id);
+        railTabRefs.current[match.id]?.scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+          behavior: "smooth",
+        });
+        return;
+      }
+    }
+    if (e.key === "Escape") {
+      if (cropState) {
+        e.preventDefault();
+        return cancelCropMode();
+      }
+      if (projectMenuOpen) {
+        e.preventDefault();
+        return setProjectMenuOpen(false);
+      }
+      if (exportOpen) {
+        e.preventDefault();
+        return setExportOpen(false);
+      }
+      if (threadStartLayer) {
+        e.preventDefault();
+        return threads.tap(null);
+      }
+      if (selected || multiIds.length) {
+        e.preventDefault();
+        setMultiIds([]);
+        return select(null);
+      }
+      return;
+    }
+    if (matchesKey(e, { key: "f", ignoreRepeat: true })) {
+      e.preventDefault();
+      return setFocusCanvas((v) => !v);
+    }
+    if (
+      count > 1 &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !e.shiftKey &&
+      (e.key === "PageUp" || e.key === "PageDown")
+    ) {
+      e.preventDefault();
+      return navigate(page + (e.key === "PageDown" ? 1 : -1));
+    }
+    if (e.key === "Delete" || e.key === "Backspace") {
+      if (multiIds.length > 1) {
+        const removable = layers.filter((l) => multiIds.includes(l.id) && !l.locked).map((l) => l.id);
+        if (!removable.length) return;
+        e.preventDefault();
+        edit({ layers: deleteLayersById(layers, removable) });
+        setMultiIds([]);
+        if (selected && removable.includes(selected)) select(null);
+        return;
+      }
+      if (!active || active.locked) return;
+      e.preventDefault();
+      return deleteLayer(active);
+    }
+    if (!active || active.locked) return;
+    if (
+      matchesKey(e, { code: "BracketLeft", key: "[" }) ||
+      matchesKey(e, { code: "BracketLeft", key: "{", shift: true }) ||
+      e.key === "[" ||
+      e.key === "{"
+    ) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      return e.shiftKey || e.key === "{" ? sendTo("back") : reorder(-1);
+    }
+    if (
+      matchesKey(e, { code: "BracketRight", key: "]" }) ||
+      matchesKey(e, { code: "BracketRight", key: "}", shift: true }) ||
+      e.key === "]" ||
+      e.key === "}"
+    ) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      return e.shiftKey || e.key === "}" ? sendTo("front") : reorder(1);
+    }
+    const step = e.shiftKey ? 24 : 5;
+    const delta = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    }[e.key];
+    if (delta) {
+      e.preventDefault();
+      const left = (active.page ?? 0) * 1080;
+      const right = active.page == null ? count * 1080 - 1 : left + 1079;
+      const nx = clamp(active.x + delta[0], left + 1, right);
+      const ny = clamp(active.y + delta[1], 0, height);
+      patch({ x: nx, y: ny }, "nudge");
+      flashHud(`${Math.round(nx - (active.page ?? pageOf(nx, count)) * 1080)}, ${Math.round(ny)}`);
+    }
+  };
+
+  useEffect(() => {
+    if (!visible) return;
+    function onKey(e) {
+      shortcutHandlerRef.current?.(e);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [visible]);
 
   useEffect(() => {
     const onBlur = () => {
@@ -1548,6 +1621,81 @@ export default function PostStudio({
     );
   }
 
+  function resetCanvas() {
+    setProjectMenuOpen(false);
+    if (
+      layers.length > 0 &&
+      !project.demo &&
+      !window.confirm(
+        "Reset this post to a blank single slide? (You can Undo afterward.)",
+      )
+    )
+      return;
+    edit({
+      bg: "#f6ead6",
+      slideBg: undefined,
+      height: 1080,
+      count: 1,
+      independent: false,
+      layers: [],
+      threads: [],
+      threadsFront: false,
+      texture: "Plain",
+      strength: 55,
+      backdrop: null,
+      backdrops: [],
+      overlays: {},
+    });
+    setMultiIds([]);
+    setCropState(null);
+    setSheetLayerId(null);
+    setInlineEdit(false);
+    setExtractedPalette([]);
+    navigate(0);
+    show("Design");
+    magnify(1);
+    note("Post reset. Undo restores it.");
+  }
+
+  function handleResize(nextHeight, label) {
+    edit(resizePost(project, nextHeight));
+    magnify(1);
+    if (label) {
+      note(label === "Story" ? "Switched to 9:16 Story" : "Switched to 4:5 Post");
+    }
+  }
+
+  function handleModeChange(mode) {
+    if (mode === "Single" && count > 1) {
+      const otherCount = layers.filter(
+        (l) => (independent && l.page != null ? l.page : pageOf(l.x, count)) !== page,
+      ).length;
+      if (
+        otherCount > 0 &&
+        !window.confirm(
+          `Switch to Single slide and remove ${otherCount} layer${otherCount === 1 ? "" : "s"} from other slides?`,
+        )
+      )
+        return;
+      edit(toSingleMode(project, page));
+      go(0);
+    } else {
+      edit(
+        changeMode(
+          { ...project, count: Math.max(2, count) },
+          mode === "Independent",
+        ),
+      );
+    }
+    select(null);
+  }
+
+  function handleRandomise() {
+    const url = handle ? inviteLink(location.origin + "/w/" + handle) : "";
+    edit(randomizeYearlyDump(project, { posts, inviteUrl: url, makeId: uid }));
+    note("Randomised timeline layouts!");
+  }
+
   function performExport(share = false) {
     run(async () => {
       if (layers.some((l) => l.type === "photo" && !l.src && !l.hidden))
@@ -1690,143 +1838,6 @@ export default function PostStudio({
           run(() => addImage(firstUrl, "photo", false, pos));
         }
       }}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (isShortcutsDialogOpen()) return;
-        const inField = isEditableTarget(e.target);
-        if (isHelpShortcut(e)) {
-          if (inField || !onOpenShortcuts) return;
-          e.preventDefault();
-          onOpenShortcuts();
-          return;
-        }
-        if (cut || busy || igPreview || yearlyOpen || chooserOpen || inlineEdit) return;
-        if (matchesKey(e, { key: "z", mod: true })) {
-          if (inField) return;
-          e.preventDefault();
-          return undo(false);
-        }
-        if (
-          matchesKey(e, { key: "z", mod: true, shift: true }) ||
-          matchesKey(e, { key: "y", mod: true })
-        ) {
-          if (inField) return;
-          e.preventDefault();
-          return undo(true);
-        }
-        if (inField) return;
-        if (matchesKey(e, { key: "s", mod: true, ignoreRepeat: true })) {
-          e.preventDefault();
-          return saveSnapshot();
-        }
-        if (matchesKey(e, { key: "e", mod: true, ignoreRepeat: true })) {
-          e.preventDefault();
-          if (layers.length) setExportOpen((v) => !v);
-          return;
-        }
-        if (matchesKey(e, { key: "d", mod: true }) && active) {
-          e.preventDefault();
-          return duplicateActive();
-        }
-        if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat) {
-          const digit = getDigitFromEvent(e);
-          const match = digit
-            ? STUDIO_TOOL_SHORTCUTS.find((entry) => entry.key === digit)
-            : null;
-          if (match) {
-            e.preventDefault();
-            menus(match.id);
-            railTabRefs.current[match.id]?.scrollIntoView({
-              block: "nearest",
-              inline: "nearest",
-              behavior: "smooth",
-            });
-            return;
-          }
-        }
-        if (e.key === "Escape") {
-          if (cropState) {
-            e.preventDefault();
-            return cancelCropMode();
-          }
-          if (sheetLayerId) {
-            e.preventDefault();
-            return setSheetLayerId(null);
-          }
-          if (projectMenuOpen) {
-            e.preventDefault();
-            return setProjectMenuOpen(false);
-          }
-          if (exportOpen) {
-            e.preventDefault();
-            return setExportOpen(false);
-          }
-          if (threadStartLayer) {
-            e.preventDefault();
-            return threads.tap(null);
-          }
-          if (selected) {
-            e.preventDefault();
-            return select(null);
-          }
-        }
-        if (matchesKey(e, { key: "f", ignoreRepeat: true })) {
-          e.preventDefault();
-          return setFocusCanvas((v) => !v);
-        }
-        if (
-          count > 1 &&
-          !e.ctrlKey &&
-          !e.metaKey &&
-          !e.altKey &&
-          !e.shiftKey &&
-          (e.key === "PageUp" || e.key === "PageDown")
-        ) {
-          e.preventDefault();
-          return navigate(page + (e.key === "PageDown" ? 1 : -1));
-        }
-        if (!active || active.locked) return;
-        if (e.key === "Delete" || e.key === "Backspace") {
-          e.preventDefault();
-          return deleteLayer(active);
-        }
-        if (
-          matchesKey(e, { code: "BracketLeft", key: "[" }) ||
-          matchesKey(e, { code: "BracketLeft", key: "{", shift: true }) ||
-          e.key === "[" ||
-          e.key === "{"
-        ) {
-          if (e.ctrlKey || e.metaKey || e.altKey) return;
-          e.preventDefault();
-          return e.shiftKey || e.key === "{" ? sendTo("back") : reorder(-1);
-        }
-        if (
-          matchesKey(e, { code: "BracketRight", key: "]" }) ||
-          matchesKey(e, { code: "BracketRight", key: "}", shift: true }) ||
-          e.key === "]" ||
-          e.key === "}"
-        ) {
-          if (e.ctrlKey || e.metaKey || e.altKey) return;
-          e.preventDefault();
-          return e.shiftKey || e.key === "}" ? sendTo("front") : reorder(1);
-        }
-        const step = e.shiftKey ? 24 : 5;
-        const delta = {
-          ArrowLeft: [-step, 0],
-          ArrowRight: [step, 0],
-          ArrowUp: [0, -step],
-          ArrowDown: [0, step],
-        }[e.key];
-        if (delta) {
-          e.preventDefault();
-          const left = (active.page ?? 0) * 1080;
-          const right = active.page == null ? count * 1080 - 1 : left + 1079;
-          const nx = clamp(active.x + delta[0], left + 1, right);
-          const ny = clamp(active.y + delta[1], 0, height);
-          patch({ x: nx, y: ny }, "nudge");
-          flashHud(`${Math.round(nx - (active.page ?? pageOf(nx, count)) * 1080)}, ${Math.round(ny)}`);
-        }
-      }}
     >
       <StudioBar
         close={leave}
@@ -1836,141 +1847,45 @@ export default function PostStudio({
         onToggleFocus={() => setFocusCanvas((v) => !v)}
         onSetFocus={setFocusCanvas}
         projectMenu={
-          <div className="ps-project-menu-wrap" ref={projectMenuRef}>
-            <button
-              type="button"
-              className="ps-project-btn ui-btn-ghost"
-              aria-expanded={projectMenuOpen}
-              aria-haspopup="menu"
-              title="Project menu"
-              onClick={() => setProjectMenuOpen((v) => !v)}
-            >
-              <span className="ps-project-title">
-                {project.name || (height === 1920 ? "Untitled story" : "Untitled post")}
-              </span>
-              <Icon name="chevronDown" size={14} className="ps-project-caret" />
-            </button>
-            {projectMenuOpen && (
-              <div
-                className="ps-project-pop"
-                role="menu"
-                aria-label="Project menu"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
+          <StudioProjectMenu
+            project={project}
+            height={height}
+            count={count}
+            layers={layers}
+            stack={stack}
+            busy={busy}
+            open={projectMenuOpen}
+            menuRef={projectMenuRef}
+            onToggle={() => setProjectMenuOpen((v) => !v)}
+            onNewPost={() => {
+              setProjectMenuOpen(false);
+              setChooserOpen(true);
+            }}
+            onOpenDrafts={async () => {
+              setProjectMenuOpen(false);
+              if (await persist()) {
+                await refreshDrafts();
+                show("Drafts");
+              }
+            }}
+            onSaveSnapshot={() => {
+              setProjectMenuOpen(false);
+              saveSnapshot();
+            }}
+            onOpenShortcuts={
+              onOpenShortcuts
+                ? () => {
                     setProjectMenuOpen(false);
-                    setChooserOpen(true);
-                  }}
-                >
-                  + New post…
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={async () => {
-                    setProjectMenuOpen(false);
-                    if (await persist()) {
-                      await refreshDrafts();
-                      show("Drafts");
-                    }
-                  }}
-                >
-                  Drafts &amp; snapshots
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  aria-keyshortcuts={toAriaKeyShortcuts("Mod+S")}
-                  title={`Save snapshot (${formatShortcutText("Mod+S", mac)})`}
-                  onClick={() => {
-                    setProjectMenuOpen(false);
-                    saveSnapshot();
-                  }}
-                >
-                  Save snapshot
-                </button>
-                {onOpenShortcuts && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-keyshortcuts="?"
-                    title="Keyboard shortcuts (?)"
-                    onClick={() => {
-                      setProjectMenuOpen(false);
-                      onOpenShortcuts();
-                    }}
-                  >
-                    Keyboard shortcuts
-                  </button>
-                )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setProjectMenuOpen(false);
-                    importFile.current?.click();
-                  }}
-                >
-                  Import .poster.json
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="is-danger"
-                  disabled={
-                    busy ||
-                    (!layers.length &&
-                      count === 1 &&
-                      !stack.length &&
-                      !project.slideBg &&
-                      !project.overlays?.leak &&
-                      !project.overlays?.dust &&
-                      !project.overlays?.halftone &&
-                      (!project.texture || project.texture === "Plain"))
+                    onOpenShortcuts();
                   }
-                  onClick={() => {
-                    setProjectMenuOpen(false);
-                    if (
-                      layers.length > 0 &&
-                      !project.demo &&
-                      !window.confirm(
-                        "Reset this post to a blank single slide? (You can Undo afterward.)",
-                      )
-                    )
-                      return;
-                    edit({
-                      bg: "#f6ead6",
-                      slideBg: undefined,
-                      height: 1080,
-                      count: 1,
-                      independent: false,
-                      layers: [],
-                      threads: [],
-                      threadsFront: false,
-                      texture: "Plain",
-                      strength: 55,
-                      backdrop: null,
-                      backdrops: [],
-                      overlays: {},
-                    });
-                    setMultiIds([]);
-                    setCropState(null);
-                    setSheetLayerId(null);
-                    setInlineEdit(false);
-                    setExtractedPalette([]);
-                    navigate(0);
-                    show("Design");
-                    magnify(1);
-                    note("Post reset. Undo restores it.");
-                  }}
-                >
-                  Reset canvas
-                </button>
-              </div>
-            )}
-          </div>
+                : null
+            }
+            onImport={() => {
+              setProjectMenuOpen(false);
+              importFile.current?.click();
+            }}
+            onReset={resetCanvas}
+          />
         }
       >
         <small className={saved.startsWith("Save failed") ? "ps-save-error" : ""}>
@@ -2046,139 +1961,20 @@ export default function PostStudio({
         inert={!loaded || busy || !!cut}
       >
         <section className={"ps-work" + (dropActive ? " is-drop" : "")}>
-          <div className="ps-row ps-format">
-            <div className="ps-ctrl-group" role="group" aria-label="Format and aspect ratio">
-              <div className="ps-ratio-quick" role="group" aria-label="Quick format">
-                {[
-                  ["Story", 1920],
-                  ["Post", 1350],
-                ].map(([lbl, hVal]) => (
-                  <button
-                    key={lbl}
-                    type="button"
-                    aria-pressed={height === hVal}
-                    onClick={() => {
-                      if (busy || height === hVal) return;
-                      edit(resizePost(project, hVal));
-                      magnify(1);
-                      note(lbl === "Story" ? "Switched to 9:16 Story" : "Switched to 4:5 Post");
-                    }}
-                  >
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-              <select
-                aria-label="Post aspect ratio"
-                value={height}
-                onChange={(e) => {
-                  edit(resizePost(project, +e.target.value));
-                  magnify(1);
-                }}
-              >
-                {Object.entries(ratios).map(([name, h]) => (
-                  <option key={h} value={h}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="ps-ctrl-group" role="group" aria-label="Layout and guides">
-              <select
-                aria-label="Post mode"
-                value={
-                  count === 1
-                    ? "Single"
-                    : independent
-                      ? "Independent"
-                      : "Seamless"
-                }
-                onChange={(e) => {
-                  const mode = e.target.value;
-                  if (mode === "Single" && count > 1) {
-                    const otherCount = layers.filter(
-                      (l) => (independent && l.page != null ? l.page : pageOf(l.x, count)) !== page,
-                    ).length;
-                    if (
-                      otherCount > 0 &&
-                      !window.confirm(
-                        `Switch to Single slide and remove ${otherCount} layer${otherCount === 1 ? "" : "s"} from other slides?`,
-                      )
-                    )
-                      return;
-                    edit(toSingleMode(project, page));
-                    go(0);
-                  } else {
-                    edit(
-                      changeMode(
-                        { ...project, count: Math.max(2, count) },
-                        mode === "Independent",
-                      ),
-                    );
-                  }
-                  select(null);
-                }}
-              >
-                <option>Single</option>
-                <option>Seamless</option>
-                <option>Independent</option>
-              </select>
-              <button
-                type="button"
-                className="ps-grid-toggle"
-                aria-pressed={safeZone}
-                aria-label="Toggle Instagram safe zone guides"
-                title={safeZone ? "Hide safe-zone grid" : "Show safe-zone grid"}
-                onClick={() => setSafeZone((v) => !v)}
-              >
-                <Icon name="grid" size={16} />
-              </button>
-            </div>
-            {project.yearlyDump && (
-              <button
-                type="button"
-                className="ps-cta ps-randomise-btn"
-                aria-label="Randomise yearly dump layouts"
-                onClick={() => {
-                  const url = handle ? inviteLink(location.origin + "/w/" + handle) : "";
-                  edit(randomizeYearlyDump(project, { posts, inviteUrl: url, makeId: uid }));
-                  note("Randomised timeline layouts!");
-                }}
-              >
-                <Icon name="shuffle" size={14} />
-                <span>Randomise</span>
-              </button>
-            )}
-            <div className="ps-zoom-stepper" role="group" aria-label="Zoom">
-              <button
-                type="button"
-                aria-label="Zoom out post"
-                title="Zoom out"
-                disabled={zoom <= 0.4}
-                onClick={() => magnify(Math.max(0.4, +(zoom - 0.2).toFixed(1)))}
-              >
-                <Icon name="minus" size={15} />
-              </button>
-              <button
-                type="button"
-                className="ps-zoom-value"
-                aria-label="Fit post"
-                title="Reset zoom to 100%"
-                onClick={() => magnify(1)}
-              >
-                {Math.round(zoom * 100)}%
-              </button>
-              <button
-                type="button"
-                aria-label="Zoom in post"
-                title="Zoom in"
-                disabled={zoom >= 2}
-                onClick={() => magnify(Math.min(2, +(zoom + 0.2).toFixed(1)))}
-              >
-                <Icon name="plus" size={15} />
-              </button>
-            </div>
-          </div>
+          <StudioFormatBar
+            count={count}
+            height={height}
+            independent={independent}
+            busy={busy}
+            safeZone={safeZone}
+            zoom={zoom}
+            isYearlyDump={!!project.yearlyDump}
+            onResize={handleResize}
+            onModeChange={handleModeChange}
+            onToggleSafeZone={() => setSafeZone((v) => !v)}
+            onRandomise={handleRandomise}
+            onZoom={magnify}
+          />
           <div className="ps-stage-wrap">
           <div
             className="ps-area"
@@ -2479,101 +2275,20 @@ export default function PostStudio({
             )}
           </div>
 
-          <div className="ps-pages" ref={pageStripRef}>
-            {(count > 1 || zoom > 1 || pan) && (
-              <button aria-pressed={pan} onClick={() => panning(!pan)}>
-                {pan ? "Move layers" : "Pan"}
-              </button>
-            )}
-            {count > 1 && (
-              <>
-                <button
-                  aria-label="Move slide left"
-                  disabled={page === 0}
-                  onClick={() => {
-                    edit(moveSlide(project, page, page - 1));
-                    navigate(page - 1);
-                  }}
-                >
-                  ◀
-                </button>
-                <button
-                  aria-label="Move slide right"
-                  disabled={page >= count - 1}
-                  onClick={() => {
-                    edit(moveSlide(project, page, page + 1));
-                    navigate(page + 1);
-                  }}
-                >
-                  ▶
-                </button>
-              </>
-            )}
-            <button
-              aria-label="Duplicate current slide"
-              disabled={count >= MAX_SLIDES}
-              onClick={() => {
-                edit(duplicateSlide(project, page, uid));
-                navigate(page + 1);
-              }}
-            >
-              ⧉
-            </button>
-            <button
-              disabled={count >= MAX_SLIDES}
-              onClick={() => {
-                edit({ count: count + 1 });
-                navigate(count);
-              }}
-            >
-              + Slide
-            </button>
-            {pages(count).map((i) => (
-              <button
-                key={i}
-                draggable={count > 1}
-                className={dragSlideIdx === i ? "ps-drag-over" : undefined}
-                onDragStart={() => setDragSlideIdx(i)}
-                onDragOver={(e) => {
-                  if (dragSlideIdx != null) e.preventDefault();
-                }}
-                onDrop={() => {
-                  if (dragSlideIdx != null && dragSlideIdx !== i) {
-                    edit(moveSlide(project, dragSlideIdx, i));
-                    navigate(i);
-                  }
-                  setDragSlideIdx(null);
-                }}
-                onDragEnd={() => setDragSlideIdx(null)}
-                aria-label={"Slide " + (i + 1)}
-                aria-current={page === i ? "true" : undefined}
-                aria-pressed={page === i}
-                onClick={() => navigate(i)}
-              >
-                <Preview project={project} index={i} width={90} />
-                {i + 1}
-              </button>
-            ))}
-            {count > 1 && (
-              <button
-                aria-label="Remove current slide"
-                onClick={() => {
-                  const hasLayers = layers.some(
-                    (l) => (l.page ?? pageOf(l.x, count)) === page,
-                  );
-                  if (
-                    hasLayers &&
-                    !window.confirm(`Remove slide ${page + 1} and its layers?`)
-                  )
-                    return;
-                  edit(removeSlide(project, page));
-                  navigate(Math.min(page, count - 2));
-                }}
-              >
-                − Slide
-              </button>
-            )}
-          </div>
+          <StudioPageStrip
+            project={project}
+            layers={layers}
+            count={count}
+            page={page}
+            zoom={zoom}
+            pan={pan}
+            dragSlideIdx={dragSlideIdx}
+            pageStripRef={pageStripRef}
+            onEdit={edit}
+            onNavigate={navigate}
+            onSetPan={panning}
+            onSetDragSlideIdx={setDragSlideIdx}
+          />
           <small className="ps-kbd-hint">
             Drag to move · Space+drag pan · {formatShortcutText("Alt+1", mac)}–7 tools · F focus · {formatShortcutText("Mod+S", mac)} snapshot · {formatShortcutText("Mod+E", mac)} export · ? shortcuts
           </small>
@@ -2830,150 +2545,58 @@ export default function PostStudio({
           )}
 
           {tab === "Drafts" && (
-            <>
-              <input
-                aria-label="Draft name"
-                placeholder="Post title…"
-                value={project.name}
-                onChange={(e) => edit({ name: e.target.value }, "draftName")}
-                maxLength={60}
-              />
-              <button
-                className="ps-cta"
-                onClick={() => setChooserOpen(true)}
-              >
-                + New post
-              </button>
-              <Fold title="Snapshots" badge={project.snapshots?.length || ""}>
-              <div className="ps-snapshots">
-                <div className="ps-row">
-                  <small>Save a checkpoint before big edits.</small>
-                  <div className="ps-space" />
-                  <button onClick={saveSnapshot}>
-                    + Save
-                  </button>
-                </div>
-                {(project.snapshots || []).map((s) => (
-                  <div className="ps-snap-row" key={s.id}>
-                    <button
-                      onClick={() => {
-                        edit({
-                          layers: s.layers,
-                          bg: s.bg,
-                          slideBg: s.slideBg,
-                          texture: s.texture,
-                          strength: s.strength,
-                          overlays: s.overlays,
-                          count: s.count,
-                          height: s.height,
-                          independent: s.independent,
-                          threads: s.threads,
-                        });
-                        go(0);
-                        select(null);
-                        note(`Restored "${s.name}".`);
-                      }}
-                    >
-                      {s.name} · {relativeTime(s.at)}
-                    </button>
-                    <button
-                      className="ps-mini-btn is-danger"
-                      aria-label="Delete snapshot"
-                      onClick={() =>
-                        edit({
-                          snapshots: (project.snapshots || []).filter((x) => x.id !== s.id),
-                        })
-                      }
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-              </Fold>
-              <Fold title="Backup (.poster.json)">
-                <div className="ps-row">
-                  <button
-                    onClick={() => {
-                      const blob = new Blob([serializeProject(project)], {
-                        type: "application/json",
-                      });
-                      const link = document.createElement("a");
-                      link.href = URL.createObjectURL(blob);
-                      link.download = `${(project.name || "poster").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "poster"}.poster.json`;
-                      link.click();
-                      setTimeout(() => URL.revokeObjectURL(link.href), 15000);
-                      note("Backup downloaded.");
-                    }}
-                  >
-                    Export JSON
-                  </button>
-                  <button onClick={() => importFile.current.click()}>
-                    Import JSON
-                  </button>
-                </div>
-              </Fold>
-              <input
-                aria-label="Search drafts"
-                placeholder="Search drafts…"
-                value={draftSearch}
-                onChange={(e) => setDraftSearch(e.target.value)}
-              />
-              <small>
-                Autosaved in this browser. Clearing site data removes drafts.
-              </small>
-              {!filteredDrafts.length && (
-                <small>{draftSearch ? "No matching drafts." : "No saved drafts yet."}</small>
-              )}
-              {filteredDrafts.map((d) => (
-                <div className="ps-draft-row" key={d.id}>
-                  <button
-                    className="ps-draft"
-                    aria-current={d.id === project.id ? "true" : undefined}
-                    onClick={() => openProject(d.id === project.id ? project : d)}
-                  >
-                    <Preview project={d} width={100} />
-                    <span className="ps-draft-meta">
-                      <strong>{d.name || "Untitled"}</strong>
-                      <small>
-                        {d.count} slide{d.count === 1 ? "" : "s"}
-                        {d.modified ? " · " + relativeTime(d.modified) : ""}
-                      </small>
-                    </span>
-                  </button>
-                  <button
-                    className="ps-mini-btn"
-                    aria-label={"Duplicate " + (d.name || "draft")}
-                    title="Duplicate draft"
-                    onClick={async () => {
-                      const copy = await duplicateDraft(scope, d.id === project.id ? project : d);
-                      await refreshDrafts();
-                      note(`Duplicated as "${copy.name}".`);
-                    }}
-                  >
-                    ⧉
-                  </button>
-                  <button
-                    className="ps-mini-btn is-danger"
-                    aria-label={"Delete " + (d.name || "draft")}
-                    title="Delete draft"
-                    onClick={async () => {
-                      if (!window.confirm(`Delete draft "${d.name || "Untitled"}"?`)) return;
-                      await deleteDraft(d.id);
-                      const remaining = await refreshDrafts();
-                      if (d.id === project.id) {
-                        set(remaining[0] || blank());
-                        go(0);
-                        select(null);
-                      }
-                      note("Draft deleted.");
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-            </>
+            <DraftsPanel
+              project={project}
+              filteredDrafts={filteredDrafts}
+              draftSearch={draftSearch}
+              onDraftSearch={setDraftSearch}
+              onTitleChange={(value) => edit({ name: value }, "draftName")}
+              onNewPost={() => setChooserOpen(true)}
+              onSaveSnapshot={saveSnapshot}
+              onRestoreSnapshot={(s) => {
+                edit({
+                  layers: s.layers,
+                  bg: s.bg,
+                  slideBg: s.slideBg,
+                  texture: s.texture,
+                  strength: s.strength,
+                  overlays: s.overlays,
+                  count: s.count,
+                  height: s.height,
+                  independent: s.independent,
+                  threads: s.threads,
+                });
+                go(0);
+                select(null);
+                note(`Restored "${s.name}".`);
+              }}
+              onDeleteSnapshot={(id) =>
+                edit({
+                  snapshots: (project.snapshots || []).filter((x) => x.id !== id),
+                })
+              }
+              onImportJson={() => importFile.current.click()}
+              onOpenProject={openProject}
+              onDuplicateDraft={async (d) => {
+                const copy = await duplicateDraft(
+                  scope,
+                  d.id === project.id ? project : d,
+                );
+                await refreshDrafts();
+                note(`Duplicated as "${copy.name}".`);
+              }}
+              onDeleteDraft={async (d) => {
+                if (!window.confirm(`Delete draft "${d.name || "Untitled"}"?`)) return;
+                await deleteDraft(d.id);
+                const remaining = await refreshDrafts();
+                if (d.id === project.id) {
+                  set(remaining[0] || blank());
+                  go(0);
+                  select(null);
+                }
+                note("Draft deleted.");
+              }}
+            />
           )}
 
           {tab === "Design" && (
