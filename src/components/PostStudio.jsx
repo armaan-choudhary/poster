@@ -2165,18 +2165,31 @@ export default function PostStudio({
                   ? project.threads.length
                   : 0;
             return (
-              <button
-                key={t}
-                role="tab"
-                title={t}
-                aria-selected={activeTab}
-                aria-pressed={activeTab}
-                onClick={() => menus(t)}
-              >
-                <b>{["▦", "▧", "Aa", "✦", "✎", "⌁", "▤"][i]}</b>
-                <span>{t}</span>
-                {badge > 0 && <em className="ps-rail-badge">{badge}</em>}
-              </button>
+              <React.Fragment key={t}>
+                {t === "Design" && (
+                  <div className="ps-rail-group-label" role="presentation">
+                    Create
+                  </div>
+                )}
+                {t === "Layers" && (
+                  <div className="ps-rail-group-label" role="presentation">
+                    Organize
+                  </div>
+                )}
+                <button
+                  role="tab"
+                  title={t}
+                  aria-selected={activeTab}
+                  aria-pressed={activeTab}
+                  onClick={() => menus(t)}
+                >
+                  <b className="ps-rail-icon" aria-hidden="true">
+                    {["▦", "▧", "Aa", "✦", "✎", "⌁", "▤"][i]}
+                  </b>
+                  <span className="ps-rail-label">{t}</span>
+                  {badge > 0 && <em className="ps-rail-badge">{badge}</em>}
+                </button>
+              </React.Fragment>
             );
           })}
         </nav>
