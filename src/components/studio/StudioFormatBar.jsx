@@ -1,7 +1,9 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Icon from "../Icon";
 import { ratios } from "../../lib/postProject.mjs";
 import { MAX_CANVAS_HEIGHT, MIN_CANVAS_HEIGHT } from "../../lib/studioAppearance.mjs";
+
+const presetHeights = Object.values(ratios);
 
 export default function StudioFormatBar({
   count,
@@ -18,6 +20,25 @@ export default function StudioFormatBar({
   onZoom,
 }) {
   const mode = count === 1 ? "Single" : independent ? "Independent" : "Seamless";
+  const isPreset = presetHeights.includes(height);
+  const [customMode, setCustomMode] = useState(!isPreset);
+  const [draftHeight, setDraftHeight] = useState(String(height));
+
+  useEffect(() => {
+    setDraftHeight(String(height));
+    if (!presetHeights.includes(height)) setCustomMode(true);
+  }, [height]);
+
+  function commitCustomHeight() {
+    const val = Number(draftHeight);
+    if (!Number.isFinite(val)) {
+      setDraftHeight(String(height));
+      return;
+    }
+    const clamped = Math.max(MIN_CANVAS_HEIGHT, Math.min(MAX_CANVAS_HEIGHT, Math.round(val)));
+    setDraftHeight(String(clamped));
+    if (clamped !== height) onResize(clamped);
+  }
 
   return (
     <div className="ps-row ps-format">
@@ -30,10 +51,11 @@ export default function StudioFormatBar({
             <button
               key={lbl}
               type="button"
-              aria-pressed={height === hVal}
+              aria-pressed={!customMode && height === hVal}
               onClick={() => {
-                if (busy || height === hVal) return;
-                onResize(hVal, lbl);
+                if (busy) return;
+                setCustomMode(false);
+                if (height !== hVal) onResize(hVal, lbl);
               }}
             >
               {lbl}
@@ -42,9 +64,13 @@ export default function StudioFormatBar({
         </div>
         <select
           aria-label="Post aspect ratio"
-          value={Object.values(ratios).includes(height) ? height : "custom"}
+          value={customMode || !isPreset ? "custom" : height}
           onChange={(e) => {
-            if (e.target.value === "custom") return;
+            if (e.target.value === "custom") {
+              setCustomMode(true);
+              return;
+            }
+            setCustomMode(false);
             onResize(+e.target.value);
           }}
         >
@@ -55,22 +81,35 @@ export default function StudioFormatBar({
           ))}
           <option value="custom">Custom</option>
         </select>
-        <input
-          type="number"
-          aria-label="Custom canvas height"
-          title="Custom canvas height (width fixed at 1080px)"
-          style={{ width: 84, paddingInline: 8, textAlign: "center" }}
-          min={MIN_CANVAS_HEIGHT}
-          max={MAX_CANVAS_HEIGHT}
-          step={10}
-          value={height}
-          onChange={(e) => {
-            const val = Number(e.target.value);
-            if (Number.isFinite(val) && val >= MIN_CANVAS_HEIGHT && val <= MAX_CANVAS_HEIGHT) {
-              onResize(Math.round(val));
-            }
-          }}
-        />
+        {(customMode || !isPreset) && (
+          <input
+            type="number"
+            className="ps-height-input"
+            aria-label="Custom canvas height"
+            title={`Custom height (${MIN_CANVAS_HEIGHT}–${MAX_CANVAS_HEIGHT}px, width fixed at 1080px)`}
+            min={MIN_CANVAS_HEIGHT}
+            max={MAX_CANVAS_HEIGHT}
+            step={10}
+            value={draftHeight}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setDraftHeight(raw);
+              const val = Number(raw);
+              if (raw !== "" && Number.isFinite(val) && val >= MIN_CANVAS_HEIGHT && val <= MAX_CANVAS_HEIGHT) {
+                onResize(Math.round(val));
+              }
+            }}
+            onBlur={commitCustomHeight}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.currentTarget.blur();
+              } else if (e.key === "Escape") {
+                setDraftHeight(String(height));
+                e.currentTarget.blur();
+              }
+            }}
+          />
+        )}
       </div>
       <div className="ps-ctrl-group" role="group" aria-label="Layout and guides">
         <select

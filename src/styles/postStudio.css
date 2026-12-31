@@ -210,6 +210,37 @@
   background: transparent;
 }
 
+.ps .ps-ctrl-group > select {
+  width: auto;
+  flex: 0 0 auto;
+  padding-right: 22px;
+}
+
+.ps .ps-ctrl-group > .ps-height-input {
+  width: 62px;
+  min-width: 62px;
+  flex: 0 0 62px;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border-radius: 4px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-hover);
+  color: var(--ui-text);
+  box-shadow: none;
+  appearance: textfield;
+}
+
+.ps .ps-ctrl-group > .ps-height-input::-webkit-inner-spin-button,
+.ps .ps-ctrl-group > .ps-height-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .ps .ps-ctrl-group > select:hover:not(:disabled),
 .ps .ps-ctrl-group > button:hover:not(:disabled) {
   background: var(--ui-hover);
