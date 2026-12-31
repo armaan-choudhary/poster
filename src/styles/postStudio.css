@@ -476,6 +476,11 @@
   isolation: isolate;
 }
 
+/* Keep the fixed crop toolbar above the mobile panel/tool rail. */
+.ps.is-cropping .ps-track {
+  z-index: 20;
+}
+
 .ps-slide {
   position: relative;
   flex: none;

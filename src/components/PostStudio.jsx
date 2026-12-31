@@ -958,7 +958,11 @@ export default function PostStudio({
 
   return (
     <div
-      className={"ps" + (dropActive ? " is-drop" : "")}
+      className={
+        "ps" +
+        (dropActive ? " is-drop" : "") +
+        (cropState ? " is-cropping" : "")
+      }
       hidden={!visible}
       onDragOver={(e) => {
         if (dragSlideIdx != null) return;
