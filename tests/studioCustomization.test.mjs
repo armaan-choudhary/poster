@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { photoFrameMetrics, photoContentLayout, autoLayoutSlidePhotos, scatterRandomStickers } from "../src/lib/studioPhoto.mjs";
+import { photoFrameMetrics, photoContentLayout, autoLayoutSlidePhotos, distributeAllPhotosIntoSlides, scatterRandomStickers } from "../src/lib/studioPhoto.mjs";
 import { copyLayerStyle, applyLayerStyle, applyStyleToScope } from "../src/lib/studioStyles.mjs";
 import { pruneThreads, toggleThread } from "../src/lib/studioThreads.mjs";
 import { captureSnapshot, restoreSnapshot, createVibePreset, applyVibePreset } from "../src/lib/postStudioExtras.mjs";
@@ -260,4 +260,56 @@ test("scatterRandomStickers adds tapes and accents inside the target slide witho
     assert.ok(item.x >= 1080 && item.x <= 2160, `x=${item.x}`);
     assert.ok(item.y >= 0 && item.y <= 1350, `y=${item.y}`);
   }
+});
+
+test("distributeAllPhotosIntoSlides shuffles all photos into fixed non-overlapping grid slides", () => {
+  const photos = Array.from({ length: 10 }, (_, i) => ({
+    id: `p${i}`,
+    type: "photo",
+    src: `img-${i}.jpg`,
+    x: 540,
+    y: 540,
+    w: 300,
+    h: 300,
+    angle: 12,
+    frame: "White",
+  }));
+  const text = { id: "t1", type: "text", text: "Title", x: 540, y: 100, w: 600, h: 80, angle: 0 };
+  const locked = { id: "lock", type: "photo", src: "keep.jpg", x: 200, y: 200, w: 200, h: 200, angle: 5, locked: true };
+
+  const r1 = distributeAllPhotosIntoSlides([...photos, text, locked], {
+    perSlide: 4,
+    height: 1350,
+    independent: true,
+    seed: 77,
+  });
+  assert.equal(r1.moved, 10);
+  assert.equal(r1.slidesUsed, 3);
+  assert.equal(r1.count, 3);
+
+  const byPage = [0, 1, 2].map((p) =>
+    r1.layers.filter((l) => l.type === "photo" && !l.locked && l.page === p),
+  );
+  assert.deepEqual(byPage.map((arr) => arr.length), [4, 4, 2]);
+  for (const [s, group] of byPage.entries()) {
+    for (const p of group) {
+      assert.equal(p.angle, 0);
+      assert.equal(p.frame, "White");
+      assert.ok(p.x - p.w / 2 >= s * 1080 && p.x + p.w / 2 <= (s + 1) * 1080);
+      assert.ok(p.y - p.h / 2 >= 0 && p.y + p.h / 2 <= 1350);
+    }
+  }
+  assert.strictEqual(r1.layers.find((l) => l.id === "t1"), text);
+  assert.strictEqual(r1.layers.find((l) => l.id === "lock"), locked);
+
+  const r2 = distributeAllPhotosIntoSlides(photos, {
+    perSlide: 4,
+    height: 1350,
+    independent: true,
+    seed: 99999,
+  });
+  assert.notDeepEqual(
+    r1.layers.filter((l) => l.type === "photo" && !l.locked).map((l) => [l.page, l.x, l.y]),
+    r2.layers.map((l) => [l.page, l.x, l.y]),
+  );
 });

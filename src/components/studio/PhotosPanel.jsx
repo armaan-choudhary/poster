@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { sceneUrls } from "../../lib/city";
 import { formatDateStamp } from "../../lib/postPhase3.mjs";
 import { inviteLink } from "../../lib/links.mjs";
@@ -24,6 +24,7 @@ export default function PhotosPanel({
   onCamera,
   onAutoLayout,
   onRandomStickers,
+  onShuffleGrid,
   onOpenPano,
   onInsert,
   onRun,
@@ -32,12 +33,16 @@ export default function PhotosPanel({
   onInboxPhotoOnly,
   onNote,
 }) {
+  const [perSlide, setPerSlide] = useState(4);
   const slidePhotoCount = layers.filter(
     (l) =>
       l.type === "photo" &&
       !l.hidden &&
       !l.locked &&
       (l.page ?? pageOf(l.x, count)) === page,
+  ).length;
+  const allPhotoCount = layers.filter(
+    (l) => l.type === "photo" && !l.hidden && !l.locked,
   ).length;
 
   return (
@@ -68,6 +73,30 @@ export default function PhotosPanel({
           </button>
         )}
       </div>
+      {onShuffleGrid && (
+        <div className="ps-row">
+          <select
+            aria-label="Photos per slide"
+            value={perSlide}
+            onChange={(e) => setPerSlide(+e.target.value)}
+          >
+            {[1, 2, 3, 4, 5, 6, 8, 9].map((n) => (
+              <option key={n} value={n}>
+                {n}/slide
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            style={{ flex: 1 }}
+            disabled={!allPhotoCount}
+            title="Randomly shuffle all unlocked photos into fixed grid slides"
+            onClick={() => onShuffleGrid(perSlide)}
+          >
+            Shuffle grid · {allPhotoCount}
+          </button>
+        </div>
+      )}
       <Fold title="Panorama & invite QR">
         <div className="ps-row">
           <button onClick={onOpenPano}>Split panorama</button>

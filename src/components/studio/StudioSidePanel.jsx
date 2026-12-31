@@ -27,7 +27,7 @@ import {
   setLayersLocked,
 } from "../../lib/studioLayers.mjs";
 import { copyLayerStyle } from "../../lib/studioStyles.mjs";
-import { autoLayoutSlidePhotos, scatterRandomStickers } from "../../lib/studioPhoto.mjs";
+import { autoLayoutSlidePhotos, distributeAllPhotosIntoSlides, scatterRandomStickers } from "../../lib/studioPhoto.mjs";
 import { restoreSnapshot } from "../../lib/postStudioExtras.mjs";
 import { clamp, pageOf } from "../../lib/postProject.mjs";
 
@@ -301,6 +301,19 @@ export default function StudioSidePanel({
             edit({ layers: res.layers });
             note(`Added ${res.added.length} random tapes & stickers.`);
           }}
+          onShuffleGrid={(perSlide) => {
+            const res = distributeAllPhotosIntoSlides(layers, {
+              perSlide,
+              height,
+              independent,
+              seed: Date.now() ^ Math.floor(Math.random() * 0xffffffff),
+            });
+            if (res.moved > 0) {
+              edit({ layers: res.layers, count: res.count });
+              navigate(0);
+              note(`Arranged ${res.moved} photo${res.moved === 1 ? "" : "s"} across ${res.slidesUsed} slide${res.slidesUsed === 1 ? "" : "s"} (${perSlide}/slide).`);
+            }
+          }}
           onOpenPano={() => panoFileRef.current.click()}
           onInsert={insert}
           onRun={run}
@@ -371,6 +384,19 @@ export default function StudioSidePanel({
             });
             edit({ layers: res.layers });
             note(`Added ${res.added.length} random tapes & stickers.`);
+          }}
+          onShuffleGrid={(perSlide) => {
+            const res = distributeAllPhotosIntoSlides(layers, {
+              perSlide,
+              height,
+              independent,
+              seed: Date.now() ^ Math.floor(Math.random() * 0xffffffff),
+            });
+            if (res.moved > 0) {
+              edit({ layers: res.layers, count: res.count });
+              navigate(0);
+              note(`Arranged ${res.moved} photo${res.moved === 1 ? "" : "s"} across ${res.slidesUsed} slide${res.slidesUsed === 1 ? "" : "s"} (${perSlide}/slide).`);
+            }
           }}
           onAddStickerImage={(src) => run(() => addImage(src, "sticker"))}
           onRemoveCustom={async (item) => {

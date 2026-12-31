@@ -1,4 +1,4 @@
-import { clamp, contrastInk, isDarkColor, pageOf } from "./postProject.mjs";
+import { MAX_SLIDES, clamp, contrastInk, isDarkColor, pageOf } from "./postProject.mjs";
 import { parseColor } from "./studioAppearance.mjs";
 import { stickers } from "./stickerNames.mjs";
 
@@ -732,4 +732,101 @@ export function scatterRandomStickers(layers = [], options = {}) {
   }
 
   return { layers: [...layers, ...added], added };
+}
+
+function buildFixedGridSlots(n, slideLeft, height) {
+  const padX = Math.round(1080 * 0.055);
+  const padY = Math.round(height * 0.06);
+  const gap = Math.round(Math.min(1080, height) * 0.025);
+  const innerW = 1080 - padX * 2;
+  const innerH = height - padY * 2;
+
+  const cols =
+    n === 1 ? 1
+    : n === 2 ? (height >= 1200 ? 1 : 2)
+    : n === 3 ? (height >= 1450 ? 1 : 2)
+    : n === 4 ? 2
+    : n <= 6 ? (height >= 1250 ? 2 : 3)
+    : 3;
+  const rows = Math.ceil(n / cols);
+  const cellW = (innerW - gap * (cols - 1)) / cols;
+  const cellH = (innerH - gap * (rows - 1)) / rows;
+
+  const slots = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols);
+    const inRow = r === rows - 1 ? n - r * cols : cols;
+    const c = i % cols;
+    const rowW = inRow * cellW + (inRow - 1) * gap;
+    const startX = slideLeft + 540 - rowW / 2;
+    slots.push({
+      x: Math.round(startX + c * (cellW + gap) + cellW / 2),
+      y: Math.round(padY + r * (cellH + gap) + cellH / 2),
+      w: Math.max(80, Math.round(cellW)),
+      h: Math.max(80, Math.round(cellH)),
+      angle: 0,
+    });
+  }
+  return slots;
+}
+
+/**
+ * Randomly shuffle ALL unlocked, visible photo layers across the project into
+ * fixed, non-overlapping grid slides with `perSlide` photos per slide.
+ * Leaves non-photo layers, locked/hidden photos, and all photo styling intact.
+ */
+export function distributeAllPhotosIntoSlides(layers = [], options = {}) {
+  const {
+    perSlide = 4,
+    height = 1080,
+    independent = false,
+    seed = Date.now(),
+  } = options;
+
+  const targetPhotos = layers.filter(
+    (l) => l && l.type === "photo" && !l.hidden && !l.locked,
+  );
+  if (!targetPhotos.length) {
+    return { layers, moved: 0, count: 1, slidesUsed: 0 };
+  }
+
+  const size = clamp(Math.round(Number(perSlide) || 4), 1, 12);
+  const rng = seededRandom(seed);
+  const shuffled = [...targetPhotos];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  const maxPhotos = MAX_SLIDES * size;
+  const placed = shuffled.slice(0, maxPhotos);
+  const slidesUsed = clamp(Math.ceil(placed.length / size), 1, MAX_SLIDES);
+  const assignments = new Map();
+
+  for (let s = 0; s < slidesUsed; s++) {
+    const chunk = placed.slice(s * size, (s + 1) * size);
+    const slots = buildFixedGridSlots(chunk.length, s * 1080, height);
+    chunk.forEach((photo, idx) => {
+      assignments.set(photo.id, {
+        ...slots[idx],
+        page: independent ? s : undefined,
+      });
+    });
+  }
+
+  const nextLayers = layers.map((l) => {
+    const slot = assignments.get(l.id);
+    if (!slot) return l;
+    return {
+      ...l,
+      x: slot.x,
+      y: slot.y,
+      w: slot.w,
+      h: slot.h,
+      angle: 0,
+      page: slot.page,
+    };
+  });
+
+  return { layers: nextLayers, moved: placed.length, count: slidesUsed, slidesUsed };
 }
