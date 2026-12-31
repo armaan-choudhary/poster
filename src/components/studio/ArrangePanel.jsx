@@ -1,7 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import AlignSnapControls from "./AlignSnapControls";
 import { Slider } from "./StudioControls";
 import { makeLayerControls } from "./layerControls";
+import { BorderControls, ShadowControls } from "./BorderControls";
+import BorderDrawDialog from "./BorderDrawDialog";
+import { ALL_BLEND_MODES, BLEND_MODE_LABELS } from "../../lib/studioAppearance.mjs";
 import { clamp, pageOf } from "../../lib/postProject.mjs";
 import {
   alignLayers,
@@ -33,7 +36,8 @@ export default function ArrangePanel({
   setSnapGuide,
   flashHud,
 }) {
-  const { slider, choice } = makeLayerControls(active, patch);
+  const { slider } = makeLayerControls(active, patch);
+  const [drawOpen, setDrawOpen] = useState(false);
 
   return (
     <>
@@ -109,13 +113,20 @@ export default function ArrangePanel({
         ))}
       </div>
       {slider("Opacity", "opacity", 100, 0, 100, 1, "%")}
-      {choice("Blend", "blend", [
-        "source-over",
-        "multiply",
-        "screen",
-        "overlay",
-        "soft-light",
-      ])}
+      <label className="ps-choice">
+        <span>Blend</span>
+        <select
+          aria-label="Blend mode"
+          value={active.blend || "source-over"}
+          onChange={(e) => patch({ blend: e.target.value })}
+        >
+          {ALL_BLEND_MODES.map((m) => (
+            <option key={m} value={m}>
+              {BLEND_MODE_LABELS[m] || m}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="ps-row">
         <button
           aria-pressed={!!active.flip}
@@ -132,12 +143,31 @@ export default function ArrangePanel({
           Flip V
         </button>
         <button
-          aria-pressed={!!active.shadow}
-          onClick={() => patch({ shadow: !active.shadow })}
+          aria-pressed={!!(active.shadowEnabled ?? active.shadow)}
+          onClick={() =>
+            patch({
+              shadow: !(active.shadowEnabled ?? active.shadow),
+              shadowEnabled: !(active.shadowEnabled ?? active.shadow),
+            })
+          }
         >
           Shadow
         </button>
       </div>
+      <ShadowControls active={active} patch={patch} />
+      <BorderControls
+        active={active}
+        patch={patch}
+        onOpenDraw={() => setDrawOpen(true)}
+      />
+      {drawOpen && (
+        <BorderDrawDialog
+          layer={active}
+          title={active.type === "photo" ? "Draw on photo border" : "Draw on layer border"}
+          onSave={(frameDraw) => patch({ frameDraw })}
+          onClose={() => setDrawOpen(false)}
+        />
+      )}
       {count > 1 && (
         <button
           onClick={() => {

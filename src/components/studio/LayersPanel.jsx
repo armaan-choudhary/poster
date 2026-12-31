@@ -17,6 +17,7 @@ const TYPE_CHIPS = [
   ["text", "Text"],
   ["sticker", "Stickers"],
   ["scrap", "Scraps"],
+  ["drawing", "Drawings"],
 ];
 
 export default function LayersPanel({
@@ -388,6 +389,12 @@ export default function LayersPanel({
                           "Aa"
                         ) : l.type === "scrap" ? (
                           "▱"
+                        ) : l.type === "drawing" ? (
+                          "✎"
+                        ) : l.type === "cassette" ? (
+                          "♫"
+                        ) : l.type === "qr" ? (
+                          "▦"
                         ) : (
                           "✦"
                         )}

@@ -96,10 +96,83 @@ dialog.color-editor {
   outline: 2px solid #f68449;
 }
 .color-value i {
+  position: relative;
   width: 44px;
   height: 36px;
   border-radius: 7px;
   border: 1px solid #ffffff55;
+  overflow: hidden;
+  background: repeating-conic-gradient(#555 0% 25%, #999 0% 50%) 0 0 / 10px 10px;
+}
+.color-value i span {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.color-checker-swatch {
+  background: repeating-conic-gradient(#555 0% 25%, #999 0% 50%) 0 0 / 8px 8px;
+  color: #101421;
+  font-size: 12px;
+  font-weight: 700;
+}
+.color-editor output {
+  font-size: 12px;
+  min-width: 34px;
+  text-align: right;
+  opacity: 0.85;
+}
+.ps-grad-editor {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #ffffff1a;
+  background: #00000024;
+}
+.ps-grad-preview {
+  height: 44px;
+  border-radius: 6px;
+  border: 1px solid #ffffff30;
+  background-image: repeating-conic-gradient(#555 0% 25%, #888 0% 50%);
+  background-size: 12px 12px;
+  position: relative;
+  overflow: hidden;
+}
+.ps-grad-preview span {
+  position: absolute;
+  inset: 0;
+}
+.ps-grad-stop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ps-grad-stop input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+.ps-grad-lib {
+  display: grid;
+  gap: 6px;
+}
+.ps-grad-lib-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ps-grad-lib-item > button:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.ps-grad-lib-item i {
+  width: 24px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid #ffffff40;
+  flex: 0 0 24px;
 }
 .color-editor input[type] {
   margin: 0;

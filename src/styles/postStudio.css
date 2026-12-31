@@ -3015,3 +3015,38 @@ dialog.yd-dialog::backdrop {
 .ps-mobile-pill button span {
   font-size: 12px;
 }
+
+dialog.ps-draw-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(520px, 95vw);
+  max-height: 92dvh;
+  padding: 16px;
+  border: 1px solid #495473;
+  border-radius: 14px;
+  background: #171928;
+  color: #ffe9cb;
+  overflow: auto;
+}
+dialog.ps-draw-dialog[open] {
+  display: grid;
+  gap: 10px;
+}
+.ps-draw-canvas-wrap {
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  border-radius: 10px;
+  background: repeating-conic-gradient(#262a3b 0% 25%, #1e2130 0% 50%) 0 0 / 16px 16px;
+  border: 1px solid #ffffff22;
+}
+.ps-draw-canvas-wrap canvas {
+  border-radius: 6px;
+  cursor: crosshair;
+  box-shadow: 0 8px 24px #00000066;
+}
+.ps-draw-sliders {
+  display: grid;
+  gap: 6px;
+}

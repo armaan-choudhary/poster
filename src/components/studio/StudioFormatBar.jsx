@@ -1,6 +1,7 @@
 import React from "react";
 import Icon from "../Icon";
 import { ratios } from "../../lib/postProject.mjs";
+import { MAX_CANVAS_HEIGHT, MIN_CANVAS_HEIGHT } from "../../lib/studioAppearance.mjs";
 
 export default function StudioFormatBar({
   count,
@@ -41,15 +42,35 @@ export default function StudioFormatBar({
         </div>
         <select
           aria-label="Post aspect ratio"
-          value={height}
-          onChange={(e) => onResize(+e.target.value)}
+          value={Object.values(ratios).includes(height) ? height : "custom"}
+          onChange={(e) => {
+            if (e.target.value === "custom") return;
+            onResize(+e.target.value);
+          }}
         >
           {Object.entries(ratios).map(([name, h]) => (
             <option key={h} value={h}>
               {name}
             </option>
           ))}
+          <option value="custom">Custom</option>
         </select>
+        <input
+          type="number"
+          aria-label="Custom canvas height"
+          title="Custom canvas height (width fixed at 1080px)"
+          style={{ width: 84, paddingInline: 8, textAlign: "center" }}
+          min={MIN_CANVAS_HEIGHT}
+          max={MAX_CANVAS_HEIGHT}
+          step={10}
+          value={height}
+          onChange={(e) => {
+            const val = Number(e.target.value);
+            if (Number.isFinite(val) && val >= MIN_CANVAS_HEIGHT && val <= MAX_CANVAS_HEIGHT) {
+              onResize(Math.round(val));
+            }
+          }}
+        />
       </div>
       <div className="ps-ctrl-group" role="group" aria-label="Layout and guides">
         <select

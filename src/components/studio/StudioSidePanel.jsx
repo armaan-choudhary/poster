@@ -27,6 +27,7 @@ import {
   setLayersLocked,
 } from "../../lib/studioLayers.mjs";
 import { copyLayerStyle } from "../../lib/studioStyles.mjs";
+import { restoreSnapshot } from "../../lib/postStudioExtras.mjs";
 import { clamp, pageOf } from "../../lib/postProject.mjs";
 
 export default function StudioSidePanel({
@@ -193,18 +194,7 @@ export default function StudioSidePanel({
           onNewPost={() => setChooserOpen(true)}
           onSaveSnapshot={saveSnapshot}
           onRestoreSnapshot={(s) => {
-            edit({
-              layers: s.layers,
-              bg: s.bg,
-              slideBg: s.slideBg,
-              texture: s.texture,
-              strength: s.strength,
-              overlays: s.overlays,
-              count: s.count,
-              height: s.height,
-              independent: s.independent,
-              threads: s.threads,
-            });
+            edit(restoreSnapshot(project, s));
             go(0);
             select(null);
             note(`Restored "${s.name}".`);
@@ -366,6 +356,16 @@ export default function StudioSidePanel({
               setDrawing({});
             })
           }
+          onAddVectorDrawing={(strokes) => {
+            insert({
+              type: "drawing",
+              w: 680,
+              h: 680,
+              strokes,
+              name: "Drawing",
+            });
+            note("Added editable drawing layer.");
+          }}
         />
       )}
 

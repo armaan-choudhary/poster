@@ -59,6 +59,7 @@ import useStudioShortcuts from "./studio/useStudioShortcuts";
 import useStudioFiles from "./studio/useStudioFiles";
 import PostExportPopover from "./PostExportPopover";
 import { loadVibes } from "../lib/postExtras";
+import { captureSnapshot } from "../lib/postStudioExtras.mjs";
 import { inviteLink } from "../lib/links.mjs";
 import { randomizeYearlyDump } from "../lib/yearlyDump.mjs";
 import { buildStoryPreset } from "../lib/storyPresets.mjs";
@@ -775,21 +776,7 @@ export default function PostStudio({
       `Checkpoint ${(project.snapshots?.length || 0) + 1}`,
     );
     if (!label) return;
-    const snap = {
-      id: uid(),
-      name: label.slice(0, 36),
-      at: Date.now(),
-      layers: project.layers,
-      bg: project.bg,
-      slideBg: project.slideBg,
-      texture: project.texture,
-      strength: project.strength,
-      overlays: project.overlays,
-      count: project.count,
-      height: project.height,
-      independent: project.independent,
-      threads: project.threads,
-    };
+    const snap = captureSnapshot(project, label);
     edit({
       snapshots: [snap, ...(project.snapshots || [])].slice(0, 12),
     });
@@ -871,7 +858,7 @@ export default function PostStudio({
     note("Randomised timeline layouts!");
   }
 
-  function performExport(share = false) {
+  function performExport(share = false, extraOpts = {}) {
     run(async () => {
       if (layers.some((l) => l.type === "photo" && !l.src && !l.hidden))
         throw Error("Replace empty photo slots before exporting.");
@@ -887,6 +874,7 @@ export default function PostStudio({
         slideIndex: exportCurrentOnly && count > 1 ? page : null,
         share,
         onProgress: (done, total) => setProgress(`Exporting ${done}/${total}…`),
+        ...extraOpts,
       });
       setExportOpen(false);
       if (res.cancelled) return;

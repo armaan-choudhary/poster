@@ -5,9 +5,21 @@ const TEXT_STYLE_KEYS = [
   "font",
   "color",
   "box",
+  "boxBg",
+  "boxInk",
+  "boxBorder",
+  "boxRadius",
+  "boxPadX",
+  "boxPadY",
   "outline",
   "outlineWidth",
+  "outlineStyle",
   "shadow",
+  "shadowEnabled",
+  "shadowColor",
+  "shadowBlur",
+  "shadowX",
+  "shadowY",
   "curve",
   "lineHeight",
   "letterSpacing",
@@ -15,6 +27,11 @@ const TEXT_STYLE_KEYS = [
   "bold",
   "italic",
   "uppercase",
+  "underline",
+  "strikethrough",
+  "border",
+  "blend",
+  "opacity",
 ];
 
 /**
@@ -123,9 +140,53 @@ export function computeAutoFitSize(layer, measureFn) {
   if (!measured || !Number.isFinite(measured.w) || !Number.isFinite(measured.h)) {
     return null;
   }
-  const padX = layer.box === "solid" || layer.box === "dark" ? 44 : 18;
-  const padY = layer.box === "solid" || layer.box === "dark" ? 28 : 12;
+  const defaultPadX = layer.box === "solid" || layer.box === "dark" ? 44 : 18;
+  const defaultPadY = layer.box === "solid" || layer.box === "dark" ? 28 : 12;
+  const padX = Number.isFinite(Number(layer.boxPadX)) ? Number(layer.boxPadX) * 2 : defaultPadX;
+  const padY = Number.isFinite(Number(layer.boxPadY)) ? Number(layer.boxPadY) * 2 : defaultPadY;
   const w = Math.max(80, Math.min(2400, Math.round(measured.w + padX)));
   const h = Math.max(44, Math.min(2400, Math.round(measured.h + padY)));
   return { w, h };
+}
+
+/**
+ * Clamp and validate rich text character-range runs against text length.
+ */
+export function normalizeTextRuns(runs, maxLen = 300) {
+  if (!Array.isArray(runs)) return [];
+  return runs
+    .map((r) => {
+      if (!r || typeof r !== "object") return null;
+      const start = Math.max(0, Math.min(maxLen, Math.floor(Number(r.start) || 0)));
+      const end = Math.max(0, Math.min(maxLen, Math.floor(Number(r.end) || 0)));
+      if (end <= start) return null;
+      const out = { start, end };
+      if (typeof r.bold === "boolean") out.bold = r.bold;
+      if (typeof r.italic === "boolean") out.italic = r.italic;
+      if (typeof r.underline === "boolean") out.underline = r.underline;
+      if (typeof r.strikethrough === "boolean") out.strikethrough = r.strikethrough;
+      if (typeof r.color === "string" && r.color.trim()) out.color = r.color.trim();
+      return Object.keys(out).length > 2 ? out : null;
+    })
+    .filter(Boolean);
+}
+
+/**
+ * Append a style override run for [start, end) while preserving non-overlapping runs.
+ */
+export function addTextRun(runs, start, end, style = {}, maxLen = 300) {
+  const s = Math.max(0, Math.min(maxLen, Math.floor(Number(start) || 0)));
+  const e = Math.max(0, Math.min(maxLen, Math.floor(Number(end) || 0)));
+  if (e <= s) return normalizeTextRuns(runs, maxLen);
+  const next = [...normalizeTextRuns(runs, maxLen), { start: s, end: e, ...style }];
+  return normalizeTextRuns(next, maxLen).slice(-24);
+}
+
+/**
+ * Remove any run overlapping [start, end) (or all runs if no range given).
+ */
+export function clearTextRunsInRange(runs, start = null, end = null) {
+  if (!Array.isArray(runs) || !runs.length) return [];
+  if (start == null || end == null || end <= start) return [];
+  return runs.filter((r) => r.end <= start || r.start >= end);
 }

@@ -8,6 +8,8 @@ export function useThreads(state, edit, enabled) {
   const [color, ink] = useState(accents[0]);
   const [lineStyle, setLineStyle] = useState("solid");
   const [lineWidth, setLineWidth] = useState(8);
+  const [sag, setSag] = useState(0.28);
+  const [arrow, setArrow] = useState("none");
   const layers = state.layers.filter((l) => !l.qr && !l.hidden);
   const first = layers.find((l) => l.id === start);
   const threads = state.threads || [];
@@ -17,11 +19,14 @@ export function useThreads(state, edit, enabled) {
   function tap(l) {
     if (!l || l.qr || l.hidden || first === l) return pick(null);
     if (!first) return pick(l.id);
-    if (first.page !== l.page) return;
+    const crossSlide = first.page != null && l.page != null && first.page !== l.page;
     edit({
       threads: toggleThread(threads, first.id, l.id, color, {
         style: lineStyle,
         width: lineWidth,
+        sag,
+        arrow,
+        crossSlide,
       }),
     });
     pick(null);
@@ -46,6 +51,10 @@ export function useThreads(state, edit, enabled) {
     setLineStyle,
     lineWidth,
     setLineWidth,
+    sag,
+    setSag,
+    arrow,
+    setArrow,
     threads,
     threadsFront: !!state.threadsFront,
     toggleFront,
@@ -73,6 +82,10 @@ export default function StudioThreads({ model }) {
     setLineStyle,
     lineWidth = 8,
     setLineWidth,
+    sag = 0.28,
+    setSag,
+    arrow = "none",
+    setArrow,
     threads,
     threadsFront = false,
     toggleFront,
@@ -98,6 +111,22 @@ export default function StudioThreads({ model }) {
           ))}
         </div>
       )}
+      <div className="ps-row" role="group" aria-label="Thread arrows">
+        {[
+          ["none", "Plain"],
+          ["end", "Arrow →"],
+          ["both", "↔ Both"],
+        ].map(([id, lbl]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={arrow === id}
+            onClick={() => setArrow?.(id)}
+          >
+            {lbl}
+          </button>
+        ))}
+      </div>
       {setLineWidth && (
         <label className="ps-range">
           Width
@@ -111,6 +140,19 @@ export default function StudioThreads({ model }) {
           <output>{lineWidth}px</output>
         </label>
       )}
+      {setSag && (
+        <label className="ps-range">
+          Sag
+          <input
+            type="range"
+            min="-50"
+            max="80"
+            value={Math.round(sag * 100)}
+            onChange={(e) => setSag(+e.target.value / 100)}
+          />
+          <output>{Math.round(sag * 100)}%</output>
+        </label>
+      )}
       {toggleFront && (
         <button type="button" aria-pressed={threadsFront} onClick={toggleFront}>
           {threadsFront ? "Threads on top of layers" : "Threads behind layers"}
@@ -120,10 +162,7 @@ export default function StudioThreads({ model }) {
         {layers.length < 2
           ? "Add at least two visible layers to connect them."
           : first
-            ? "Layer " +
-              (layers.indexOf(first) + 1) +
-              " selected. Pick another" +
-              (first.page == null ? "." : " on this slide.")
+            ? "Layer " + (layers.indexOf(first) + 1) + " selected. Pick any other layer (cross-slide supported)."
             : "Tap two layers to connect them. Repeat to detach."}
       </small>
       <div className="thread-targets">
@@ -132,7 +171,6 @@ export default function StudioThreads({ model }) {
             key={l.id}
             type="button"
             aria-pressed={l === first}
-            disabled={!!first && first.page !== l.page}
             onClick={() => tap(l)}
           >
             {labelOf(l, i)}
@@ -152,7 +190,9 @@ export default function StudioThreads({ model }) {
                   aria-label="Apply current thread color and style"
                   title="Apply current color & style"
                   style={{ background: t.color }}
-                  onClick={() => patchOne?.(t, { color, style: lineStyle, width: lineWidth })}
+                  onClick={() =>
+                    patchOne?.(t, { color, style: lineStyle, width: lineWidth, sag, arrow })
+                  }
                 />
                 <span>
                   {labelOf(allLayers[ia], ia)} → {labelOf(allLayers[ib], ib)}

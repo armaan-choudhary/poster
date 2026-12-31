@@ -1,4 +1,5 @@
 import { MAX_SLIDES, clamp, isDarkColor, pageOf, ratios } from "./postProject.mjs";
+import { MAX_CANVAS_HEIGHT, MIN_CANVAS_HEIGHT, SCHEMA_VERSION, migrateProject } from "./studioAppearance.mjs";
 
 function rgbToHex(r, g, b) {
   const h = (n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, "0");
@@ -371,7 +372,7 @@ export function serializeProject(project) {
   return JSON.stringify(
     {
       format: "poster-post-studio",
-      version: 1,
+      version: project?.schemaVersion || SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
       project,
     },
@@ -386,10 +387,14 @@ export function parseProject(text) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.layers)) {
     throw new Error("That file is not a valid Poster Studio draft.");
   }
-  const validHeights = Object.values(ratios);
-  const height = validHeights.includes(raw.height) ? raw.height : 1080;
+  const rawH = Number(raw.height);
+  const height = Number.isFinite(rawH) && rawH >= MIN_CANVAS_HEIGHT && rawH <= MAX_CANVAS_HEIGHT
+    ? Math.round(rawH)
+    : Object.values(ratios).includes(raw.height)
+      ? raw.height
+      : 1080;
   const count = clamp(Number(raw.count) || 1, 1, MAX_SLIDES);
-  return {
+  const migrated = migrateProject({
     ...raw,
     id: crypto.randomUUID(),
     name: String(raw.name || "Imported post").slice(0, 60),
@@ -400,7 +405,8 @@ export function parseProject(text) {
     custom: Array.isArray(raw.custom) ? raw.custom.slice(0, 24) : [],
     layers: raw.layers.filter((l) => l && typeof l === "object" && l.type),
     demo: false,
-  };
+  });
+  return migrated;
 }
 
 function halfExtents(layer) {
@@ -483,19 +489,79 @@ export function findSpacingGuides(
   return { snapX, guideX, snapY, guideY };
 }
 
+export function captureSnapshot(project, name = "") {
+  const safeClone = (val) => (val === undefined ? undefined : JSON.parse(JSON.stringify(val)));
+  return {
+    id: crypto.randomUUID(),
+    name: String(name || `Snapshot ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`).slice(0, 48),
+    at: Date.now(),
+    schemaVersion: project?.schemaVersion || SCHEMA_VERSION,
+    bg: project.bg,
+    slideBg: safeClone(project.slideBg),
+    texture: project.texture,
+    strength: project.strength,
+    textureConfig: safeClone(project.textureConfig),
+    overlays: safeClone(project.overlays),
+    backdrops: safeClone(project.backdrops),
+    backdrop: project.backdrop,
+    backdropOpacity: project.backdropOpacity,
+    customFonts: safeClone(project.customFonts),
+    custom: safeClone(project.custom),
+    count: project.count,
+    height: project.height,
+    independent: project.independent,
+    threads: safeClone(project.threads),
+    threadsFront: project.threadsFront,
+    layers: safeClone(project.layers || []),
+  };
+}
+
+export function restoreSnapshot(project, snapshot) {
+  if (!snapshot) return project;
+  return {
+    ...project,
+    bg: snapshot.bg ?? project.bg,
+    slideBg: snapshot.slideBg,
+    texture: snapshot.texture ?? project.texture,
+    strength: snapshot.strength ?? project.strength,
+    textureConfig: snapshot.textureConfig,
+    overlays: snapshot.overlays,
+    backdrops: snapshot.backdrops,
+    backdrop: snapshot.backdrop,
+    backdropOpacity: snapshot.backdropOpacity,
+    customFonts: snapshot.customFonts,
+    custom: snapshot.custom ?? project.custom,
+    count: snapshot.count ?? project.count,
+    height: snapshot.height ?? project.height,
+    independent: snapshot.independent ?? project.independent,
+    threads: snapshot.threads,
+    threadsFront: snapshot.threadsFront,
+    layers: Array.isArray(snapshot.layers) ? snapshot.layers : project.layers,
+  };
+}
+
 export function createVibePreset(project, name) {
   const firstText = project.layers.find((l) => l.type === "text");
   const firstScrap = project.layers.find((l) => l.type === "scrap" && l.scrap !== "Tape");
+  const firstPhoto = project.layers.find((l) => l.type === "photo");
   return {
     id: crypto.randomUUID(),
+    version: SCHEMA_VERSION,
     name: String(name || "My vibe").trim().slice(0, 32) || "My vibe",
     bg: project.bg || "#f6ead6",
     texture: project.texture || "Plain",
     strength: project.strength ?? 55,
-    overlays: project.overlays ? { ...project.overlays } : {},
+    textureConfig: project.textureConfig ? { ...project.textureConfig } : undefined,
+    overlays: project.overlays ? JSON.parse(JSON.stringify(project.overlays)) : {},
+    backdrops: Array.isArray(project.backdrops) ? JSON.parse(JSON.stringify(project.backdrops)) : undefined,
     font: firstText?.font || "Pixelify Sans",
     ink: firstText?.color || (isDarkColor(project.bg) ? "#faf3df" : "#1c1824"),
     accent: firstScrap?.color || "#f68449",
+    photoFrame: firstPhoto?.frame,
+    photoFrameColor: firstPhoto?.frameColor,
+    photoFrameWidth: firstPhoto?.frameWidth,
+    photoFrameStyle: firstPhoto?.frameStyle,
+    photoFilter: firstPhoto?.filter,
   };
 }
 
@@ -507,13 +573,26 @@ export function applyVibePreset(project, preset) {
     slideBg: undefined,
     texture: preset.texture,
     strength: preset.strength,
-    overlays: preset.overlays ? { ...preset.overlays } : {},
+    ...(preset.textureConfig ? { textureConfig: { ...preset.textureConfig } } : {}),
+    overlays: preset.overlays ? JSON.parse(JSON.stringify(preset.overlays)) : {},
+    ...(Array.isArray(preset.backdrops) ? { backdrops: JSON.parse(JSON.stringify(preset.backdrops)) } : {}),
     layers: project.layers.map((l) => {
+      if (l.locked) return l;
       if (l.type === "text") {
         return { ...l, font: preset.font || l.font, color: preset.ink || l.color };
       }
       if (l.type === "scrap" && l.scrap !== "Tape") {
         return { ...l, color: preset.accent || l.color };
+      }
+      if (l.type === "photo" && preset.photoFrame) {
+        return {
+          ...l,
+          frame: preset.photoFrame,
+          ...(preset.photoFrameColor !== undefined ? { frameColor: preset.photoFrameColor } : {}),
+          ...(preset.photoFrameWidth !== undefined ? { frameWidth: preset.photoFrameWidth } : {}),
+          ...(preset.photoFrameStyle !== undefined ? { frameStyle: preset.photoFrameStyle } : {}),
+          ...(preset.photoFilter ? { filter: preset.photoFilter } : {}),
+        };
       }
       return l;
     }),

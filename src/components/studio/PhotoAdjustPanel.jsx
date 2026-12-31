@@ -1,5 +1,6 @@
 import React from "react";
 import Icon from "../Icon";
+import ColorButton from "../ColorButton";
 import { Fold, Slider } from "./StudioControls";
 import { makeLayerControls } from "./layerControls";
 import { photoFilters } from "../../lib/postRender";
@@ -36,10 +37,19 @@ export default function PhotoAdjustPanel({
           onClick={() =>
             patch({
               filter: "Original",
+              filterIntensity: 100,
               brightness: 100,
               contrast: 100,
               saturation: 100,
               warmth: 0,
+              hue: 0,
+              blur: 0,
+              sharpen: 0,
+              tint: null,
+              tintStrength: 0,
+              duotoneA: null,
+              duotoneB: null,
+              duotoneStrength: 0,
               fade: 0,
               vignette: 0,
               grain: 0,
@@ -61,10 +71,57 @@ export default function PhotoAdjustPanel({
           </button>
         ))}
       </div>
+      {active.filter && active.filter !== "Original" &&
+        slider("Filter mix", "filterIntensity", 100, 0, 100, 1, "%")}
       {slider("Brightness", "brightness", 100, 10, 200, 1, "%")}
       {slider("Contrast", "contrast", 100, 0, 200, 1, "%")}
       {slider("Saturation", "saturation", 100, 0, 200, 1, "%")}
       {slider("Warmth", "warmth", 0, -100, 100, 1)}
+      {slider("Hue", "hue", 0, -180, 180, 1, "°")}
+      <Fold title="Tint, duotone & detail">
+        <div className="ps-choice">
+          <span>Tint</span>
+          <ColorButton
+            label="Photo tint colour"
+            value={active.tint || "#f68449"}
+            onChange={(tint) => patch({ tint, tintStrength: active.tintStrength ?? 35 })}
+          />
+        </div>
+        {slider("Tint mix", "tintStrength", 0, 0, 100, 1, "%")}
+        <div className="ps-row">
+          <div className="ps-choice" style={{ flex: 1 }}>
+            <span>Shadows</span>
+            <ColorButton
+              label="Duotone shadow colour"
+              value={active.duotoneA || "#272049"}
+              onChange={(duotoneA) =>
+                patch({
+                  duotoneA,
+                  duotoneB: active.duotoneB || "#ffcb55",
+                  duotoneStrength: active.duotoneStrength || 55,
+                })
+              }
+            />
+          </div>
+          <div className="ps-choice" style={{ flex: 1 }}>
+            <span>Highlights</span>
+            <ColorButton
+              label="Duotone highlight colour"
+              value={active.duotoneB || "#ffcb55"}
+              onChange={(duotoneB) =>
+                patch({
+                  duotoneB,
+                  duotoneA: active.duotoneA || "#272049",
+                  duotoneStrength: active.duotoneStrength || 55,
+                })
+              }
+            />
+          </div>
+        </div>
+        {slider("Duotone", "duotoneStrength", 0, 0, 100, 1, "%")}
+        {slider("Blur", "blur", 0, 0, 24, 0.5, "px")}
+        {slider("Sharpen", "sharpen", 0, 0, 100, 1, "%")}
+      </Fold>
       <Fold title="Film look (fade, vignette, grain)">
         {slider("Fade", "fade", 0, 0, 100, 1, "%")}
         {slider("Vignette", "vignette", 0, 0, 100, 1, "%")}

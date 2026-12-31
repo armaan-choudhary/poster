@@ -1,18 +1,35 @@
+import {
+  MIN_CANVAS_HEIGHT,
+  MAX_CANVAS_HEIGHT,
+  estimatePaintLuminance,
+} from "./studioAppearance.mjs";
+
 export const ratios = { "9:16": 1920, "4:5": 1350, "3:4": 1440, "1:1": 1080, "4:3": 810 };
 export const MAX_SLIDES = 20;
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
 export const pageOf = (x, count) => clamp(Math.floor(x / 1080), 0, count - 1);
 
+export function clampCanvasHeight(height) {
+  const n = Math.round(Number(height) || 1080);
+  return clamp(n, MIN_CANVAS_HEIGHT, MAX_CANVAS_HEIGHT);
+}
+
 export function isDarkColor(color) {
-  if (!color || typeof color !== "string") return true;
-  const hex = /^#?([a-f0-9]{6})$/i.exec(color.trim())
-    || /^#?([a-f0-9]{6})/i.exec(color.match(/#[a-f0-9]{6}/i)?.[0] || "");
-  if (!hex) return true;
-  const n = parseInt(hex[1], 16);
-  const lum =
-    0.299 * ((n >> 16) & 255) +
-    0.587 * ((n >> 8) & 255) +
-    0.114 * (n & 255);
+  if (!color || (typeof color !== "string" && typeof color !== "object")) return true;
+  if (typeof color === "string") {
+    const trimmed = color.trim();
+    if (!trimmed) return true;
+    const hex = /^#?([a-f0-9]{6})$/i.exec(trimmed);
+    if (hex) {
+      const n = parseInt(hex[1], 16);
+      const lum =
+        0.299 * ((n >> 16) & 255) +
+        0.587 * ((n >> 8) & 255) +
+        0.114 * (n & 255);
+      return lum < 145;
+    }
+  }
+  const lum = estimatePaintLuminance(color);
   return lum < 145;
 }
 
@@ -264,6 +281,8 @@ export function samePreview(a, b) {
       p.height !== q.height || p.count !== q.count ||
       p.backdrops !== q.backdrops || p.backdrop !== q.backdrop || p.backdropOpacity !== q.backdropOpacity ||
       p.independent !== q.independent || p.texture !== q.texture || p.strength !== q.strength ||
+      p.textureConfig !== q.textureConfig || p.customFonts !== q.customFonts ||
+      p.paletteLock !== q.paletteLock || p.transparentBg !== q.transparentBg ||
       p.threadsFront !== q.threadsFront || p.overlays !== q.overlays) return false;
   if (p.threads !== q.threads) return false;
   // A moved endpoint may change a curve crossing slides with no local layers.

@@ -50,13 +50,32 @@ export function applyThemeStyleScoped(project, pack, variant = 0, options = {}) 
   };
 }
 
+const SHARED_EFFECT_FIELDS = [
+  "shadow",
+  "shadowEnabled",
+  "shadowColor",
+  "shadowBlur",
+  "shadowX",
+  "shadowY",
+  "opacity",
+  "blend",
+  "border",
+  "frameDraw",
+];
+
 const TEXT_STYLE_FIELDS = [
   "font",
   "color",
   "box",
+  "boxBg",
+  "boxInk",
+  "boxBorder",
+  "boxRadius",
+  "boxPadX",
+  "boxPadY",
   "outline",
   "outlineWidth",
-  "shadow",
+  "outlineStyle",
   "curve",
   "lineHeight",
   "letterSpacing",
@@ -64,37 +83,89 @@ const TEXT_STYLE_FIELDS = [
   "bold",
   "italic",
   "uppercase",
-  "opacity",
+  "underline",
+  "strikethrough",
+  ...SHARED_EFFECT_FIELDS,
 ];
 
 const PHOTO_STYLE_FIELDS = [
   "frame",
+  "frameColor",
+  "frameWidth",
+  "frameStyle",
+  "frameAccent",
   "mask",
+  "customMask",
   "radius",
+  "radii",
   "fit",
   "filter",
+  "filterIntensity",
   "brightness",
   "contrast",
   "saturation",
   "warmth",
+  "hue",
+  "tint",
+  "tintStrength",
+  "duotoneA",
+  "duotoneB",
+  "duotoneStrength",
+  "blur",
+  "sharpen",
   "fade",
   "vignette",
   "grain",
-  "shadow",
-  "opacity",
+  ...SHARED_EFFECT_FIELDS,
 ];
 
 const SCRAP_STYLE_FIELDS = [
   "color",
   "pattern",
-  "shadow",
-  "opacity",
+  "patternColor",
+  "patternScale",
+  "edgeStyle",
+  "scrapFont",
+  ...SHARED_EFFECT_FIELDS,
+];
+
+const STICKER_STYLE_FIELDS = [
+  "tint",
+  "tintOpacity",
+  "outlineColor",
+  "outlineWidth",
+  ...SHARED_EFFECT_FIELDS,
+];
+
+const CASSETTE_STYLE_FIELDS = [
+  "accent",
+  "bodyColor",
+  "labelColor",
+  "inkColor",
+  ...SHARED_EFFECT_FIELDS,
+];
+
+const QR_STYLE_FIELDS = [
+  "fg",
+  "bg",
+  "margin",
+  "radius",
+  "ecLevel",
+  ...SHARED_EFFECT_FIELDS,
+];
+
+const DRAWING_STYLE_FIELDS = [
+  ...SHARED_EFFECT_FIELDS,
 ];
 
 const FIELDS_BY_TYPE = {
   text: TEXT_STYLE_FIELDS,
   photo: PHOTO_STYLE_FIELDS,
   scrap: SCRAP_STYLE_FIELDS,
+  sticker: STICKER_STYLE_FIELDS,
+  cassette: CASSETTE_STYLE_FIELDS,
+  qr: QR_STYLE_FIELDS,
+  drawing: DRAWING_STYLE_FIELDS,
 };
 
 /**
@@ -156,9 +227,11 @@ export function applyStyleToScope(layers, style, options = {}) {
     const inScope =
       scope === "all"
         ? true
-        : scope === "slide"
-          ? p === slideIndex
-          : idSet.has(l.id);
+        : scope === "type"
+          ? l.type === style.type
+          : scope === "slide"
+            ? p === slideIndex
+            : idSet.has(l.id);
     if (!inScope) return l;
     if (l.locked || l.type !== style.type) {
       skipped++;

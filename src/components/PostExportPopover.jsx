@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { copySlideToClipboard, exportCarouselVideo, exportPrintSheet } from "../lib/postRender";
 import { buildCaption } from "../lib/postStudioExtras.mjs";
 
@@ -27,10 +27,27 @@ export default function PostExportPopover({
   setProgress,
   note,
 }) {
+  const [quality, setQuality] = useState(94);
+  const [transparent, setTransparent] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [paperSize, setPaperSize] = useState("a4");
+  const [orientation, setOrientation] = useState("portrait");
+  const [showHeader, setShowHeader] = useState(true);
+  const [videoTransition, setVideoTransition] = useState("pan");
+  const [videoHold, setVideoHold] = useState(count === 1 ? 3.5 : 1.1);
+  const [videoPan, setVideoPan] = useState(0.85);
+  const [videoWidth, setVideoWidth] = useState(720);
+
   const presetNames = ["Off", "Rain", "Lo-fi", "Chiptune"];
   const trackName = globalTrack?.name || "Off";
   const isPreset = presetNames.includes(trackName);
   const soundtrack = isPreset ? trackName : "Off";
+
+  const exportOpts = {
+    quality: quality / 100,
+    transparent: exportFmt === "png" && transparent,
+    filename: customName.trim(),
+  };
 
   return (
     <div className="ps-export-pop" role="dialog" aria-label="Export options">
@@ -78,6 +95,40 @@ export default function PostExportPopover({
         ))}
       </div>
 
+      {exportFmt === "png" ? (
+        <div className="ps-row">
+          <button
+            type="button"
+            aria-pressed={transparent}
+            onClick={() => setTransparent((v) => !v)}
+          >
+            {transparent ? "Transparent bg: On" : "Transparent bg: Off"}
+          </button>
+        </div>
+      ) : (
+        <label className="ps-range">
+          <span>Quality</span>
+          <input
+            type="range"
+            aria-label="Export image quality"
+            min="30"
+            max="100"
+            value={quality}
+            onChange={(e) => setQuality(+e.target.value)}
+          />
+          <output>{quality}%</output>
+        </label>
+      )}
+
+      <input
+        type="text"
+        aria-label="Export filename override"
+        placeholder={`Filename (${project.name || "poster"})`}
+        maxLength={48}
+        value={customName}
+        onChange={(e) => setCustomName(e.target.value)}
+      />
+
       {count > 1 && (
         <div className="ps-row" role="group" aria-label="Export scope">
           <button
@@ -96,7 +147,7 @@ export default function PostExportPopover({
       )}
 
       <div className="ps-row">
-        <button className="ps-cta" disabled={busy} onClick={() => onExport(false)}>
+        <button className="ps-cta" disabled={busy} onClick={() => onExport(false, exportOpts)}>
           ↓ Save {count > 1 && !exportCurrentOnly ? "ZIP" : exportFmt.toUpperCase()}
         </button>
         <button
@@ -111,7 +162,7 @@ export default function PostExportPopover({
         >
           Copy PNG
         </button>
-        <button disabled={busy} onClick={() => onExport(true)}>
+        <button disabled={busy} onClick={() => onExport(true, exportOpts)}>
           Share ↗
         </button>
       </div>
@@ -121,11 +172,51 @@ export default function PostExportPopover({
           <span>More export options</span>
         </summary>
         <div className="ps-fold-body">
+          <div className="ps-row" role="group" aria-label="Video transition">
+            {["pan", "fade", "zoom", "cut"].map((tr) => (
+              <button
+                key={tr}
+                type="button"
+                aria-pressed={videoTransition === tr}
+                onClick={() => setVideoTransition(tr)}
+              >
+                {tr[0].toUpperCase() + tr.slice(1)}
+              </button>
+            ))}
+          </div>
+          <label className="ps-range">
+            <span>Hold</span>
+            <input
+              type="range"
+              min="0.5"
+              max="5"
+              step="0.1"
+              value={videoHold}
+              onChange={(e) => setVideoHold(+e.target.value)}
+            />
+            <output>{videoHold.toFixed(1)}s</output>
+          </label>
+          <label className="ps-range">
+            <span>Transition</span>
+            <input
+              type="range"
+              min="0.2"
+              max="2.5"
+              step="0.05"
+              value={videoPan}
+              onChange={(e) => setVideoPan(+e.target.value)}
+            />
+            <output>{videoPan.toFixed(2)}s</output>
+          </label>
           <div className="ps-row" style={{ alignItems: "center" }}>
-            <small>
-              Video audio:{" "}
-              <strong>{isPreset ? soundtrack : "Off (local audio active)"}</strong>
-            </small>
+            <select
+              aria-label="Video resolution width"
+              value={videoWidth}
+              onChange={(e) => setVideoWidth(+e.target.value)}
+            >
+              <option value={720}>720p</option>
+              <option value={1080}>1080p</option>
+            </select>
             <div className="ps-space" />
             {onOpenAudio && (
               <button
@@ -144,6 +235,10 @@ export default function PostExportPopover({
                 run(async () => {
                   const res = await exportCarouselVideo(project, {
                     soundtrack,
+                    width: videoWidth,
+                    holdSec: videoHold,
+                    panSec: videoPan,
+                    transition: videoTransition,
                     onProgress: (msg) => setProgress(msg),
                   });
                   onClose();
@@ -155,16 +250,31 @@ export default function PostExportPopover({
             </button>
           </div>
           {!isPreset && globalTrack?.src && (
-            <small>
-              Local audio isn’t available for Studio video — using Off.
-            </small>
+            <small>Local audio isn’t available for Studio video — using Off.</small>
           )}
-          <div className="ps-row">
+          <div className="ps-row ps-wrap" role="group" aria-label="Print sheet settings">
+            <select aria-label="Print paper size" value={paperSize} onChange={(e) => setPaperSize(e.target.value)}>
+              <option value="a4">A4</option>
+              <option value="letter">Letter</option>
+              <option value="square">Square</option>
+            </select>
+            <select aria-label="Print orientation" value={orientation} onChange={(e) => setOrientation(e.target.value)}>
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+            <button type="button" aria-pressed={showHeader} onClick={() => setShowHeader((v) => !v)}>
+              Header
+            </button>
+          </div>
+          <div className="ps-row ps-wrap">
             <button
               disabled={busy}
               onClick={() =>
                 run(async () => {
                   const res = await exportPrintSheet(project, {
+                    paperSize,
+                    orientation,
+                    showHeader,
                     onProgress: (msg) => setProgress(msg),
                   });
                   onClose();
@@ -172,7 +282,24 @@ export default function PostExportPopover({
                 })
               }
             >
-              Print sheet
+              Print PNG
+            </button>
+            <button
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await exportPrintSheet(project, {
+                    paperSize,
+                    orientation,
+                    showHeader,
+                    asPdf: true,
+                    onProgress: (msg) => setProgress(msg),
+                  });
+                  onClose();
+                })
+              }
+            >
+              Print / PDF
             </button>
             {onPinToWall && (
               <button

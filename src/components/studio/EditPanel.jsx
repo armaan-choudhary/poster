@@ -1,10 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import Icon from "../Icon";
 import TextStylePanel from "./TextStylePanel";
 import PhotoStylePanel from "./PhotoStylePanel";
 import ScrapStylePanel from "./ScrapStylePanel";
 import PhotoAdjustPanel from "./PhotoAdjustPanel";
 import ArrangePanel from "./ArrangePanel";
+import BorderDrawDialog from "./BorderDrawDialog";
+import { CassetteStylePanel, QrStylePanel, StickerStylePanel } from "./StylePanelsExtra";
 
 export default function EditPanel({
   active,
@@ -52,6 +54,7 @@ export default function EditPanel({
   flashHud,
   onCopyStyle,
 }) {
+  const [drawOpen, setDrawOpen] = useState(false);
   return (
     <>
       <div className="ps-edit-bar">
@@ -119,6 +122,9 @@ export default function EditPanel({
           textAreaRef={textAreaRef}
           fitTextLayerNow={fitTextLayerNow}
           measureLayerText={measureLayerText}
+          project={project}
+          edit={edit}
+          note={note}
         />
       )}
 
@@ -146,8 +152,46 @@ export default function EditPanel({
         <ScrapStylePanel active={active} patch={patch} />
       )}
 
-      {activeEditTab === "Style" && !["text", "photo", "scrap"].includes(active.type) && (
-        <small>Use Arrange to resize, rotate, blend, or align this layer.</small>
+      {activeEditTab === "Style" && active.type === "sticker" && (
+        <StickerStylePanel
+          active={active}
+          patch={patch}
+          onOpenDraw={() => setDrawOpen(true)}
+        />
+      )}
+
+      {activeEditTab === "Style" && active.type === "cassette" && (
+        <CassetteStylePanel active={active} patch={patch} />
+      )}
+
+      {activeEditTab === "Style" && active.type === "qr" && (
+        <QrStylePanel active={active} patch={patch} />
+      )}
+
+      {activeEditTab === "Style" && active.type === "drawing" && (
+        <>
+          <small>
+            Editable vector drawing ({active.strokes?.length || 0} strokes). Crisp at any export resolution.
+          </small>
+          <button type="button" className="ps-cta" onClick={() => setDrawOpen(true)}>
+            Edit drawing
+          </button>
+        </>
+      )}
+
+      {drawOpen && (
+        <BorderDrawDialog
+          layer={active}
+          title={active.type === "drawing" ? "Edit drawing layer" : "Draw on border"}
+          allowScopeToggle={active.type !== "drawing"}
+          initialStrokes={active.type === "drawing" ? (active.strokes || []) : null}
+          initialScope="full"
+          onSave={(res) => {
+            if (active.type === "drawing") patch({ strokes: res.strokes });
+            else patch({ frameDraw: res });
+          }}
+          onClose={() => setDrawOpen(false)}
+        />
       )}
 
       {activeEditTab === "Adjust" && active.type === "photo" && (

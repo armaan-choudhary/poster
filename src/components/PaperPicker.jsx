@@ -5,6 +5,7 @@ import {
   paintTexture,
   sheetURL,
 } from "../lib/postTexture.mjs";
+import { paintRect } from "../lib/studioAppearance.mjs";
 import { loadImage } from "../lib/art";
 
 const quickPapers = [
@@ -20,32 +21,37 @@ const quickPapers = [
   "#b52817",
 ];
 
-function Sample({ bg, texture }) {
+function Sample({ bg, texture, textureConfig }) {
   const ref = useRef();
   useEffect(() => {
     let alive = true;
-    function draw(sheet) {
+    function draw(sheet, customTex) {
       if (!alive || !ref.current) return;
       const g = ref.current.getContext("2d");
-      g.fillStyle = /^#/.test(bg) ? bg : "#f6ead6";
-      g.fillRect(0, 0, 160, 80);
+      g.clearRect(0, 0, 160, 80);
+      paintRect(g, bg, 0, 0, 160, 80, "#f6ead6");
       paintTexture(
         g,
-        { texture, bg, height: 540, strength: 85 },
+        { texture, bg, height: 540, strength: 85, textureConfig: textureConfig ? { ...textureConfig, kind: texture } : undefined },
         0,
         160,
         sheet,
+        customTex,
       );
     }
     if (materials.includes(texture))
       loadImage(sheetURL)
-        .then(draw)
+        .then((sheet) => draw(sheet, null))
         .catch(() => {});
+    else if (texture === "Custom" && textureConfig?.customSrc)
+      loadImage(textureConfig.customSrc)
+        .then((customTex) => draw(null, customTex))
+        .catch(() => draw(null, null));
     else draw();
     return () => {
       alive = false;
     };
-  }, [bg, texture]);
+  }, [bg, texture, textureConfig]);
   return <canvas width="160" height="80" ref={ref} />;
 }
 
@@ -53,6 +59,7 @@ export default function PaperPicker({
   bg,
   texture = "Plain",
   strength = 55,
+  textureConfig = null,
   change,
   swatches = false,
 }) {
@@ -80,7 +87,7 @@ export default function PaperPicker({
             aria-pressed={texture === name}
             onClick={() => change({ texture: name })}
           >
-            <Sample bg={bg} texture={name} />
+            <Sample bg={bg} texture={name} textureConfig={textureConfig} />
             {name}
           </button>
         ))}

@@ -1,4 +1,5 @@
 import { clamp, contrastInk, isDarkColor, pageOf } from "./postProject.mjs";
+import { parseColor } from "./studioAppearance.mjs";
 
 export const CORNER_PRESETS = [
   { id: "none", label: "None", value: 0 },
@@ -39,10 +40,8 @@ export function replacePhotoLayer(layer, src) {
 }
 
 function hexToRgb(hex) {
-  const m = /^#?([a-f0-9]{6})$/i.exec(String(hex || "").trim());
-  if (!m) return null;
-  const n = parseInt(m[1], 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const c = parseColor(String(hex || "").trim());
+  return c ? [c.r, c.g, c.b] : null;
 }
 
 function relLuminance([r, g, b]) {
@@ -228,10 +227,14 @@ export function photoFrameMetrics(layer) {
   const w = Math.max(0, Number(layer?.w) || 0);
   const h = Math.max(0, Number(layer?.h) || 0);
   const film = layer?.frame === "Film";
-  const border =
-    layer?.frame && layer.frame !== "None"
-      ? Math.min(w, h) * (film ? 0.08 : 0.045)
-      : 0;
+  const hasFrame = layer?.frame && layer.frame !== "None";
+  const customWidthPct = Number(layer?.frameWidth);
+  const widthFrac = Number.isFinite(customWidthPct) && customWidthPct >= 0
+    ? Math.min(35, customWidthPct) / 100
+    : film
+      ? 0.08
+      : 0.045;
+  const border = hasFrame ? Math.min(w, h) * widthFrac : 0;
   const extra = layer?.frame === "Polaroid" ? border * 2.5 : 0;
   return {
     border,
@@ -288,16 +291,18 @@ export function cropRotateFromDrag(baseRotate, startVec, currentVec) {
 export function photoContentLayout(layer, imageWidth, imageHeight, metrics = photoFrameMetrics(layer)) {
   const iw = Math.max(1, Number(imageWidth) || 1);
   const ih = Math.max(1, Number(imageHeight) || 1);
-  const fit = layer?.fit === "contain" ? "contain" : "cover";
+  const fit = ["cover", "contain", "stretch", "tile"].includes(layer?.fit) ? layer.fit : "cover";
   const baseScale =
     fit === "contain"
       ? Math.min(metrics.width / iw, metrics.height / ih)
-      : Math.max(metrics.width / iw, metrics.height / ih);
+      : fit === "stretch"
+        ? Math.max(metrics.width / iw, metrics.height / ih)
+        : Math.max(metrics.width / iw, metrics.height / ih);
   const rawZoom = Number(layer?.zoom ?? 1);
   const zoom = Number.isFinite(rawZoom) ? rawZoom : 1;
   const scale = zoom * baseScale;
-  const dw = iw * scale;
-  const dh = ih * scale;
+  const dw = fit === "stretch" ? metrics.width * zoom : iw * scale;
+  const dh = fit === "stretch" ? metrics.height * zoom : ih * scale;
   const panX = Number(layer?.panX) || 0;
   const panY = Number(layer?.panY) || 0;
   const offsetX = ((dw - metrics.width) * panX) / 200;

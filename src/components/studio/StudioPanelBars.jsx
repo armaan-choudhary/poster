@@ -162,6 +162,7 @@ export function CopiedStyleBar({
         onChange={(e) => setStyleScope(e.target.value)}
       >
         <option value="selected">Selected</option>
+        <option value="type">Same type</option>
         <option value="slide">This slide</option>
         <option value="all">All slides</option>
       </select>

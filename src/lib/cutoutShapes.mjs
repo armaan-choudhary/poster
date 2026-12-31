@@ -1,4 +1,4 @@
-export const SHAPE_MODES = ["Rect", "Oval", "Pill", "Heart", "Star"];
+export const SHAPE_MODES = ["Rect", "Oval", "Pill", "Heart", "Star", "Triangle", "Diamond", "Arch", "Blob", "Arrow"];
 
 export function isShapeMode(mode) {
   return SHAPE_MODES.includes(mode);
@@ -107,6 +107,64 @@ export function traceShapePath(target, shape, box, cornerRadius = 0) {
       if (i === 0) target.moveTo(px, py);
       else target.lineTo(px, py);
     }
+    target.closePath();
+    return target;
+  }
+
+  if (shape === "Triangle") {
+    target.moveTo(cx, y);
+    target.lineTo(x + w, y + h);
+    target.lineTo(x, y + h);
+    target.closePath();
+    return target;
+  }
+
+  if (shape === "Diamond") {
+    target.moveTo(cx, y);
+    target.lineTo(x + w, cy);
+    target.lineTo(cx, y + h);
+    target.lineTo(x, cy);
+    target.closePath();
+    return target;
+  }
+
+  if (shape === "Arch") {
+    const r = Math.min(w / 2, h / 2);
+    target.ellipse(cx, y + r, w / 2, r, 0, Math.PI, Math.PI * 2);
+    target.lineTo(x + w, y + h);
+    target.lineTo(x, y + h);
+    target.closePath();
+    return target;
+  }
+
+  if (shape === "Blob") {
+    const pts = 10;
+    const rx = w / 2;
+    const ry = h / 2;
+    for (let i = 0; i <= pts; i++) {
+      const a = (Math.PI * 2 * i) / pts;
+      const wobble = 0.86 + 0.14 * Math.sin(a * 3 + 0.6);
+      const px = cx + Math.cos(a) * rx * wobble;
+      const py = cy + Math.sin(a) * ry * wobble;
+      if (i === 0) target.moveTo(px, py);
+      else {
+        const pa = (Math.PI * 2 * (i - 0.5)) / pts;
+        const pw = 0.92 + 0.12 * Math.sin(pa * 3 + 0.6);
+        target.quadraticCurveTo(cx + Math.cos(pa) * rx * pw, cy + Math.sin(pa) * ry * pw, px, py);
+      }
+    }
+    target.closePath();
+    return target;
+  }
+
+  if (shape === "Arrow") {
+    target.moveTo(x, y + h * 0.25);
+    target.lineTo(x + w * 0.58, y + h * 0.25);
+    target.lineTo(x + w * 0.58, y);
+    target.lineTo(x + w, cy);
+    target.lineTo(x + w * 0.58, y + h);
+    target.lineTo(x + w * 0.58, y + h * 0.75);
+    target.lineTo(x, y + h * 0.75);
     target.closePath();
     return target;
   }

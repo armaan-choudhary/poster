@@ -23,6 +23,9 @@ export function layerDisplayName(layer) {
   if (layer.type === "text") return "Text";
   if (layer.type === "sticker") return "Sticker";
   if (layer.type === "scrap") return "Scrap";
+  if (layer.type === "drawing") return "Drawing";
+  if (layer.type === "cassette") return "Cassette";
+  if (layer.type === "qr") return "QR code";
   return layer.type || "Layer";
 }
 
