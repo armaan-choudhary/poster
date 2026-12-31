@@ -3,11 +3,14 @@ import { sceneUrls } from "../../lib/city";
 import { formatDateStamp } from "../../lib/postPhase3.mjs";
 import { inviteLink } from "../../lib/links.mjs";
 import { Fold } from "./StudioControls";
+import { pageOf } from "../../lib/postProject.mjs";
 
 export default function PhotosPanel({
   photos,
   layers,
   height,
+  page = 0,
+  count = 1,
   handle,
   posts,
   filteredPosts,
@@ -20,6 +23,7 @@ export default function PhotosPanel({
   onUpload,
   onCamera,
   onAutoLayout,
+  onRandomStickers,
   onOpenPano,
   onInsert,
   onRun,
@@ -28,6 +32,14 @@ export default function PhotosPanel({
   onInboxPhotoOnly,
   onNote,
 }) {
+  const slidePhotoCount = layers.filter(
+    (l) =>
+      l.type === "photo" &&
+      !l.hidden &&
+      !l.locked &&
+      (l.page ?? pageOf(l.x, count)) === page,
+  ).length;
+
   return (
     <>
       <div className="ps-row">
@@ -36,24 +48,26 @@ export default function PhotosPanel({
         </button>
         <button onClick={onCamera}>Camera</button>
       </div>
-      <button
-        disabled={!photos.length}
-        onClick={() => {
-          const hasExtras = layers.some(
-            (l) => l.type === "text" || l.type === "sticker" || l.type === "scrap",
-          );
-          if (
-            hasExtras &&
-            !window.confirm(
-              "Auto layout rebuilds the collage from your photos. Continue?",
-            )
-          )
-            return;
-          onAutoLayout();
-        }}
-      >
-        Auto layout · {photos.length} photos
-      </button>
+      <div className="ps-row ps-wrap">
+        <button
+          type="button"
+          style={{ flex: 1 }}
+          disabled={!slidePhotoCount}
+          title="Randomise only this slide's unlocked photos"
+          onClick={() => onAutoLayout()}
+        >
+          Auto layout · {slidePhotoCount} photo{slidePhotoCount === 1 ? "" : "s"}
+        </button>
+        {onRandomStickers && (
+          <button
+            type="button"
+            title="Add random tapes, scraps, and stickers to this slide"
+            onClick={onRandomStickers}
+          >
+            + Random stickers
+          </button>
+        )}
+      </div>
       <Fold title="Panorama & invite QR">
         <div className="ps-row">
           <button onClick={onOpenPano}>Split panorama</button>

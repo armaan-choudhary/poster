@@ -27,6 +27,7 @@ import {
   setLayersLocked,
 } from "../../lib/studioLayers.mjs";
 import { copyLayerStyle } from "../../lib/studioStyles.mjs";
+import { autoLayoutSlidePhotos, scatterRandomStickers } from "../../lib/studioPhoto.mjs";
 import { restoreSnapshot } from "../../lib/postStudioExtras.mjs";
 import { clamp, pageOf } from "../../lib/postProject.mjs";
 
@@ -262,6 +263,8 @@ export default function StudioSidePanel({
           photos={photos}
           layers={layers}
           height={height}
+          page={page}
+          count={count}
           handle={handle}
           posts={posts}
           filteredPosts={filteredPosts}
@@ -273,7 +276,31 @@ export default function StudioSidePanel({
           onSetPanoSlices={setPanoSlices}
           onUpload={() => openFile("photos")}
           onCamera={() => cameraInputRef.current.click()}
-          onAutoLayout={() => arrange(pack, photos, (variant + 1) % 3)}
+          onAutoLayout={() => {
+            const res = autoLayoutSlidePhotos(layers, {
+              slideIndex: page,
+              count,
+              height,
+              seed: Date.now() ^ Math.floor(Math.random() * 0xffffffff),
+            });
+            if (res.moved > 0) {
+              edit({ layers: res.layers });
+              note(`Randomised ${res.moved} photo${res.moved === 1 ? "" : "s"} on slide ${page + 1}.`);
+            }
+          }}
+          onRandomStickers={() => {
+            const res = scatterRandomStickers(layers, {
+              slideIndex: page,
+              count,
+              height,
+              independent,
+              amount: 4,
+              seed: Date.now() ^ Math.floor(Math.random() * 0xffffffff),
+              makeId: uid,
+            });
+            edit({ layers: res.layers });
+            note(`Added ${res.added.length} random tapes & stickers.`);
+          }}
           onOpenPano={() => panoFileRef.current.click()}
           onInsert={insert}
           onRun={run}
@@ -332,6 +359,19 @@ export default function StudioSidePanel({
           customStickers={allCustomStickers}
           onMakeSticker={() => openFile("cut")}
           onUploadPng={() => openFile("sticker")}
+          onRandomStickers={() => {
+            const res = scatterRandomStickers(layers, {
+              slideIndex: page,
+              count,
+              height,
+              independent,
+              amount: 4,
+              seed: Date.now() ^ Math.floor(Math.random() * 0xffffffff),
+              makeId: uid,
+            });
+            edit({ layers: res.layers });
+            note(`Added ${res.added.length} random tapes & stickers.`);
+          }}
           onAddStickerImage={(src) => run(() => addImage(src, "sticker"))}
           onRemoveCustom={async (item) => {
             if (item.id) await removeStickerFromLibrary(item.id);

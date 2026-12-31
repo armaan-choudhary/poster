@@ -1,5 +1,6 @@
 import { clamp, contrastInk, isDarkColor, pageOf } from "./postProject.mjs";
 import { parseColor } from "./studioAppearance.mjs";
+import { stickers } from "./stickerNames.mjs";
 
 export const CORNER_PRESETS = [
   { id: "none", label: "None", value: 0 },
@@ -375,4 +376,360 @@ export function computeCropResize(baseLayer, handle, dxWorld, dyWorld, aspect = 
   }
 
   return { w: Math.round(w), h: Math.round(h) };
+}
+
+/**
+ * Pure seeded PRNG (Mulberry32) for deterministic, unit-testable photo auto layouts.
+ */
+function seededRandom(seed) {
+  let s = (Number(seed) >>> 0) || 1;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildPhotoSlots(count, slideLeft, height, rng) {
+  const padX = Math.round(1080 * 0.065);
+  const padY = Math.round(height * 0.07);
+  const gap = Math.round(Math.min(1080, height) * 0.03);
+  const innerW = 1080 - padX * 2;
+  const innerH = height - padY * 2;
+  const cx = slideLeft + 540;
+  const cy = height / 2;
+  const jitterAngle = (maxDeg = 7) => Math.round((rng() * 2 - 1) * maxDeg);
+
+  if (count === 1) {
+    const pick = Math.floor(rng() * 3);
+    if (pick === 0) {
+      return [{ x: cx, y: cy, w: innerW * 0.92, h: innerH * 0.86, angle: jitterAngle(4) }];
+    }
+    if (pick === 1) {
+      return [{ x: cx, y: cy, w: innerW * 0.78, h: innerH * 0.74, angle: jitterAngle(8) }];
+    }
+    return [{ x: cx + (rng() - 0.5) * 40, y: cy, w: innerW * 0.98, h: innerH * 0.62, angle: jitterAngle(3) }];
+  }
+
+  if (count === 2) {
+    const pick = Math.floor(rng() * 3);
+    if (pick === 0) {
+      // Side by side
+      const cw = (innerW - gap) / 2;
+      const ch = Math.min(innerH * 0.82, cw * 1.32);
+      return [
+        { x: slideLeft + padX + cw / 2, y: cy + (rng() - 0.5) * innerH * 0.14, w: cw, h: ch, angle: jitterAngle(6) },
+        { x: slideLeft + padX + cw + gap + cw / 2, y: cy + (rng() - 0.5) * innerH * 0.14, w: cw, h: ch, angle: jitterAngle(6) },
+      ];
+    }
+    if (pick === 1) {
+      // Stacked vertically
+      const ch = (innerH - gap) / 2;
+      const cw = innerW * 0.9;
+      return [
+        { x: cx + (rng() - 0.5) * 44, y: padY + ch / 2, w: cw, h: ch, angle: jitterAngle(5) },
+        { x: cx + (rng() - 0.5) * 44, y: padY + ch + gap + ch / 2, w: cw, h: ch, angle: jitterAngle(5) },
+      ];
+    }
+    // Diagonal overlap pair
+    const cw = innerW * 0.62;
+    const ch = innerH * 0.56;
+    return [
+      { x: slideLeft + padX + cw / 2 + 12, y: padY + ch / 2 + 12, w: cw, h: ch, angle: -4 - Math.round(rng() * 5) },
+      { x: slideLeft + 1080 - padX - cw / 2 - 12, y: height - padY - ch / 2 - 12, w: cw, h: ch, angle: 4 + Math.round(rng() * 5) },
+    ];
+  }
+
+  if (count === 3) {
+    const pick = Math.floor(rng() * 3);
+    if (pick === 0) {
+      // Big left + 2 stacked right
+      const lw = innerW * 0.54;
+      const rw = innerW - lw - gap;
+      const rh = (innerH - gap) / 2;
+      return [
+        { x: slideLeft + padX + lw / 2, y: cy, w: lw, h: innerH * 0.9, angle: jitterAngle(5) },
+        { x: slideLeft + padX + lw + gap + rw / 2, y: padY + rh / 2, w: rw, h: rh, angle: jitterAngle(6) },
+        { x: slideLeft + padX + lw + gap + rw / 2, y: padY + rh + gap + rh / 2, w: rw, h: rh, angle: jitterAngle(6) },
+      ];
+    }
+    if (pick === 1) {
+      // 2 stacked left + big right
+      const rw = innerW * 0.54;
+      const lw = innerW - rw - gap;
+      const lh = (innerH - gap) / 2;
+      return [
+        { x: slideLeft + padX + lw / 2, y: padY + lh / 2, w: lw, h: lh, angle: jitterAngle(6) },
+        { x: slideLeft + padX + lw / 2, y: padY + lh + gap + lh / 2, w: lw, h: lh, angle: jitterAngle(6) },
+        { x: slideLeft + padX + lw + gap + rw / 2, y: cy, w: rw, h: innerH * 0.9, angle: jitterAngle(5) },
+      ];
+    }
+    // Hero top + 2 bottom
+    const th = innerH * 0.52;
+    const bh = innerH - th - gap;
+    const bw = (innerW - gap) / 2;
+    return [
+      { x: cx, y: padY + th / 2, w: innerW * 0.94, h: th, angle: jitterAngle(4) },
+      { x: slideLeft + padX + bw / 2, y: padY + th + gap + bh / 2, w: bw, h: bh, angle: jitterAngle(6) },
+      { x: slideLeft + padX + bw + gap + bw / 2, y: padY + th + gap + bh / 2, w: bw, h: bh, angle: jitterAngle(6) },
+    ];
+  }
+
+  if (count === 4 && rng() > 0.45) {
+    // 1 hero top + 3 row bottom
+    const th = innerH * 0.56;
+    const bh = innerH - th - gap;
+    const bw = (innerW - gap * 2) / 3;
+    return [
+      { x: cx, y: padY + th / 2, w: innerW * 0.95, h: th, angle: jitterAngle(4) },
+      ...[0, 1, 2].map((i) => ({
+        x: slideLeft + padX + bw / 2 + i * (bw + gap),
+        y: padY + th + gap + bh / 2,
+        w: bw,
+        h: bh,
+        angle: jitterAngle(6),
+      })),
+    ];
+  }
+
+  // Balanced dynamic grid for 4+ photos (fills neatly within the current slide bounds)
+  const cols = count <= 4 ? 2 : count <= 9 ? (height >= 1300 ? 2 : 3) : 3;
+  const rows = Math.ceil(count / cols);
+  const cellW = (innerW - gap * (cols - 1)) / cols;
+  const cellH = (innerH - gap * (rows - 1)) / rows;
+  const slots = [];
+  for (let i = 0; i < count; i++) {
+    const r = Math.floor(i / cols);
+    const inRow = r === rows - 1 ? count - r * cols : cols;
+    const c = i % cols;
+    const rowWidth = inRow * cellW + (inRow - 1) * gap;
+    const rowStart = slideLeft + 540 - rowWidth / 2;
+    const jx = (rng() - 0.5) * Math.min(24, gap * 0.6);
+    const jy = (rng() - 0.5) * Math.min(24, gap * 0.6);
+    const scaleVar = 0.9 + rng() * 0.12;
+    slots.push({
+      x: rowStart + c * (cellW + gap) + cellW / 2 + jx,
+      y: padY + r * (cellH + gap) + cellH / 2 + jy,
+      w: cellW * scaleVar,
+      h: cellH * scaleVar,
+      angle: jitterAngle(count <= 6 ? 7 : 5),
+    });
+  }
+  return slots;
+}
+
+/**
+ * Randomise the layout (x, y, w, h, angle) of only unlocked, visible photo layers
+ * on a single target slide. All other layers, slides, photo sources, and styling
+ * properties (frame, mask, filter, adjustments, shadow, opacity, blend) stay untouched.
+ */
+export function autoLayoutSlidePhotos(layers = [], options = {}) {
+  const {
+    slideIndex = 0,
+    count = 1,
+    height = 1080,
+    seed = Date.now(),
+  } = options;
+
+  const targetIds = layers
+    .filter((l) =>
+      l &&
+      l.type === "photo" &&
+      !l.hidden &&
+      !l.locked &&
+      (l.page ?? pageOf(l.x, count)) === slideIndex,
+    )
+    .map((l) => l.id);
+
+  if (!targetIds.length) {
+    return { layers, moved: 0 };
+  }
+
+  const rng = seededRandom(seed);
+  // Fisher-Yates shuffle so photos trade positions each time Auto layout runs.
+  const shuffledIds = [...targetIds];
+  for (let i = shuffledIds.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffledIds[i], shuffledIds[j]] = [shuffledIds[j], shuffledIds[i]];
+  }
+
+  const slots = buildPhotoSlots(shuffledIds.length, slideIndex * 1080, height, rng);
+  const slotById = new Map(shuffledIds.map((id, idx) => [id, slots[idx]]));
+
+  const nextLayers = layers.map((l) => {
+    const slot = slotById.get(l.id);
+    if (!slot) return l;
+    return {
+      ...l,
+      x: Math.round(slot.x),
+      y: Math.round(slot.y),
+      w: Math.max(80, Math.round(slot.w)),
+      h: Math.max(80, Math.round(slot.h)),
+      angle: slot.angle,
+    };
+  });
+
+  return { layers: nextLayers, moved: targetIds.length };
+}
+
+const TAPE_COLORS = ["#f8e9ad", "#f7d5d7", "#cedbd0", "#c8ebff", "#e6d8ff", "#ffe1c6", "#f4c9a8"];
+const TAPE_PATTERNS = ["stripes", "dots", "grid", "gingham", "hearts", "chevron", "waves"];
+const ACCENT_COLORS = ["#f68449", "#e55545", "#ffcb55", "#9edbc5", "#89c2ff", "#b9a3ed", "#ff7094", "#f4d3b8"];
+const STAMP_LABELS = ["2026", "LOVE", "MEMO", "SAVE", "FILM", "DAY 1", "NOTES", "TRIP"];
+const TICKET_LABELS = ["ADMIT ONE", "VIP PASS", "CORE MEM", "GOOD TIMES", "NO. 042", "KEEP"];
+
+/**
+ * Scatter random tapes, scraps (stamp/ticket/star/arrow), and built-in stickers
+ * onto a single slide. Places tapes near photo edges/corners when photos exist
+ * and keeps all accents inside slide bounds.
+ */
+export function scatterRandomStickers(layers = [], options = {}) {
+  const {
+    slideIndex = 0,
+    count = 1,
+    height = 1080,
+    independent = false,
+    seed = Date.now(),
+    amount = 4,
+    makeId = () => crypto.randomUUID(),
+  } = options;
+
+  const rng = seededRandom(seed);
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  const slideLeft = slideIndex * 1080;
+  const pageProp = independent ? { page: slideIndex } : {};
+
+  const slidePhotos = layers.filter(
+    (l) =>
+      l &&
+      l.type === "photo" &&
+      !l.hidden &&
+      (l.page ?? pageOf(l.x, count)) === slideIndex,
+  );
+
+  const added = [];
+  const total = Math.max(1, Math.min(8, Math.round(amount)));
+
+  // 1. Place 1-2 washi tapes on photo corners/top edges (or upper corners if no photos)
+  const tapeCount = slidePhotos.length ? Math.min(2, total, slidePhotos.length) : 1;
+  const photoPool = [...slidePhotos];
+  for (let i = 0; i < tapeCount; i++) {
+    const color = pick(TAPE_COLORS);
+    const pattern = pick(TAPE_PATTERNS);
+    const w = Math.round(180 + rng() * 90);
+    const h = Math.round(44 + rng() * 14);
+    let x;
+    let y;
+    let angle;
+
+    if (photoPool.length) {
+      const idx = Math.floor(rng() * photoPool.length);
+      const photo = photoPool.splice(idx, 1)[0];
+      const rad = ((photo.angle || 0) * Math.PI) / 180;
+      const topSide = rng() > 0.25 ? -1 : 1;
+      const along = (rng() - 0.5) * 0.28 * (photo.w || 300);
+      const offsetY = topSide * ((photo.h || 300) / 2);
+      x = photo.x + along * Math.cos(rad) - offsetY * Math.sin(rad);
+      y = photo.y + along * Math.sin(rad) + offsetY * Math.cos(rad);
+      angle = Math.round((photo.angle || 0) + (rng() - 0.5) * 18);
+    } else {
+      x = slideLeft + 180 + rng() * 720;
+      y = 90 + rng() * Math.max(120, height - 180);
+      angle = Math.round((rng() - 0.5) * 32);
+    }
+
+    added.push({
+      id: makeId(),
+      type: "scrap",
+      scrap: "Tape",
+      randomDecor: true,
+      x: Math.round(clamp(x, slideLeft + 70, slideLeft + 1010)),
+      y: Math.round(clamp(y, 40, height - 40)),
+      w,
+      h,
+      angle,
+      opacity: Math.round(80 + rng() * 16),
+      shadow: false,
+      color,
+      pattern,
+      patternColor: "#ffffff",
+      ...pageProp,
+    });
+  }
+
+  // 2. Sprinkle remaining accents (mix of built-in pixel stickers and scraps) around slide edges
+  const remaining = total - added.length;
+  const edgeAnchors = [
+    [0.13, 0.14],
+    [0.87, 0.15],
+    [0.14, 0.85],
+    [0.86, 0.84],
+    [0.5, 0.12],
+    [0.5, 0.88],
+    [0.12, 0.5],
+    [0.88, 0.5],
+  ];
+  for (let i = edgeAnchors.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [edgeAnchors[i], edgeAnchors[j]] = [edgeAnchors[j], edgeAnchors[i]];
+  }
+
+  for (let i = 0; i < remaining; i++) {
+    const [fx, fy] = edgeAnchors[i % edgeAnchors.length];
+    const x = Math.round(clamp(slideLeft + fx * 1080 + (rng() - 0.5) * 110, slideLeft + 80, slideLeft + 1000));
+    const y = Math.round(clamp(fy * height + (rng() - 0.5) * 90, 80, height - 80));
+    const angle = Math.round((rng() - 0.5) * 34);
+    const kindRoll = rng();
+
+    if (kindRoll < 0.52 && stickers.length) {
+      const symbol = pick(stickers);
+      const size = Math.round(130 + rng() * 90);
+      added.push({
+        id: makeId(),
+        type: "sticker",
+        symbol,
+        randomDecor: true,
+        x,
+        y,
+        w: size,
+        h: size,
+        angle,
+        opacity: 100,
+        shadow: true,
+        ...pageProp,
+      });
+    } else {
+      const scrapKind = pick(["Star", "Stamp", "Ticket", "Arrow", "Heart", "Badge"]);
+      const color = pick(ACCENT_COLORS);
+      const baseDims = {
+        Star: [140, 140],
+        Heart: [130, 130],
+        Badge: [148, 148],
+        Stamp: [145, 170],
+        Ticket: [240, 114],
+        Arrow: [170, 78],
+      }[scrapKind] || [140, 140];
+      const sc = 0.85 + rng() * 0.3;
+      added.push({
+        id: makeId(),
+        type: "scrap",
+        scrap: scrapKind,
+        randomDecor: true,
+        x,
+        y,
+        w: Math.round(baseDims[0] * sc),
+        h: Math.round(baseDims[1] * sc),
+        angle,
+        opacity: 98,
+        shadow: scrapKind !== "Arrow",
+        color,
+        ...(scrapKind === "Stamp" ? { stampText: pick(STAMP_LABELS) } : {}),
+        ...(scrapKind === "Ticket" ? { ticketText: pick(TICKET_LABELS) } : {}),
+        ...pageProp,
+      });
+    }
+  }
+
+  return { layers: [...layers, ...added], added };
 }

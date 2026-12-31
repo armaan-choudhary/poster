@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { photoFrameMetrics, photoContentLayout } from "../src/lib/studioPhoto.mjs";
+import { photoFrameMetrics, photoContentLayout, autoLayoutSlidePhotos, scatterRandomStickers } from "../src/lib/studioPhoto.mjs";
 import { copyLayerStyle, applyLayerStyle, applyStyleToScope } from "../src/lib/studioStyles.mjs";
 import { pruneThreads, toggleThread } from "../src/lib/studioThreads.mjs";
 import { captureSnapshot, restoreSnapshot, createVibePreset, applyVibePreset } from "../src/lib/postStudioExtras.mjs";
@@ -189,5 +189,75 @@ test("cutoutShapes includes Triangle, Diamond, Arch, Blob, and Arrow", () => {
     const target = new Proxy({}, { get: (_, k) => (...args) => calls.push([k, ...args]) });
     traceShapePath(target, mode, { x: 0, y: 0, w: 100, h: 100 });
     assert.ok(calls.some((c) => c[0] === "closePath"), `${mode} should close path`);
+  }
+});
+
+test("autoLayoutSlidePhotos randomises only unlocked visible photos on target slide", () => {
+  const layers = [
+    { id: "p1", type: "photo", src: "a.jpg", x: 300, y: 400, w: 300, h: 300, angle: 0, frame: "Polaroid", filter: "Warm", page: 0 },
+    { id: "p2", type: "photo", src: "b.jpg", x: 600, y: 400, w: 300, h: 300, angle: 0, frame: "Film", filter: "Mono", page: 0 },
+    { id: "p3", type: "photo", src: "c.jpg", x: 400, y: 800, w: 300, h: 300, angle: 0, frame: "White", page: 0 },
+    { id: "p-locked", type: "photo", src: "lock.jpg", x: 500, y: 500, w: 200, h: 200, angle: 0, locked: true, page: 0 },
+    { id: "p-hidden", type: "photo", src: "hide.jpg", x: 500, y: 500, w: 200, h: 200, angle: 0, hidden: true, page: 0 },
+    { id: "p-other", type: "photo", src: "other.jpg", x: 1500, y: 500, w: 300, h: 300, angle: 2, page: 1 },
+    { id: "t1", type: "text", text: "Keep me", x: 540, y: 120, w: 700, h: 100, angle: 0, page: 0 },
+    { id: "s1", type: "sticker", symbol: "Heart", x: 900, y: 180, w: 120, h: 120, angle: 5, page: 0 },
+  ];
+
+  const r1 = autoLayoutSlidePhotos(layers, { slideIndex: 0, count: 2, height: 1350, seed: 42 });
+  assert.equal(r1.moved, 3);
+
+  const byId = new Map(r1.layers.map((l) => [l.id, l]));
+  // Untouched layers stay strictly equal
+  assert.strictEqual(byId.get("p-locked"), layers[3]);
+  assert.strictEqual(byId.get("p-hidden"), layers[4]);
+  assert.strictEqual(byId.get("p-other"), layers[5]);
+  assert.strictEqual(byId.get("t1"), layers[6]);
+  assert.strictEqual(byId.get("s1"), layers[7]);
+
+  // Moved photos keep src, frame, and filter and stay inside slide 0 bounds
+  assert.equal(byId.get("p1").src, "a.jpg");
+  assert.equal(byId.get("p1").frame, "Polaroid");
+  assert.equal(byId.get("p1").filter, "Warm");
+  for (const id of ["p1", "p2", "p3"]) {
+    const p = byId.get(id);
+    assert.ok(p.x >= 0 && p.x <= 1080, `${id}.x=${p.x}`);
+    assert.ok(p.y >= 0 && p.y <= 1350, `${id}.y=${p.y}`);
+    assert.ok(p.w >= 80 && p.h >= 80);
+  }
+
+  // Different seeds produce different arrangements
+  const r2 = autoLayoutSlidePhotos(layers, { slideIndex: 0, count: 2, height: 1350, seed: 9999 });
+  assert.notDeepEqual(
+    r1.layers.slice(0, 3).map((l) => [l.x, l.y, l.w, l.h, l.angle]),
+    r2.layers.slice(0, 3).map((l) => [l.x, l.y, l.w, l.h, l.angle]),
+  );
+});
+
+test("scatterRandomStickers adds tapes and accents inside the target slide without touching existing layers", () => {
+  const existing = [
+    { id: "p1", type: "photo", x: 540, y: 600, w: 500, h: 500, angle: 4, page: 0 },
+    { id: "p2", type: "photo", x: 1620, y: 600, w: 500, h: 500, angle: 0, page: 1 },
+  ];
+  let seq = 0;
+  const res = scatterRandomStickers(existing, {
+    slideIndex: 1,
+    count: 2,
+    height: 1350,
+    independent: true,
+    amount: 4,
+    seed: 12345,
+    makeId: () => `rand-${++seq}`,
+  });
+  assert.equal(res.added.length, 4);
+  assert.equal(res.layers.length, 6);
+  assert.strictEqual(res.layers[0], existing[0]);
+  assert.strictEqual(res.layers[1], existing[1]);
+  assert.ok(res.added.some((l) => l.type === "scrap" && l.scrap === "Tape"));
+  for (const item of res.added) {
+    assert.equal(item.page, 1);
+    assert.equal(item.randomDecor, true);
+    assert.ok(item.x >= 1080 && item.x <= 2160, `x=${item.x}`);
+    assert.ok(item.y >= 0 && item.y <= 1350, `y=${item.y}`);
   }
 });

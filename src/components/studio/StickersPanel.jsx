@@ -7,17 +7,27 @@ export default function StickersPanel({
   customStickers,
   onMakeSticker,
   onUploadPng,
+  onRandomStickers,
   onAddStickerImage,
   onRemoveCustom,
   onInsert,
 }) {
   return (
     <>
-      <div className="ps-row">
+      <div className="ps-row ps-wrap">
         <button className="ps-cta" onClick={onMakeSticker}>
           Make sticker
         </button>
         <button onClick={onUploadPng}>+ PNG</button>
+        {onRandomStickers && (
+          <button
+            type="button"
+            title="Scatter random tapes, scraps, and stickers on this slide"
+            onClick={onRandomStickers}
+          >
+            Random tapes &amp; stickers
+          </button>
+        )}
       </div>
       {customStickers.length > 0 && (
         <>
