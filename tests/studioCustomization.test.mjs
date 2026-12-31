@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { photoFrameMetrics, photoContentLayout, autoLayoutSlidePhotos, distributeAllPhotosIntoSlides, scatterRandomStickers } from "../src/lib/studioPhoto.mjs";
+import { photoFrameMetrics, photoContentLayout, autoLayoutSlidePhotos, createPhotoDumpLayers, distributeAllPhotosIntoSlides, scatterRandomStickers } from "../src/lib/studioPhoto.mjs";
 import { copyLayerStyle, applyLayerStyle, applyStyleToScope } from "../src/lib/studioStyles.mjs";
 import { pruneThreads, toggleThread } from "../src/lib/studioThreads.mjs";
 import { captureSnapshot, restoreSnapshot, createVibePreset, applyVibePreset } from "../src/lib/postStudioExtras.mjs";
@@ -312,4 +312,45 @@ test("distributeAllPhotosIntoSlides shuffles all photos into fixed non-overlappi
     r1.layers.filter((l) => l.type === "photo" && !l.locked).map((l) => [l.page, l.x, l.y]),
     r2.layers.map((l) => [l.page, l.x, l.y]),
   );
+});
+
+test("createPhotoDumpLayers supports fixed grid slides and scatter pile mode", () => {
+  const srcs = Array.from({ length: 6 }, (_, i) => `dump-${i}.jpg`);
+  let seq = 0;
+  const grid = createPhotoDumpLayers(srcs, {
+    mode: "grid",
+    slideIndex: 1,
+    count: 2,
+    height: 1350,
+    independent: true,
+    perSlide: 4,
+    frame: "Polaroid",
+    shuffle: false,
+    makeId: () => `g-${++seq}`,
+  });
+  assert.equal(grid.layers.length, 6);
+  assert.equal(grid.slidesUsed, 2);
+  assert.equal(grid.count, 3);
+  assert.equal(grid.layers[0].page, 1);
+  assert.equal(grid.layers[4].page, 2);
+  assert.equal(grid.layers[0].frame, "Polaroid");
+  assert.equal(grid.layers[0].src, "dump-0.jpg");
+
+  const scatter = createPhotoDumpLayers(srcs.slice(0, 3), {
+    mode: "scatter",
+    slideIndex: 0,
+    count: 1,
+    height: 1080,
+    independent: false,
+    frame: "White",
+    seed: 55,
+    makeId: () => `s-${++seq}`,
+  });
+  assert.equal(scatter.layers.length, 3);
+  assert.equal(scatter.count, 1);
+  for (const l of scatter.layers) {
+    assert.ok(l.x >= 0 && l.x <= 1080);
+    assert.ok(l.y >= 0 && l.y <= 1080);
+    assert.equal(l.frame, "White");
+  }
 });

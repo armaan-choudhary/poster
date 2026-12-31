@@ -314,6 +314,20 @@ export default function StudioSidePanel({
               note(`Arranged ${res.moved} photo${res.moved === 1 ? "" : "s"} across ${res.slidesUsed} slide${res.slidesUsed === 1 ? "" : "s"} (${perSlide}/slide).`);
             }
           }}
+          onPhotoDump={(res, meta) => {
+            const normalizedAdded = independent
+              ? res.layers.map((l) => ({ ...l, page: pageOf(l.x, res.count) }))
+              : res.layers;
+            edit({
+              layers: [...layers, ...normalizedAdded],
+              count: Math.max(count, res.count),
+            });
+            note(
+              meta.mode === "grid"
+                ? `Dumped ${meta.total} photo${meta.total === 1 ? "" : "s"} across ${res.slidesUsed} slide${res.slidesUsed === 1 ? "" : "s"}!`
+                : `Dumped ${meta.total} photo${meta.total === 1 ? "" : "s"} onto slide ${page + 1}!`,
+            );
+          }}
           onOpenPano={() => panoFileRef.current.click()}
           onInsert={insert}
           onRun={run}
@@ -384,19 +398,6 @@ export default function StudioSidePanel({
             });
             edit({ layers: res.layers });
             note(`Added ${res.added.length} random tapes & stickers.`);
-          }}
-          onShuffleGrid={(perSlide) => {
-            const res = distributeAllPhotosIntoSlides(layers, {
-              perSlide,
-              height,
-              independent,
-              seed: Date.now() ^ Math.floor(Math.random() * 0xffffffff),
-            });
-            if (res.moved > 0) {
-              edit({ layers: res.layers, count: res.count });
-              navigate(0);
-              note(`Arranged ${res.moved} photo${res.moved === 1 ? "" : "s"} across ${res.slidesUsed} slide${res.slidesUsed === 1 ? "" : "s"} (${perSlide}/slide).`);
-            }
           }}
           onAddStickerImage={(src) => run(() => addImage(src, "sticker"))}
           onRemoveCustom={async (item) => {

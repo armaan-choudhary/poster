@@ -830,3 +830,100 @@ export function distributeAllPhotosIntoSlides(layers = [], options = {}) {
 
   return { layers: nextLayers, moved: placed.length, count: slidesUsed, slidesUsed };
 }
+
+/**
+ * Turn an array of image sources into positioned photo layers for a group photo dump.
+ * - mode "grid": lays photos into fixed non-overlapping grid slides (`perSlide` per slide),
+ *   appending starting after `existingCount` or starting at slide `startSlide`.
+ * - mode "scatter": fans/piles photos playfully on `slideIndex` with slight tilts.
+ */
+export function createPhotoDumpLayers(sources = [], options = {}) {
+  const cleanSources = sources.filter((s) => typeof s === "string" && s.trim());
+  if (!cleanSources.length) return { layers: [], count: options.count || 1, slidesUsed: 0 };
+
+  const {
+    mode = "grid",
+    slideIndex = 0,
+    count = 1,
+    height = 1080,
+    independent = false,
+    perSlide = 4,
+    frame = "Polaroid",
+    shuffle = true,
+    seed = Date.now(),
+    makeId = () => crypto.randomUUID(),
+  } = options;
+
+  const rng = seededRandom(seed);
+  const ordered = [...cleanSources];
+  if (shuffle && ordered.length > 1) {
+    for (let i = ordered.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+    }
+  }
+
+  const baseStyle = {
+    type: "photo",
+    frame: frame || "None",
+    mask: "None",
+    opacity: 100,
+    shadow: frame && frame !== "None",
+    zoom: 1,
+    brightness: 100,
+    contrast: 100,
+    saturation: 100,
+  };
+
+  if (mode === "scatter") {
+    const slideLeft = slideIndex * 1080;
+    const baseW = Math.round(Math.min(540, Math.max(260, 740 - ordered.length * 24)));
+    const baseH = Math.round(Math.min(height * 0.54, baseW * 1.15));
+    const added = ordered.map((src, i) => {
+      const spreadX = (rng() - 0.5) * Math.max(180, 1080 - baseW - 140);
+      const spreadY = (rng() - 0.5) * Math.max(160, height - baseH - 160);
+      const angle = Math.round((rng() - 0.5) * 20);
+      return {
+        ...baseStyle,
+        id: makeId(),
+        src,
+        x: Math.round(clamp(slideLeft + 540 + spreadX, slideLeft + baseW / 2 + 24, slideLeft + 1080 - baseW / 2 - 24)),
+        y: Math.round(clamp(height / 2 + spreadY, baseH / 2 + 24, height - baseH / 2 - 24)),
+        w: baseW,
+        h: baseH,
+        angle,
+        page: independent ? slideIndex : undefined,
+      };
+    });
+    return { layers: added, count: Math.max(count, slideIndex + 1), slidesUsed: 1 };
+  }
+
+  const size = clamp(Math.round(Number(perSlide) || 4), 1, 12);
+  const startSlide = clamp(slideIndex, 0, MAX_SLIDES - 1);
+  const maxAvailableSlides = Math.max(1, MAX_SLIDES - startSlide);
+  const capped = ordered.slice(0, maxAvailableSlides * size);
+  const slidesUsed = clamp(Math.ceil(capped.length / size), 1, maxAvailableSlides);
+  const nextCount = clamp(Math.max(count, startSlide + slidesUsed), 1, MAX_SLIDES);
+
+  const added = [];
+  for (let s = 0; s < slidesUsed; s++) {
+    const targetSlide = startSlide + s;
+    const chunk = capped.slice(s * size, (s + 1) * size);
+    const slots = buildFixedGridSlots(chunk.length, targetSlide * 1080, height);
+    chunk.forEach((src, idx) => {
+      added.push({
+        ...baseStyle,
+        id: makeId(),
+        src,
+        x: slots[idx].x,
+        y: slots[idx].y,
+        w: slots[idx].w,
+        h: slots[idx].h,
+        angle: 0,
+        page: independent ? targetSlide : undefined,
+      });
+    });
+  }
+
+  return { layers: added, count: nextCount, slidesUsed };
+}

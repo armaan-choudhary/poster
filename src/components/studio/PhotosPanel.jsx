@@ -3,6 +3,7 @@ import { sceneUrls } from "../../lib/city";
 import { formatDateStamp } from "../../lib/postPhase3.mjs";
 import { inviteLink } from "../../lib/links.mjs";
 import { Fold } from "./StudioControls";
+import PhotoDumpDialog from "./PhotoDumpDialog";
 import { pageOf } from "../../lib/postProject.mjs";
 
 export default function PhotosPanel({
@@ -25,6 +26,7 @@ export default function PhotosPanel({
   onAutoLayout,
   onRandomStickers,
   onShuffleGrid,
+  onPhotoDump,
   onOpenPano,
   onInsert,
   onRun,
@@ -34,6 +36,7 @@ export default function PhotosPanel({
   onNote,
 }) {
   const [perSlide, setPerSlide] = useState(4);
+  const [dumpOpen, setDumpOpen] = useState(false);
   const slidePhotoCount = layers.filter(
     (l) =>
       l.type === "photo" &&
@@ -47,11 +50,16 @@ export default function PhotosPanel({
 
   return (
     <>
-      <div className="ps-row">
+      <div className="ps-row ps-wrap">
         <button className="ps-cta" onClick={onUpload}>
           + Upload
         </button>
         <button onClick={onCamera}>Camera</button>
+        {onPhotoDump && (
+          <button type="button" onClick={() => setDumpOpen(true)}>
+            Group dump
+          </button>
+        )}
       </div>
       <div className="ps-row ps-wrap">
         <button
@@ -253,6 +261,20 @@ export default function PhotosPanel({
           </button>
         ))}
       </div>
+      {dumpOpen && onPhotoDump && (
+        <PhotoDumpDialog
+          posts={posts}
+          page={page}
+          count={count}
+          height={height}
+          independent={false}
+          onDump={(res, meta) => {
+            onPhotoDump(res, meta);
+            setDumpOpen(false);
+          }}
+          onClose={() => setDumpOpen(false)}
+        />
+      )}
     </>
   );
 }
